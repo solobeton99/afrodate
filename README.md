@@ -23,7 +23,7 @@ Forums, sondages, salons de discussion (liens et demandes d'argent refusés, mod
 Appels audio/vidéo : volontairement non codés (décision du client : le contact se poursuit sur WhatsApp, avec consentement).
 
 ## Variables d'environnement optionnelles
-`SMS_PROVIDER` (`log` | `twilio` | `http`), `TWILIO_SID`/`TWILIO_TOKEN`/`TWILIO_FROM`, `SMS_HTTP_URL`/`SMS_HTTP_KEY`, `VAPID_PRIVATE_KEY` (+ `pip install pywebpush`), réglages admin `faceverify.url`/`faceverify.key` (service de comparaison faciale externe), `backup.auto`, `alert.errors_per_hour`. OpenCV (`opencv-python-headless`) est facultatif : sans lui, la détection de visage est ignorée et tout passe en modération humaine.
+`SMS_PROVIDER` (`log` | `twilio` | `http`), `TWILIO_SID`/`TWILIO_TOKEN`/`TWILIO_FROM`, `SMS_HTTP_URL`/`SMS_HTTP_KEY`, `VAPID_PRIVATE_KEY` (+ `pip install -r requirements-optional.txt`), réglages admin `faceverify.url`/`faceverify.key` (service de comparaison faciale externe), `backup.auto`, `alert.errors_per_hour`. OpenCV (`opencv-python-headless`) est facultatif : sans lui, la détection de visage est ignorée et tout passe en modération humaine.
 
 ## Limites connues
 Messagerie et chats en direct par interrogation périodique (pas de WebSocket) · pas d'appels audio/vidéo (WhatsApp) · SMS, push et reconnaissance faciale nécessitent des prestataires et des clés (adaptateurs fournis, non testés en réel) · OAuth, OpenRouter, SaaSPay (réel), Publiax non testés sans clés · textes légaux = brouillons à valider par un juriste · taux de change indicatifs · détection multi-comptes limitée à l'empreinte d'inscription · le portugais brésilien réutilise le portugais (pas de relecture native) · les traductions sont à faire relire par des locuteurs natifs avant la mise en production.
