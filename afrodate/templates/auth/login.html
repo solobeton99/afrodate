@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}{{ _("Connexion") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card"><h1>{{ _("Se connecter") }}</h1>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next or '' }}">
+<label for="identifier">{{ _("E-mail ou téléphone") }}</label><input id="identifier" name="identifier" required autocomplete="username">
+<label for="password">{{ _("Mot de passe") }}</label><input id="password" type="password" name="password" required autocomplete="current-password">
+<p class="small"><a href="/forgot">{{ _("Mot de passe oublié ?") }}</a></p>
+<button class="btn block" type="submit">{{ _("Se connecter") }}</button></form>
+<p class="center mt"><a class="btn ghost sm" href="/auth/google">Google</a> <a class="btn ghost sm" href="/auth/facebook">Facebook</a></p>
+<p class="center small">{{ _("Pas encore de compte ?") }} <a href="/register">{{ _("S'inscrire gratuitement") }}</a> · <a href="/appeal">{{ _("Compte suspendu ?") }}</a></p></div></div>{% endblock %}

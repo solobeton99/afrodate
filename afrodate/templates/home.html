@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero"><div class="wrap">
+ <div>
+  <span class="free-badge">{{ _("100 % GRATUIT") }}</span>
+  <h1>{{ _("Rencontrez l'amour en") }} <em>{{ _("Afrique et dans la diaspora") }}</em></h1>
+  <p>{{ _("Amour, amitié ou relation sérieuse : inscription, recherche et messagerie gratuites, avec des profils réels et vérifiables.") }}</p>
+  <p><a class="cta" href="/register">{{ _("S'inscrire gratuitement") }}</a></p>
+  <p>{{ _("Déjà membre ?") }} <a href="/login" style="color:#fff;text-decoration:underline">{{ _("Se connecter") }}</a></p>
+ </div>
+ <div class="photo"><img src="/static/img/hero-couple.jpg" alt="{{ _('Un couple souriant') }}" width="792" height="740" fetchpriority="high"></div>
+</div></section>
+<div class="strip"><div class="wrap">
+ <div><span>💬</span>{{ _("Messages illimités") }}</div><div><span>👥</span>{{ _("Profils réels") }}</div><div><span>🎁</span>{{ _("Cadeaux virtuels") }}</div><div><span>🛡️</span>{{ _("Profils vérifiés") }}</div>
+</div></div>
+<section class="block"><div class="wrap"><h2>{{ _("Comment ça marche ?") }}</h2>
+ <div class="steps">
+  <div class="step"><div class="n">1</div><h3>{{ _("Créez votre profil") }}</h3><p class="muted">{{ _("Quelques minutes suffisent. C'est gratuit.") }}</p></div>
+  <div class="step"><div class="n">2</div><h3>{{ _("Trouvez des personnes compatibles") }}</h3><p class="muted">{{ _("Recherchez par pays, ville, âge, centres d'intérêt.") }}</p></div>
+  <div class="step"><div class="n">3</div><h3>{{ _("Discutez et rencontrez-vous") }}</h3><p class="muted">{{ _("Échangez librement, à votre rythme, en sécurité.") }}</p></div>
+ </div></div></section>
+{% if members %}
+<section class="block" style="padding-top:0"><div class="wrap"><h2>{{ _("Ils sont déjà là") }}</h2>
+ <div class="grid g4">{% for u in members %}<div class="pcard"><div class="ph"><img src="/media/p/{{ u['main_photo'] }}" alt="{{ u['display_name'] }}" loading="lazy"></div><div class="info"><div class="name">{{ u['display_name'] }}{% if age_of(u['birthdate']) %}, {{ age_of(u['birthdate']) }}{% endif %}</div><div class="small muted">{{ u['city'] or '' }} {{ country_name(u['country_res']) }}</div></div></div>{% endfor %}</div>
+ <p class="small center muted mt">{{ _("Profils affichés avec l'accord des membres.") }}</p></div></section>
+{% endif %}
+<section class="block" style="padding-top:0"><div class="wrap narrow card center" style="max-width:760px">
+ <h2 style="margin-bottom:8px">🛡️ {{ _("Votre sécurité compte") }}</h2>
+ <p class="muted">{{ _("Vérification du téléphone, de la photo et de l'identité, signalement et blocage en un clic, photos privées : vous gardez le contrôle.") }}</p></div></section>
+<section class="band"><h2>{{ _("Prêt(e) à rencontrer quelqu'un ?") }}</h2><a class="btn light" href="/register">{{ _("S'inscrire gratuitement") }}</a></section>
+{% endblock %}

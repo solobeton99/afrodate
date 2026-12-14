@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card"><h1>🔐 {{ _("Double authentification") }}</h1>
+{% if me['totp_enabled'] %}
+<p>{{ _("La double authentification est activée.") }}</p>
+<form method="post" data-confirm="{{ _('Désactiver la double authentification ?') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="act" value="disable"><label>{{ _("Mot de passe") }}</label><input type="password" name="password" required><button class="btn danger mt" type="submit">{{ _("Désactiver") }}</button></form>
+{% else %}
+<p>{{ _("Scannez ce QR code avec Google Authenticator, Authy ou une application équivalente.") }}</p>
+{% if qr %}<div class="center"><img src="{{ qr }}" alt="QR" width="200" height="200" style="margin:auto;background:#fff;padding:8px;border-radius:12px"></div>{% endif %}
+<p class="small center">{{ _("Clé manuelle") }} : <code>{{ secret }}</code></p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="act" value="enable"><label for="code">{{ _("Code à 6 chiffres") }}</label><input id="code" name="code" inputmode="numeric" required><button class="btn mt" type="submit">{{ _("Activer") }}</button></form>
+{% endif %}</div></div>{% endblock %}

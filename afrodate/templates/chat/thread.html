@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block title %}{{ other['display_name'] }} — {{ _("Messages") }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:16px">
+<div class="row between mb"><a href="/messages">←</a><a class="row" href="/profile/{{ other['id'] }}" style="color:var(--text)"><strong>{% if online %}<span class="dot"></span>{% endif %}{{ other['display_name'] }}</strong>{% if other['photo_verified'] or other['identity_verified'] %}<span class="ver">✔</span>{% endif %}</a>
+ <div class="row"><a href="/gifts?to={{ other['id'] }}" class="btn sm alt">🎁</a>
+  <form method="post" action="/messages/{{ other['id'] }}/flag">{{ hidden() }}<button name="what" value="favorite" class="btn sm ghost">★</button><button name="what" value="archive" class="btn sm ghost">🗄</button></form></div></div>
+<div class="chat" id="chat" data-uid="{{ other['id'] }}" data-last="{{ last_id }}" data-typing="{{ _('écrit…') }}">
+ <div class="msgs" id="msgs">{% for m in msgs %}{% include "partials/msg.html" %}{% endfor %}</div>
+ <div class="typing" id="typing"></div>
+ {% if not match %}<p class="small muted">{{ _("Sans match, le nombre de messages sans réponse est limité.") }}</p>{% endif %}
+ <details><summary class="small">😊 Stickers</summary><div class="stk">{% for s in stickers %}<button type="button" data-sticker="{{ s }}">{{ s }}</button>{% endfor %}</div></details>
+ <form id="composer" class="composer" method="post" action="/messages/{{ other['id'] }}" enctype="multipart/form-data">{{ hidden() }}
+  <textarea id="body" name="body" rows="1" placeholder="{{ _('Votre message…') }}" maxlength="2000"></textarea>
+  <label class="btn ghost sm" style="margin:0">📷<input type="file" name="photo" accept="image/*" hidden data-autosend></label>
+  <label class="btn ghost sm" style="margin:0">🎬<input type="file" name="video" accept="video/mp4,video/webm" hidden data-autosend></label>
+  <button type="button" id="recbtn" class="btn ghost sm">🎤</button>
+  <button class="btn" type="submit">➤</button></form>
+</div>
+</div>{% endblock %}

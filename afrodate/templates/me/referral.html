@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:24px 16px"><h1>🤝 {{ _("Parrainage") }}</h1>
+<div class="card mb"><p>{{ _("Invitez vos amis. Vous recevez des AfroCoins promotionnels lorsqu'ils vérifient leur profil.") }}</p><input readonly value="{{ link }}"><button class="btn sm mt" data-copy="{{ link }}">{{ _("Copier") }}</button></div>
+<form method="post" class="card mb">{{ hidden() }}<label>{{ _("Code promo") }}</label><input name="promo"><button class="btn sm mt">{{ _("Utiliser") }}</button></form>
+<h3>{{ _("Mes filleuls") }}</h3>{% for r in refs %}<div class="card mb row between"><span>{{ r['display_name'] }}</span><span class="pill {{ 'ok' if r['rewarded'] else '' }}">{{ _("récompensé") if r['rewarded'] else _("en attente") }}</span></div>{% else %}<div class="empty">—</div>{% endfor %}</div>{% endblock %}

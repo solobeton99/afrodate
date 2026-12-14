@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card"><h1>📱 {{ _("Vérifier mon téléphone") }}</h1>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="act" value="send"><label for="phone">{{ _("Numéro (format international)") }}</label><input id="phone" name="phone" type="tel" placeholder="+237..." value="{{ me['phone'] or '' }}" required><button class="btn mt" type="submit">{{ _("Recevoir un code") }}</button></form>
+{% if code_echo and OTP_ECHO %}<div class="flash info">Mode test : code = <b>{{ code_echo }}</b></div>{% endif %}
+<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="act" value="check"><label for="code">{{ _("Code reçu") }}</label><input id="code" name="code" inputmode="numeric" required><button class="btn mt" type="submit">{{ _("Valider") }}</button></form>
+</div></div>{% endblock %}

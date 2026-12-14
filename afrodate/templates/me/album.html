@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:24px 16px"><h1>🔒 {{ _("Accès à mon album privé") }}</h1>
+{% if not rows %}<div class="empty">{{ _("Aucune demande.") }}</div>{% endif %}
+{% for r in rows %}<div class="card mb row between"><span><a href="/profile/{{ r['viewer_id'] }}">{{ r['display_name'] }}</a> <span class="pill">{{ r['status'] }}</span></span>
+<form method="post" class="row">{{ hidden() }}<input type="hidden" name="viewer" value="{{ r['viewer_id'] }}"><button name="act" value="grant" class="btn sm">{{ _("Autoriser") }}</button><button name="act" value="deny" class="btn sm ghost">{{ _("Refuser") }}</button></form></div>{% endfor %}</div>{% endblock %}

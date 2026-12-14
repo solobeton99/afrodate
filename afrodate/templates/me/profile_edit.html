@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>{{ _("Mon profil") }}</h1>
+<form method="post" enctype="multipart/form-data" class="card">{{ hidden() }}
+<div class="row"><div class="grow"><label>{{ _("Prénom ou pseudo") }}</label><input name="display_name" value="{{ me['display_name'] }}" required maxlength="40"></div><div class="grow"><label>{{ _("Taille (cm)") }}</label><input type="number" name="height" min="120" max="230" value="{{ me['height'] or '' }}"></div></div>
+<div class="row"><div class="grow"><label>{{ _("Je suis") }}</label><select name="gender"><option value="man" {{ 'selected' if me['gender']=='man' }}>{{ _("Un homme") }}</option><option value="woman" {{ 'selected' if me['gender']=='woman' }}>{{ _("Une femme") }}</option></select></div>
+<div class="grow"><label>{{ _("Je recherche") }}</label><select name="seeking"><option value="woman" {{ 'selected' if me['seeking']=='woman' }}>{{ _("Une femme") }}</option><option value="man" {{ 'selected' if me['seeking']=='man' }}>{{ _("Un homme") }}</option><option value="both" {{ 'selected' if me['seeking']=='both' }}>{{ _("Les deux") }}</option></select></div></div>
+<div class="row"><div class="grow"><label>{{ _("Pays d'origine") }}</label><select name="country_origin"><option value="">—</option>{% for c in countries() %}<option value="{{ c['code'] }}" {{ 'selected' if me['country_origin']==c['code'] }}>{{ c['name'] }}</option>{% endfor %}</select></div>
+<div class="grow"><label>{{ _("Pays de résidence") }}</label><select name="country_res"><option value="">—</option>{% for c in countries() %}<option value="{{ c['code'] }}" {{ 'selected' if me['country_res']==c['code'] }}>{{ c['name'] }}</option>{% endfor %}</select></div>
+<div class="grow"><label>{{ _("Ville") }}</label><input name="city" value="{{ me['city'] or '' }}"></div></div>
+<label class="chk"><input type="checkbox" name="diaspora" value="1" {{ 'checked' if me['diaspora'] }}> {{ _("Je vis dans la diaspora (hors d'Afrique)") }}</label>
+<div class="row"><div class="grow"><label>{{ _("Profession") }}</label><input name="profession" value="{{ me['profession'] or '' }}"></div><div class="grow"><label>{{ _("Religion") }}</label><input name="religion" value="{{ me['religion'] or '' }}"></div></div>
+<div class="row"><div class="grow"><label>{{ _("Études") }}</label><select name="education"><option value="">—</option>{% for k, v in edu %}<option value="{{ k }}" {{ 'selected' if me['education']==k }}>{{ _(v) }}</option>{% endfor %}</select></div>
+<div class="grow"><label>{{ _("Situation") }}</label><select name="marital"><option value="">—</option>{% for k, v in marital %}<option value="{{ k }}" {{ 'selected' if me['marital']==k }}>{{ _(v) }}</option>{% endfor %}</select></div>
+<div class="grow"><label>{{ _("Je cherche") }}</label><select name="goal"><option value="">—</option>{% for k, v in goals %}<option value="{{ k }}" {{ 'selected' if me['goal']==k }}>{{ _(v) }}</option>{% endfor %}</select></div></div>
+<label>{{ _("Langues parlées") }}</label><div class="row">{% set mine = (me['languages'] or '').split(',') %}{% for l in spoken %}<label class="chk" style="margin:0"><input type="checkbox" name="languages" value="{{ l }}" {{ 'checked' if l in mine }}> {{ l }}</label>{% endfor %}</div>
+<label>{{ _("Centres d'intérêt") }}</label><input name="interests" value="{{ me['interests'] or '' }}" maxlength="300">
+<label>{{ _("À propos de moi") }}</label><textarea name="bio" maxlength="800">{{ me['bio'] or '' }}</textarea>
+<label>{{ _("Vidéo de présentation (lien https)") }}</label><input type="url" name="video_url" value="{{ me['video_url'] or '' }}">
+<label>{{ _("Photo principale") }}</label><input type="file" name="photo" accept="image/*">
+<label>{{ _("Photos publiques supplémentaires (6 max)") }}</label><input type="file" name="gallery" accept="image/*" multiple>
+<label>{{ _("Album privé (visible seulement par les membres que vous autorisez)") }}</label><input type="file" name="private_album" accept="image/*" multiple>
+<label>{{ _("Présentation vocale") }}</label><input type="file" name="voice" accept="audio/*">
+<button class="btn block mt" type="submit">{{ _("Enregistrer") }}</button></form>
+<h3 class="mt">{{ _("Mes photos") }}</h3><div class="gallery">{% for p in photos %}<div><img src="/media/p/{{ p['file'] }}" alt=""><form method="post" action="/me/photo/{{ p['id'] }}/delete" data-confirm="{{ _('Supprimer cette photo ?') }}">{{ hidden() }}<button class="btn sm danger block">✕</button></form></div>{% endfor %}
+{% for p, tok in priv %}<div><img src="{{ tok }}" alt="🔒"><form method="post" action="/me/photo/{{ p['id'] }}/delete" data-confirm="{{ _('Supprimer cette photo ?') }}">{{ hidden() }}<button class="btn sm danger block">🔒 ✕</button></form></div>{% endfor %}</div>
+<p class="mt"><a href="/me/album">{{ _("Gérer l'accès à mon album privé") }}</a></p></div>{% endblock %}

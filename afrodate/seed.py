@@ -1,0 +1,161 @@
+"""Données de référence (idempotent). AUCUN faux utilisateur ni faux chiffre ici."""
+from .db import ex, q1, now, set_setting
+
+COUNTRIES = [  # code, nom, slug, devise, indicatif, diaspora
+    ("CM", "Cameroun", "cameroun", "XAF", "+237", 0), ("SN", "Sénégal", "senegal", "XOF", "+221", 0),
+    ("CI", "Côte d'Ivoire", "cote-d-ivoire", "XOF", "+225", 0), ("NG", "Nigeria", "nigeria", "NGN", "+234", 0),
+    ("GH", "Ghana", "ghana", "GHS", "+233", 0), ("KE", "Kenya", "kenya", "KES", "+254", 0),
+    ("MA", "Maroc", "maroc", "MAD", "+212", 0), ("CD", "RDC", "rdc", "CDF", "+243", 0),
+    ("ZA", "Afrique du Sud", "afrique-du-sud", "ZAR", "+27", 0), ("GA", "Gabon", "gabon", "XAF", "+241", 0),
+    ("CG", "Congo", "congo", "XAF", "+242", 0), ("BJ", "Bénin", "benin", "XOF", "+229", 0),
+    ("BF", "Burkina Faso", "burkina-faso", "XOF", "+226", 0), ("ML", "Mali", "mali", "XOF", "+223", 0),
+    ("TG", "Togo", "togo", "XOF", "+228", 0), ("GN", "Guinée", "guinee", "GNF", "+224", 0),
+    ("TN", "Tunisie", "tunisie", "TND", "+216", 0), ("DZ", "Algérie", "algerie", "DZD", "+213", 0),
+    ("EG", "Égypte", "egypte", "EGP", "+20", 0), ("ET", "Éthiopie", "ethiopie", "ETB", "+251", 0),
+    ("TZ", "Tanzanie", "tanzanie", "TZS", "+255", 0), ("UG", "Ouganda", "ouganda", "UGX", "+256", 0),
+    ("RW", "Rwanda", "rwanda", "RWF", "+250", 0), ("MG", "Madagascar", "madagascar", "MGA", "+261", 0),
+    ("FR", "France", "france", "EUR", "+33", 1), ("GB", "Royaume-Uni", "royaume-uni", "GBP", "+44", 1),
+    ("BE", "Belgique", "belgique", "EUR", "+32", 1), ("US", "États-Unis", "etats-unis", "USD", "+1", 1),
+    ("CA", "Canada", "canada", "CAD", "+1", 1), ("DE", "Allemagne", "allemagne", "EUR", "+49", 1),
+    ("PT", "Portugal", "portugal", "EUR", "+351", 1), ("ES", "Espagne", "espagne", "EUR", "+34", 1),
+    ("IT", "Italie", "italie", "EUR", "+39", 1), ("CH", "Suisse", "suisse", "CHF", "+41", 1),
+    ("BR", "Brésil", "bresil", "BRL", "+55", 1), ("AO", "Angola", "angola", "AOA", "+244", 0),
+    ("MZ", "Mozambique", "mozambique", "MZN", "+258", 0),
+]
+# Taux INDICATIFS (1 XAF = n unités) — à mettre à jour depuis Admin > Devises.
+CURRENCIES = [("XAF", "FCFA", 1, 0), ("XOF", "FCFA", 1, 0), ("EUR", "€", 0.00152, 2), ("USD", "$", 0.0017, 2), ("GBP", "£", 0.0013, 2),
+              ("CAD", "CA$", 0.0023, 2), ("CHF", "CHF", 0.0014, 2), ("NGN", "₦", 2.4, 0), ("GHS", "GH₵", 0.02, 2), ("KES", "KSh", 0.22, 0),
+              ("MAD", "MAD", 0.0165, 2), ("CDF", "FC", 4.7, 0), ("ZAR", "R", 0.031, 2), ("GNF", "FG", 14, 0), ("TND", "DT", 0.0052, 2),
+              ("DZD", "DA", 0.22, 0), ("EGP", "E£", 0.083, 2), ("ETB", "Br", 0.23, 0), ("TZS", "TSh", 4.3, 0), ("UGX", "USh", 6.3, 0),
+              ("RWF", "FRw", 2.4, 0), ("MGA", "Ar", 7.7, 0), ("BRL", "R$", 0.0097, 2), ("AOA", "Kz", 1.5, 0), ("MZN", "MT", 0.11, 2)]
+PACKS = [(100, 500), (200, 1000), (450, 2000), (1200, 5000), (2500, 10000), (5500, 20000)]
+GIFTS = [("rose", "Rose", "🌹", 10), ("heart", "Cœur", "❤️", 20), ("kiss", "Bisou", "💋", 25), ("teddy", "Nounours", "🧸", 50),
+         ("chocolates", "Chocolats", "🍫", 50), ("bouquet", "Bouquet de fleurs", "💐", 100), ("perfume", "Parfum", "🧴", 150),
+         ("cake", "Gâteau d'anniversaire", "🎂", 150), ("dinner", "Dîner romantique", "🍽️", 200), ("champagne", "Champagne virtuel", "🍾", 250),
+         ("crown", "Couronne", "👑", 300), ("ring", "Bague", "💍", 500), ("diamond", "Diamant", "💎", 1000), ("car", "Voiture virtuelle", "🚗", 1500),
+         ("trip", "Voyage romantique virtuel", "✈️", 2000), ("yacht", "Yacht virtuel", "🛥️", 3000), ("palace", "Palais royal virtuel", "🏰", 5000)]
+SEASONAL = [("valentine", "Cœur de Saint-Valentin", "💘", 40, "saint-valentin"), ("xmas", "Sapin de Noël", "🎄", 40, "noel"), ("newyear", "Feux d'artifice", "🎆", 40, "nouvel-an"),
+            ("birthday", "Ballons d'anniversaire", "🎈", 30, "anniversaire"), ("wedding", "Alliances de mariage", "💒", 120, "mariage"),
+            ("flag", "Drapeau de fête nationale", "🏳️", 30, "fete-nationale"), ("special", "Étoile spéciale", "🌟", 60, "evenement")]
+BADGES = [  # code, categorie, nom, icône, couleur, prix_xaf, durée, seuil
+    ("silver", "premium", "Silver", "🥈", "#9aa0a6", 500, 30, 0), ("gold", "premium", "Gold", "🥇", "#d4a017", 1000, 30, 0),
+    ("vip", "premium", "VIP", "👑", "#8e24aa", 2500, 30, 0), ("diamond_vip", "premium", "Diamond VIP", "💎", "#00acc1", 5000, 30, 0),
+    ("g_romantic", "generosity", "Romantique", "🌹", "#e91e63", 0, 0, 500), ("g_generous", "generosity", "Généreux", "🎁", "#ff7043", 0, 0, 2500),
+    ("g_silver", "generosity", "Silver Giver", "🥈", "#9aa0a6", 0, 0, 5000), ("g_gold", "generosity", "Gold Giver", "🥇", "#d4a017", 0, 0, 10000),
+    ("g_diamond", "generosity", "Diamond Giver", "💎", "#00acc1", 0, 0, 25000), ("g_royal", "generosity", "Royal Giver", "👑", "#6a1b9a", 0, 0, 50000),
+    ("g_legend", "generosity", "Legend", "🏆", "#c2185b", 0, 0, 100000),
+    ("new_member", "auto", "Nouveau membre", "🌱", "#43a047", 0, 0, 0), ("founder", "auto", "Membre fondateur", "🏛️", "#6d4c41", 0, 0, 0),
+    ("loyal", "auto", "Membre fidèle", "🤝", "#1e88e5", 0, 0, 0), ("birthday", "auto", "Anniversaire", "🎂", "#f06292", 0, 0, 0),
+    ("profile_complete", "auto", "Profil complet", "✅", "#00897b", 0, 0, 0), ("diaspora", "auto", "Diaspora déclarée", "🌍", "#3949ab", 0, 0, 0),
+    ("serious", "auto", "Recherche relation sérieuse", "💞", "#d81b60", 0, 0, 0), ("marriage", "auto", "Recherche mariage", "💍", "#ad1457", 0, 0, 0),
+    ("ambassador", "auto", "Ambassadeur AfroDate", "📣", "#ef6c00", 0, 0, 0),
+    ("phone_verified", "verification", "Téléphone vérifié", "📱", "#2e7d32", 0, 0, 0), ("photo_verified", "verification", "Photo vérifiée", "✔️", "#1976d2", 0, 0, 0),
+    ("identity_verified", "verification", "Identité vérifiée", "🛡️", "#0d47a1", 0, 0, 0),
+]
+BOOSTS = [("boost_1h", "Boost 1 heure", 20, 1, "global", "boost"), ("boost_24h", "Boost 24 heures", 100, 24, "global", "boost"),
+          ("boost_7d", "Boost 7 jours", 500, 168, "global", "boost"), ("city_24h", "Mise en avant dans ma ville (24 h)", 150, 24, "city", "boost"),
+          ("country_24h", "Mise en avant dans mon pays (24 h)", 300, 24, "country", "boost"), ("diaspora_24h", "Mise en avant diaspora (24 h)", 300, 24, "diaspora", "boost"),
+          ("superlike", "Super Like", 20, 0, "", "superlike"), ("frame_gold", "Cadre photo doré (30 j)", 80, 720, "", "frame"),
+          ("theme_rose", "Thème de profil Rose Royal (30 j)", 60, 720, "", "theme"), ("featured_post", "Publication mise en avant (24 h)", 100, 24, "", "post"),
+          ("promo_video", "Vidéo promotionnelle de profil (7 j)", 200, 168, "", "video")]
+
+COUNTRY_SEO = {
+ "cameroun": ("Rencontres au Cameroun", "Rencontrez des célibataires à Douala, Yaoundé et partout au Cameroun, gratuitement.", "Que vous soyez à Douala, Yaoundé, Bafoussam ou Garoua, AfroDate vous permet de discuter gratuitement avec des célibataires camerounais et de la diaspora."),
+ "senegal": ("Rencontres au Sénégal", "Rencontres sérieuses au Sénégal : Dakar, Thiès, Saint-Louis. Messagerie gratuite.", "Dakar, Thiès, Saint-Louis ou Ziguinchor : découvrez des profils sénégalais vérifiés et échangez sans limite."),
+ "cote-d-ivoire": ("Rencontres en Côte d'Ivoire", "Célibataires ivoiriens à Abidjan, Bouaké, Yamoussoukro. Inscription gratuite.", "Abidjan, Yamoussoukro, Bouaké ou San-Pédro : créez votre profil et rencontrez des célibataires ivoiriens près de chez vous."),
+ "nigeria": ("Dating in Nigeria", "Meet Nigerian singles in Lagos, Abuja and beyond. Free to join, free to chat.", "From Lagos to Abuja, Port Harcourt and Kano, connect with Nigerian singles and the Nigerian diaspora for free."),
+ "ghana": ("Dating in Ghana", "Meet Ghanaian singles in Accra, Kumasi and beyond. Free messaging.", "Accra, Kumasi, Takoradi: meet Ghanaian singles and members of the Ghanaian diaspora, free to chat."),
+ "kenya": ("Dating in Kenya", "Meet Kenyan singles in Nairobi, Mombasa and Kisumu. Free messaging.", "Nairobi, Mombasa or Kisumu: find Kenyan singles looking for friendship or a serious relationship."),
+ "maroc": ("Rencontres au Maroc", "Célibataires marocains à Casablanca, Rabat, Marrakech. Inscription gratuite.", "Casablanca, Rabat, Marrakech ou Tanger : rencontrez des célibataires marocains et de la diaspora marocaine."),
+ "rdc": ("Rencontres en RDC", "Célibataires congolais à Kinshasa, Lubumbashi, Goma. Messagerie gratuite.", "Kinshasa, Lubumbashi, Goma ou Kisangani : rencontrez des célibataires congolais et de la diaspora congolaise."),
+ "afrique-du-sud": ("Dating in South Africa", "Meet African singles in Johannesburg, Cape Town and Durban.", "Johannesburg, Cape Town, Durban or Pretoria: meet African singles living in South Africa."),
+ "diaspora": ("Rencontres dans la diaspora africaine", "Célibataires africains en Europe, Amérique du Nord et ailleurs. Gratuit.", "Vous vivez loin du continent ? Retrouvez des célibataires qui partagent vos racines, votre culture et vos langues."),
+ "londres": ("Rencontres africaines à Londres", "Célibataires africains à Londres : soirées, événements et rencontres.", "Londres compte l'une des plus grandes communautés africaines d'Europe. Rencontrez des célibataires près de chez vous et participez aux événements."),
+ "paris": ("Rencontres africaines à Paris", "Célibataires africains à Paris et en Île-de-France.", "Paris et sa région : rencontrez des célibataires africains et afro-descendants, discutez gratuitement et organisez des sorties."),
+ "bruxelles": ("Rencontres africaines à Bruxelles", "Célibataires africains à Bruxelles et en Belgique.", "Matongé et au-delà : trouvez des célibataires africains à Bruxelles, Liège ou Anvers."),
+}
+
+PAGES = {
+ "about": ("À propos d'AfroDate", "AfroDate est une plateforme de rencontres gratuite pour les célibataires africains et la diaspora. Inscription, recherche, messagerie et vérification des profils sont gratuits. Les extras (cadeaux virtuels, badges, boosts) sont facultatifs. Édité par NexaServe Ltd."),
+ "how": ("Comment ça marche", "1. Créez votre profil gratuitement. 2. Parcourez les profils, likez, trouvez vos matchs. 3. Discutez sans limite. Les options payantes sont facultatives et décrites sur la page Cadeaux et crédits."),
+ "safety": ("Centre de sécurité", "Vérifiez toujours un profil avant de partager vos informations. Ne versez jamais d'argent à quelqu'un que vous n'avez pas rencontré. Un badge de vérification n'est pas une garantie absolue de sécurité ou d'honnêteté. Signalez et bloquez en un clic. Rencontrez-vous dans un lieu public et prévenez un proche."),
+ "help": ("Centre d'aide", "Consultez la FAQ, le centre de sécurité ou contactez le support depuis la page Assistance de votre compte."),
+ "terms": ("Conditions générales d'utilisation", "Document de travail à faire valider juridiquement avant la mise en production.\n\n1. Réservé aux personnes de 18 ans et plus.\n2. Un seul compte par personne ; les informations doivent être exactes.\n3. Sont interdits : comptes de mineurs, exploitation sexuelle, services sexuels commerciaux, escroqueries sentimentales, chantage, usurpation d'identité, publication de données privées sans consentement, faux comptes présentés comme de vrais célibataires.\n4. La messagerie texte est gratuite. Les options payantes sont facultatives et ne donnent aucun droit à une relation, une réponse ou une rencontre.\n5. AfroDate peut suspendre un compte en cas de violation, avec possibilité d'appel."),
+ "privacy": ("Politique de confidentialité", "Document de travail à faire valider juridiquement.\n\nDonnées collectées : compte, profil, messages, journaux techniques. Les documents d'identité et selfies sont chiffrés au repos, accessibles uniquement aux personnes habilitées, consultations journalisées, et supprimés après la décision de vérification. Aucun numéro WhatsApp n'est affiché sans votre accord. Les données de rencontre ne sont jamais transmises à Afroly ni aux annonceurs. Vous pouvez télécharger ou supprimer vos données depuis Paramètres."),
+ "cookies": ("Politique de cookies", "AfroDate utilise des cookies de session (indispensables), de préférence de langue/thème et une mesure d'audience anonyme sans publicité ciblée."),
+ "rules": ("Règles de la communauté", "Respect, honnêteté, consentement. Aucune demande d'argent, aucun contenu sexuel non consenti, aucun harcèlement. Les contenus publics sont modérés."),
+ "refund": ("Politique de remboursement", "Document de travail. Les recharges d'AfroCoins non utilisées peuvent être remboursées sur demande selon les conditions du prestataire de paiement. Les AfroCoins dépensés ne sont pas remboursables, sauf erreur technique avérée."),
+ "credits": ("Politique des crédits et cadeaux", "Les AfroCoins sont une monnaie virtuelle interne. Les cadeaux virtuels ne sont pas des objets physiques livrés. Les AfroCoins promotionnels ne sont jamais convertibles en argent. Le paiement n'accorde aucun droit à une relation, à une réponse ou à une rencontre."),
+ "withdrawals": ("Politique des retraits", "Document de travail soumis à validation réglementaire. Les retraits d'AfroCash exigent une identité vérifiée et un compte Mobile Money vérifié. Une commission de 10 % est prélevée sur chaque retrait ; les frais éventuels du prestataire sont affichés séparément. Les retraits peuvent être désactivés par pays."),
+ "legal": ("Mentions légales", "Éditeur : NexaServe Ltd, société enregistrée au Royaume-Uni (n° 16706560), 66 Bastable Avenue, IG11 0LF, Londres. Site : nexaserve.io. Hébergeur, directeur de la publication et contact : à compléter par l'éditeur avant la mise en production."),
+ "delete": ("Suppression du compte", "Vous pouvez supprimer votre compte à tout moment depuis Paramètres > Supprimer mon compte. Vos données personnelles sont effacées ou anonymisées, sauf obligations légales de conservation (transactions)."),
+}
+
+AFROLY_CAMPAIGNS = [
+ ("Boutique gratuite", "Créez votre boutique gratuitement sur Afroly.org", "Lancez votre boutique en ligne en quelques minutes.", "boutique-gratuite"),
+ ("Produits numériques", "Vendez des produits numériques", "E-books, formations, modèles : vendez en ligne depuis l'Afrique.", "produits-numeriques"),
+ ("Produits prêts à vendre", "Découvrez les produits prêts à vendre", "Des produits clés en main pour démarrer votre activité.", "prets-a-vendre"),
+ ("Mobile Money", "Recevez vos paiements par Mobile Money", "Encaissez par Orange Money et MTN MoMo.", "mobile-money"),
+ ("Liens de paiement", "Créez vos liens de paiement", "Un lien, un paiement. Simple et rapide.", "liens-paiement"),
+ ("Formations", "Vendez vos formations", "Mettez vos formations en vente et livrez-les automatiquement.", "formations"),
+ ("Services", "Vendez vos services", "Proposez vos services et recevez vos paiements.", "services"),
+ ("Business Afrique", "Développez votre business en Afrique", "Les outils pour vendre et encaisser en Afrique.", "business-afrique"),
+]
+PLACEMENTS = "dashboard,discover,feed,gifts,wallet,recharge_ok,withdraw_ok,public,menu"
+
+AI_FEATURES_MODEL = "openai/gpt-4o-mini"
+
+
+def seed_reference():
+    for c in COUNTRIES:
+        ex("INSERT OR IGNORE INTO countries(code,name,slug,currency,dial,diaspora,active,finance_enabled) VALUES(?,?,?,?,?,?,1,0)", c)
+    for c in CURRENCIES:
+        ex("INSERT OR IGNORE INTO currencies(code,symbol,per_xaf,decimals) VALUES(?,?,?,?)", c)
+    for i, (coins, xaf) in enumerate(PACKS):
+        if not q1("SELECT 1 FROM packs WHERE coins=? AND price_xaf=?", (coins, xaf)):
+            ex("INSERT INTO packs(coins,price_xaf,sort) VALUES(?,?,?)", (coins, xaf, i))
+    for i, (slug, name, emo, price) in enumerate(GIFTS):
+        ex("INSERT OR IGNORE INTO gifts(slug,name,emoji,price,category,sort,descr) VALUES(?,?,?,?, 'classique',?,?)", (slug, name, emo, price, i, f"{name} — cadeau virtuel."))
+    for i, (slug, name, emo, price, cat) in enumerate(SEASONAL):
+        ex("INSERT OR IGNORE INTO gifts(slug,name,emoji,price,category,sort,descr) VALUES(?,?,?,?,?,?,?)", (slug, name, emo, price, cat, 100 + i, f"{name} — cadeau saisonnier."))
+    for i, b in enumerate(BADGES):
+        ex("INSERT OR IGNORE INTO badges(code,category,name,icon,color,price_xaf,duration_days,threshold_xaf,sort) VALUES(?,?,?,?,?,?,?,?,?)", (*b, i))
+    for b in BOOSTS:
+        ex("INSERT OR IGNORE INTO boost_products(code,name,price_coins,hours,scope,kind) VALUES(?,?,?,?,?,?)", b)
+    from .services.core import DEFAULT_AI
+    for code, label, prompt in DEFAULT_AI:
+        ex("INSERT OR IGNORE INTO ai_features(code,label,model,fallback_model,system_prompt,daily_free,coin_cost) VALUES(?,?,?,?,?,3,10)",
+           (code, label, AI_FEATURES_MODEL, "meta-llama/llama-3.1-8b-instruct", prompt))
+    for slug, (title, meta, intro) in COUNTRY_SEO.items():
+        ex("INSERT OR IGNORE INTO seo_pages(slug,kind,title,meta_descr,intro) VALUES(?,?,?,?,?)", (slug, "diaspora" if slug in ("diaspora", "londres", "paris", "bruxelles") else "country", title, meta, intro))
+    for slug, (title, body) in PAGES.items():
+        ex("INSERT OR IGNORE INTO pages(slug,lang,title,body) VALUES(?,?,?,?)", (slug, "fr", title, body))
+    for g in q_countries():
+        ex("INSERT INTO groups(name,kind,country) SELECT ?, 'country', ? WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='country' AND country=?)", (f"Célibataires — {g[1]}", g[0], g[0]))
+    ex("INSERT INTO groups(name,kind) SELECT 'Diaspora africaine','diaspora' WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='diaspora')")
+    for name, title, body, utm in AFROLY_CAMPAIGNS:
+        if not q1("SELECT 1 FROM campaigns WHERE utm_campaign=?", (utm,)):
+            ex("""INSERT INTO campaigns(name,owner_type,title,body,url,placements,countries,langs,freq_cap,weight,active,status,utm_campaign,created_at)
+                  VALUES(?,'admin',?,?,'https://afroly.org',?,'','',3,1,1,'approved',?,?)""", (name, title, body, PLACEMENTS, utm, now()))
+    defaults = {
+        "site.name": "AfroDate", "site.slogan": "L'amour n'a pas de prix. Les rencontres non plus.",
+        "legal.company": "NexaServe Ltd", "legal.company_no": "16706560", "legal.address": "66 Bastable Avenue, IG11 0LF, Londres",
+        "legal.contact_email": "", "payments.mode": "sandbox", "payments.live_enabled": "0",
+        "cash.coin_value_xaf": "5", "cash.creator_share": "0.5", "cash.hold_days": "7",
+        "withdraw.commission_pct": "10", "withdraw.min_xaf": "5000", "withdraw.auto_approve": "0",
+        "reg.max_per_device_day": "3", "social.facebook": "", "social.instagram": "", "social.x": "", "social.telegram": "", "social.tiktok": "",
+        "ai.monthly_budget_usd": "0", "verif.retention_days": "7", "welcome.bonus_coins": "20", "referral.bonus_coins": "50", "referral.cap": "20",
+        "msg.unanswered_cap": "3", "wa.min_xaf": "0",
+    }
+    for k, v in defaults.items():
+        ex("INSERT OR IGNORE INTO settings(k,v) VALUES(?,?)", (k, v))
+    for k, d in (("feature.withdrawals", "Retraits AfroCash (désactivés jusqu'à validation réglementaire)"), ("feature.wa_paid", "Déblocage WhatsApp payant"),
+                 ("feature.social", "Réseau social communautaire"), ("feature.events", "Événements"), ("feature.stories", "Stories 24 h"),
+                 ("feature.ai", "Fonctionnalités IA"), ("feature.merchant_ads", "Régie publicitaire commerçants"), ("feature.quizzes", "Quiz et compatibilité"),
+                 ("feature.announcements", "Annonces sociales"), ("feature.calls", "Appels audio/vidéo")):
+        ex("INSERT OR IGNORE INTO feature_flags(k,enabled,descr) VALUES(?,?,?)", (k, 0 if k in ("feature.withdrawals", "feature.calls") else 1, d))
+
+
+def q_countries():
+    from .db import q
+    return [(r["code"], r["name"]) for r in q("SELECT code,name FROM countries WHERE active=1 AND diaspora=0")]

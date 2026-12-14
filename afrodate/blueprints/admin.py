@@ -1,0 +1,694 @@
+import csv
+import io
+import json
+import os
+import secrets
+import shutil
+import sqlite3
+import tempfile
+import urllib.request
+from datetime import datetime
+
+from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, url_for)
+
+from ..db import audit, ex, flag, get_db, now, q, q1, set_setting, setting, setting_int, val, tx
+from ..security import _fernet, decrypt, has_perm, needs, sha
+from ..services import notify, payments, wallet
+from ..services.core import ad_stats, grant_badge, refresh_badges, revoke_badge, user_badges
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+# ------------------------------------------------------------ CRUD générique
+# champ: (nom, type) ; types: text,int,float,bool,area
+MODELS = {
+    "countries": dict(table="countries", pk="code", title="Pays", perm="admin", fields=[("code", "text"), ("name", "text"), ("slug", "text"), ("currency", "text"), ("dial", "text"), ("active", "bool"), ("finance_enabled", "bool"), ("diaspora", "bool")], list=["code", "name", "currency", "active", "finance_enabled"]),
+    "currencies": dict(table="currencies", pk="code", title="Devises (taux indicatifs : 1 FCFA = n)", perm="finance", fields=[("code", "text"), ("symbol", "text"), ("per_xaf", "float"), ("decimals", "int"), ("active", "bool")], list=["code", "symbol", "per_xaf", "active"]),
+    "packs": dict(table="packs", pk="id", title="Packs de recharge AfroCoins", perm="finance", fields=[("coins", "int"), ("price_xaf", "int"), ("bonus", "int"), ("active", "bool"), ("sort", "int")], list=["id", "coins", "price_xaf", "bonus", "active"]),
+    "gifts": dict(table="gifts", pk="id", title="Cadeaux virtuels", perm="admin", fields=[("slug", "text"), ("name", "text"), ("descr", "text"), ("emoji", "text"), ("image", "text"), ("animation", "text"), ("price", "int"), ("convertible", "bool"), ("category", "text"), ("active", "bool"), ("avail_from", "text"), ("avail_to", "text"), ("translations", "area"), ("sort", "int")], list=["id", "emoji", "name", "price", "category", "active"]),
+    "badges": dict(table="badges", pk="id", title="Badges (créer sans modifier le code)", perm="admin", fields=[("code", "text"), ("category", "text"), ("name", "text"), ("icon", "text"), ("color", "text"), ("price_xaf", "int"), ("duration_days", "int"), ("threshold_xaf", "int"), ("active", "bool"), ("descr", "text"), ("sort", "int")], list=["id", "icon", "name", "category", "price_xaf", "threshold_xaf", "active"]),
+    "boosts": dict(table="boost_products", pk="id", title="Boosts et options premium", perm="admin", fields=[("code", "text"), ("name", "text"), ("price_coins", "int"), ("hours", "int"), ("scope", "text"), ("kind", "text"), ("active", "bool")], list=["id", "name", "price_coins", "hours", "scope", "kind", "active"]),
+    "ai_features": dict(table="ai_features", pk="code", title="Fonctionnalités IA", perm="admin", fields=[("code", "text"), ("label", "text"), ("model", "text"), ("fallback_model", "text"), ("system_prompt", "area"), ("daily_free", "int"), ("coin_cost", "int"), ("enabled", "bool")], list=["code", "label", "model", "daily_free", "coin_cost", "enabled"]),
+    "campaigns": dict(table="campaigns", pk="id", title="Campagnes publicitaires", perm="admin", fields=[("name", "text"), ("title", "text"), ("body", "text"), ("image", "text"), ("url", "text"), ("placements", "text"), ("countries", "text"), ("langs", "text"), ("starts_at", "text"), ("ends_at", "text"), ("freq_cap", "int"), ("weight", "int"), ("active", "bool"), ("status", "text"), ("budget_xaf", "int"), ("utm_campaign", "text")], list=["id", "name", "owner_type", "status", "active", "placements"]),
+    "blog": dict(table="blog_posts", pk="id", title="Blog", perm="blog", fields=[("slug", "text"), ("lang", "text"), ("title", "text"), ("meta_descr", "text"), ("body", "area"), ("published", "bool")], list=["id", "slug", "lang", "title", "published"]),
+    "seo": dict(table="seo_pages", pk="slug", title="Pages SEO pays / villes", perm="admin", fields=[("slug", "text"), ("kind", "text"), ("country", "text"), ("city", "text"), ("title", "text"), ("meta_descr", "text"), ("intro", "area"), ("body", "area"), ("active", "bool")], list=["slug", "title", "kind", "active"]),
+    "pages": dict(table="pages", pk="slug,lang", title="Pages légales et statiques", perm="admin", fields=[("slug", "text"), ("lang", "text"), ("title", "text"), ("body", "area")], list=["slug", "lang", "title"]),
+    "templates": dict(table="notif_templates", pk="kind,lang", title="Modèles de notifications ({name} = variable)", perm="admin", fields=[("kind", "text"), ("lang", "text"), ("subject", "text"), ("body", "area")], list=["kind", "lang", "subject"]),
+    "promo": dict(table="promo_codes", pk="code", title="Codes promotionnels", perm="finance", fields=[("code", "text"), ("coins", "int"), ("max_uses", "int"), ("expires_at", "text"), ("active", "bool")], list=["code", "coins", "uses", "max_uses", "active"]),
+    "groups": dict(table="groups", pk="id", title="Groupes", perm="admin", fields=[("name", "text"), ("kind", "text"), ("country", "text"), ("city", "text"), ("active", "bool")], list=["id", "name", "kind", "country", "active"]),
+    "flags": dict(table="feature_flags", pk="k", title="Modules et fonctionnalités (activer / désactiver)", perm="admin", fields=[("k", "text"), ("enabled", "bool"), ("descr", "text")], list=["k", "enabled", "descr"]),
+}
+
+
+def _cast(t, v):
+    if t == "bool":
+        return 1 if v else 0
+    if t == "int":
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return 0
+    if t == "float":
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return 0.0
+    return (v or "").strip() if t == "text" else (v or "")
+
+
+def _model(name):
+    m = MODELS.get(name) or abort(404)
+    if not has_perm(g.user, m["perm"]):
+        abort(403)
+    return m
+
+
+def _pkwhere(m, key):
+    cols = m["pk"].split(",")
+    vals = key.split("|")
+    return " AND ".join(f"{c}=?" for c in cols), vals
+
+
+def _pkval(m, row):
+    return "|".join(str(row[c]) for c in m["pk"].split(","))
+
+
+@bp.context_processor
+def _nav():
+    return {"MODELS_NAV": list(MODELS.items())}
+
+
+@bp.before_request
+def _gate():
+    if not g.user:
+        return redirect(url_for("auth.login", next=request.path))
+    if g.user["role"] == "user":
+        abort(403)
+
+
+@bp.route("/")
+@needs("users:read")
+def dashboard():
+    c = lambda s, a=(): val(s, a)
+    d = dict(
+        users=c("SELECT COUNT(*) FROM users WHERE status!='deleted'"), new24=c("SELECT COUNT(*) FROM users WHERE created_at>?", (now(delta_days=-1),)),
+        active7=c("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_days=-7),)), verified=c("SELECT COUNT(*) FROM users WHERE photo_verified=1 OR identity_verified=1"),
+        verif_pending=c("SELECT COUNT(*) FROM verifications WHERE status='pending'"), reports=c("SELECT COUNT(*) FROM reports WHERE status='open'"), appeals=c("SELECT COUNT(*) FROM appeals WHERE status='open'"),
+        wd_pending=c("SELECT COUNT(*) FROM withdrawals WHERE status='pending'"), posts_pending=c("SELECT COUNT(*) FROM posts WHERE status='pending'"),
+        events_pending=c("SELECT COUNT(*) FROM events WHERE status='pending'"), ann_pending=c("SELECT COUNT(*) FROM announcements WHERE status='pending'"),
+        camp_pending=c("SELECT COUNT(*) FROM campaigns WHERE status IN ('paid','pending')"), payout_pending=c("SELECT COUNT(*) FROM payout_accounts WHERE verified=0"),
+        errors=c("SELECT COUNT(*) FROM error_log WHERE created_at>?", (now(delta_days=-1),)), online=c("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_minutes=-5),)),
+    )
+    return render_template("admin/dashboard.html", d=d, mode=payments.mode(), live=payments.live_allowed())
+
+
+# ------------------------------------------------------------- CRUD générique
+@bp.route("/m/<name>")
+def model_list(name):
+    m = _model(name)
+    rows = q(f"SELECT * FROM {m['table']} ORDER BY {m['pk'].split(',')[0]} DESC LIMIT 300")
+    if request.args.get("format") == "csv":
+        return _csv(name, rows)
+    return render_template("admin/model_list.html", name=name, m=m, rows=rows, pkval=lambda r: _pkval(m, r))
+
+
+@bp.route("/m/<name>/new", methods=["GET", "POST"])
+@bp.route("/m/<name>/<path:key>", methods=["GET", "POST"])
+def model_edit(name, key=None):
+    m = _model(name)
+    row = None
+    if key:
+        w, a = _pkwhere(m, key)
+        row = q1(f"SELECT * FROM {m['table']} WHERE {w}", a) or abort(404)
+    if request.method == "POST":
+        if request.form.get("_delete") and row:
+            w, a = _pkwhere(m, key)
+            ex(f"DELETE FROM {m['table']} WHERE {w}", a)
+            audit(g.user["id"], f"{name}.delete", key)
+            return redirect(url_for("admin.model_list", name=name))
+        vals = {f: _cast(t, request.form.get(f)) for f, t in m["fields"] if f in request.form or t == "bool"}
+        try:
+            if row:
+                sets = ", ".join(f"{k}=?" for k in vals)
+                w, a = _pkwhere(m, key)
+                ex(f"UPDATE {m['table']} SET {sets} WHERE {w}", list(vals.values()) + a)
+            else:
+                ex(f"INSERT INTO {m['table']}({','.join(vals)}) VALUES({','.join('?' * len(vals))})", list(vals.values()))
+        except Exception as e:
+            flash(f"Erreur : {e}", "error")
+            return render_template("admin/model_form.html", name=name, m=m, row=request.form), 400
+        audit(g.user["id"], f"{name}.{'update' if row else 'create'}", key or "", json.dumps(vals, ensure_ascii=False)[:500])
+        flash("Enregistré.", "ok")
+        return redirect(url_for("admin.model_list", name=name))
+    return render_template("admin/model_form.html", name=name, m=m, row=row)
+
+
+def _csv(name, rows):
+    out = io.StringIO()
+    w = csv.writer(out)
+    if rows:
+        w.writerow(rows[0].keys())
+        for r in rows:
+            w.writerow([r[k] for k in r.keys()])
+    audit(g.user["id"], "export.csv", name)
+    return Response(out.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={name}.csv"})
+
+
+# ---------------------------------------------------------------- utilisateurs
+@bp.route("/users")
+@needs("users:read")
+def users():
+    term = (request.args.get("q") or "").strip()
+    sql, a = "SELECT * FROM users WHERE 1=1", []
+    if term:
+        sql += " AND (display_name LIKE ? OR email LIKE ? OR phone LIKE ? OR id=?)"
+        a += [f"%{term}%", f"%{term}%", f"%{term}%", term if term.isdigit() else -1]
+    if request.args.get("status"):
+        sql += " AND status=?"
+        a.append(request.args["status"])
+    rows = q(sql + " ORDER BY id DESC LIMIT 200", a)
+    if request.args.get("format") == "csv":
+        return _csv("users", [{k: r[k] for k in ("id", "display_name", "email", "country_res", "status", "role", "created_at")} for r in rows]) if False else _csv("users", rows)
+    return render_template("admin/users.html", rows=rows, term=term)
+
+
+@bp.route("/users/<int:uid>", methods=["GET", "POST"])
+@needs("users:read")
+def user_detail(uid):
+    u = q1("SELECT * FROM users WHERE id=?", (uid,)) or abort(404)
+    if request.method == "POST":
+        act = request.form.get("act")
+        if act in ("suspend", "reactivate") and has_perm(g.user, "moderation"):
+            ex("UPDATE users SET status=?, pause_reason=? WHERE id=?", ("suspended" if act == "suspend" else "active", request.form.get("reason", "")[:200], uid))
+            if act == "suspend":
+                ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (uid,))
+                notify.send(uid, "security", name="Votre compte a été suspendu. Vous pouvez faire appel depuis la page de connexion.")
+            audit(g.user["id"], f"user.{act}", uid, request.form.get("reason", ""))
+        elif act == "role" and has_perm(g.user, "*") and request.form.get("role") in ("user", "moderator", "support", "finance", "admin"):
+            ex("UPDATE users SET role=? WHERE id=?", (request.form["role"], uid))
+            audit(g.user["id"], "user.role", uid, request.form["role"])
+        elif act == "badge" and has_perm(g.user, "*"):
+            (grant_badge if request.form.get("op") == "grant" else revoke_badge)(uid, request.form.get("code"))
+            audit(g.user["id"], "user.badge", uid, request.form.get("code"))
+        elif act == "promo" and has_perm(g.user, "finance"):
+            n = request.form.get("coins", type=int) or 0
+            if n:
+                wallet.grant_promo(uid, n, "admin", g.user["id"], f"adm:{uid}:{secrets.token_hex(4)}", request.form.get("note", "")[:100])
+                audit(g.user["id"], "user.promo_coins", uid, str(n))
+        flash("Action effectuée.", "ok")
+        return redirect(url_for("admin.user_detail", uid=uid))
+    audit(g.user["id"], "user.view", uid)
+    return render_template("admin/user_detail.html", u=u, w=wallet.summary(uid), badges=user_badges(uid), allb=q("SELECT code,name FROM badges ORDER BY category,sort"),
+                           reps=q("SELECT * FROM reports WHERE target_type='user' AND target_id=? ORDER BY id DESC LIMIT 10", (uid,)), n_sessions=val("SELECT COUNT(*) FROM user_sessions WHERE user_id=? AND revoked=0", (uid,)))
+
+
+# ------------------------------------------------------------------ modération
+@bp.route("/moderation")
+@needs("moderation")
+def moderation():
+    reps = q("SELECT r.*, u.display_name rname FROM reports r LEFT JOIN users u ON u.id=r.reporter_id WHERE r.status='open' AND r.target_type!='support' ORDER BY r.id")
+    ctx = {}
+    for r in reps:  # contexte limité au message signalé (pas d'accès indiscriminé aux conversations)
+        if r["target_type"] == "message":
+            m = q1("SELECT * FROM messages WHERE id=?", (r["target_id"],))
+            ctx[r["id"]] = (m["body"] if m else "(supprimé)")
+        elif r["target_type"] == "post":
+            p = q1("SELECT * FROM posts WHERE id=?", (r["target_id"],))
+            ctx[r["id"]] = (p["body"] if p else "(supprimé)")
+    return render_template("admin/moderation.html", reps=reps, ctx=ctx, posts=q("SELECT p.*, u.display_name FROM posts p JOIN users u ON u.id=p.user_id WHERE p.status='pending'"),
+                           appeals=q("SELECT a.*, u.display_name FROM appeals a JOIN users u ON u.id=a.user_id WHERE a.status='open'"),
+                           support=q("SELECT r.*, u.display_name FROM reports r JOIN users u ON u.id=r.reporter_id WHERE r.target_type='support' AND r.status='open'"),
+                           events=q("SELECT * FROM events WHERE status='pending'"), anns=q("SELECT a.*, u.display_name FROM announcements a JOIN users u ON u.id=a.user_id WHERE a.status='pending'"))
+
+
+@bp.route("/moderation/report/<int:rid>", methods=["POST"])
+@needs("moderation")
+def report_decide(rid):
+    r = q1("SELECT * FROM reports WHERE id=?", (rid,)) or abort(404)
+    act = request.form.get("act")
+    target_user = None
+    if r["target_type"] == "user":
+        target_user = r["target_id"]
+    elif r["target_type"] == "message":
+        m = q1("SELECT sender_id FROM messages WHERE id=?", (r["target_id"],))
+        target_user = m["sender_id"] if m else None
+    elif r["target_type"] == "post":
+        p = q1("SELECT user_id FROM posts WHERE id=?", (r["target_id"],))
+        target_user = p["user_id"] if p else None
+    if act == "suspend" and target_user:
+        ex("UPDATE users SET status='suspended', pause_reason=? WHERE id=?", ("Signalement : " + (r["reason"] or ""), target_user))
+        ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (target_user,))
+    elif act == "delete_content":
+        if r["target_type"] == "message":
+            ex("UPDATE messages SET deleted_all=1, body='' WHERE id=?", (r["target_id"],))
+        elif r["target_type"] == "post":
+            ex("DELETE FROM posts WHERE id=?", (r["target_id"],))
+    elif act == "warn" and target_user:
+        notify.send(target_user, "security", name="Avertissement de la modération : respectez les règles de la communauté.")
+    ex("UPDATE reports SET status='closed', reviewer_id=?, decision=? WHERE id=?", (g.user["id"], act, rid))
+    audit(g.user["id"], f"report.{act}", rid, f"{r['target_type']}#{r['target_id']}")
+    return redirect(url_for("admin.moderation"))
+
+
+@bp.route("/moderation/support/<int:rid>", methods=["POST"])
+@needs("support")
+def support_reply(rid):
+    r = q1("SELECT * FROM reports WHERE id=? AND target_type='support'", (rid,)) or abort(404)
+    txt = (request.form.get("reply") or "")[:1500]
+    ex("UPDATE reports SET status='closed', reviewer_id=?, decision=? WHERE id=?", (g.user["id"], txt, rid))
+    ex("INSERT INTO notifications(user_id,kind,title,body,link,created_at) VALUES(?,?,?,?,?,?)", (r["reporter_id"], "support", "Réponse du support", txt, "/support", now()))
+    return redirect(url_for("admin.moderation"))
+
+
+@bp.route("/moderation/post/<int:pid>/<act>", methods=["POST"])
+@needs("moderation")
+def post_decide(pid, act):
+    if act == "approve":
+        ex("UPDATE posts SET status='ok' WHERE id=?", (pid,))
+    else:
+        ex("DELETE FROM posts WHERE id=?", (pid,))
+    audit(g.user["id"], f"post.{act}", pid)
+    return redirect(url_for("admin.moderation"))
+
+
+@bp.route("/moderation/appeal/<int:aid>/<act>", methods=["POST"])
+@needs("moderation")
+def appeal_decide(aid, act):
+    a = q1("SELECT * FROM appeals WHERE id=?", (aid,)) or abort(404)
+    ex("UPDATE appeals SET status=? WHERE id=?", ("accepted" if act == "accept" else "rejected", aid))
+    if act == "accept":
+        ex("UPDATE users SET status='active' WHERE id=?", (a["user_id"],))
+    notify.send(a["user_id"], "security", name="Votre appel a été " + ("accepté : compte réactivé." if act == "accept" else "examiné et refusé."))
+    audit(g.user["id"], f"appeal.{act}", aid)
+    return redirect(url_for("admin.moderation"))
+
+
+@bp.route("/moderation/event/<int:eid>/<act>", methods=["POST"])
+@needs("moderation")
+def event_decide(eid, act):
+    ex("UPDATE events SET status=? WHERE id=?", ("approved" if act == "approve" else "rejected", eid))
+    return redirect(url_for("admin.moderation"))
+
+
+@bp.route("/moderation/announcement/<int:aid>/<act>", methods=["POST"])
+@needs("moderation")
+def ann_decide(aid, act):
+    a = q1("SELECT * FROM announcements WHERE id=?", (aid,)) or abort(404)
+    if act == "approve":
+        sched = a["scheduled_at"] and a["scheduled_at"] > now()
+        ex("UPDATE announcements SET status=?, published_at=? WHERE id=?", ("scheduled" if sched else "published", None if sched else now(), aid))
+        if not sched:
+            publish_announcement(aid)
+    else:
+        ex("UPDATE announcements SET status='draft' WHERE id=?", (aid,))
+    audit(g.user["id"], f"announcement.{act}", aid)
+    return redirect(url_for("admin.moderation"))
+
+
+def publish_announcement(aid):
+    """Publication via l'API Publiax configurée (consentement obligatoire, aucun numéro privé). Sans config : lien public seul."""
+    a = q1("SELECT * FROM announcements WHERE id=? AND consent=1", (aid,))
+    base, key, path, tpl = setting("publiax.api_url", ""), setting("publiax.api_key", ""), setting("publiax.publish_path", ""), setting("publiax.payload_template", "")
+    if not (a and base and key and path and tpl):
+        return False
+    link = f"{current_app.config['BASE_URL']}/a/{a['slug']}"
+    body = tpl.replace("{text}", json.dumps(f"{a['title']} — {a['body']}")[1:-1]).replace("{link}", link).replace("{destinations}", setting("publiax.destinations", ""))
+    try:
+        req = urllib.request.Request(base.rstrip("/") + path, data=body.encode(), method="POST", headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
+        urllib.request.urlopen(req, timeout=20).read()
+        return True
+    except Exception as e:
+        audit(None, "publiax.error", aid, str(e)[:200])
+        return False
+
+
+# --------------------------------------------------------------- vérifications
+@bp.route("/verifications")
+@needs("verification")
+def verifications():
+    return render_template("admin/verifications.html", rows=q("SELECT v.*, u.display_name, u.main_photo FROM verifications v JOIN users u ON u.id=v.user_id WHERE v.status='pending' ORDER BY v.id"))
+
+
+@bp.route("/verifications/<int:vid>/img/<int:n>")
+@needs("verification")
+def verif_img(vid, n):
+    v = q1("SELECT * FROM verifications WHERE id=?", (vid,)) or abort(404)
+    name = v["file1"] if n == 1 else v["file2"]
+    if not name or v["purged"]:
+        abort(404)
+    audit(g.user["id"], "verif.view_document", vid, f"fichier {n} de l'utilisateur {v['user_id']}")  # chaque consultation est journalisée
+    try:
+        with open(os.path.join(current_app.config["UPLOAD_DIR"], "verif", os.path.basename(name)), "rb") as fh:
+            data = _fernet().decrypt(fh.read())
+    except (OSError, ValueError):
+        abort(404)
+    return Response(data, mimetype="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@bp.route("/verifications/<int:vid>/decide", methods=["POST"])
+@needs("verification")
+def verif_decide(vid):
+    v = q1("SELECT * FROM verifications WHERE id=? AND status='pending'", (vid,)) or abort(404)
+    act = request.form.get("act")
+    if act == "approve":
+        if v["kind"] == "identity" and not all(request.form.get(k) for k in ("majority", "coherence", "face", "validity")):
+            flash("Cochez les quatre contrôles (majorité, cohérence, visage, validité) avant d'approuver.", "error")
+            return redirect(url_for("admin.verifications"))
+        ex("UPDATE users SET %s=1 WHERE id=?" % ("photo_verified" if v["kind"] == "photo" else "identity_verified"), (v["user_id"],))
+        status, kind = "approved", "verif_ok"
+        from .me import reward_referrals
+        reward_referrals(v["user_id"])
+    else:
+        status, kind = "rejected", "verif_ko"
+    ex("UPDATE verifications SET status=?, reviewer_id=?, note=?, decided_at=? WHERE id=?", (status, g.user["id"], (request.form.get("note") or "")[:300], now(), vid))
+    refresh_badges(v["user_id"])
+    notify.send(v["user_id"], kind, name="Photo vérifiée" if v["kind"] == "photo" else "Identité vérifiée", link="/me/verify")
+    if setting_int("verif.retention_days", 7) == 0:
+        purge_verification(vid)
+    audit(g.user["id"], f"verif.{status}", vid, v["kind"])
+    return redirect(url_for("admin.verifications"))
+
+
+def purge_verification(vid):
+    v = q1("SELECT * FROM verifications WHERE id=?", (vid,))
+    for n in (v["file1"], v["file2"]):
+        if n:
+            try:
+                os.remove(os.path.join(current_app.config["UPLOAD_DIR"], "verif", n))
+            except OSError:
+                pass
+    ex("UPDATE verifications SET purged=1, file1=NULL, file2=NULL WHERE id=?", (vid,))
+
+
+# ------------------------------------------------------------ finance & retraits
+@bp.route("/payments")
+@needs("payments")
+def payments_list():
+    rows = q("SELECT p.*, u.display_name FROM payments p JOIN users u ON u.id=p.user_id ORDER BY p.id DESC LIMIT 200")
+    if request.args.get("format") == "csv":
+        return _csv("payments", rows)
+    return render_template("admin/payments.html", rows=rows)
+
+
+@bp.route("/payments/<int:pid>/refund", methods=["POST"])
+@needs("payments")
+def payment_refund(pid):
+    try:
+        n = payments.refund(pid, g.user["id"])
+        flash(f"Remboursement enregistré ({n} AfroCoins repris). Le remboursement monétaire se fait chez le prestataire.", "ok")
+    except payments.PaymentError as e:
+        flash(str(e), "error")
+    return redirect(url_for("admin.payments_list"))
+
+
+@bp.route("/payments/<int:pid>/check", methods=["POST"])
+@needs("payments")
+def payment_check(pid):
+    p = q1("SELECT * FROM payments WHERE id=?", (pid,)) or abort(404)
+    flash(f"Statut local : {p['status']} (réf. prestataire {p['provider_ref'] or '—'}). La vérification distante dépend de la documentation du prestataire.", "ok")
+    return redirect(url_for("admin.payments_list"))
+
+
+@bp.route("/withdrawals")
+@needs("withdrawals")
+def withdrawals():
+    rows = q("""SELECT w.*, u.display_name, u.identity_verified, a.operator, a.msisdn, a.holder, a.verified FROM withdrawals w JOIN users u ON u.id=w.user_id
+                LEFT JOIN payout_accounts a ON a.id=w.account_id ORDER BY w.status='pending' DESC, w.id DESC LIMIT 200""")
+    accts = q("SELECT a.*, u.display_name FROM payout_accounts a JOIN users u ON u.id=a.user_id WHERE a.verified=0")
+    return render_template("admin/withdrawals.html", rows=rows, accts=accts, enabled=flag("feature.withdrawals", False))
+
+
+@bp.route("/withdrawals/<int:wid>/<act>", methods=["POST"])
+@needs("withdrawals")
+def withdrawal_decide(wid, act):
+    w = q1("SELECT * FROM withdrawals WHERE id=? AND status='pending'", (wid,)) or abort(404)
+    with tx() as db:
+        if act == "approve":
+            u = db.execute("SELECT identity_verified FROM users WHERE id=?", (w["user_id"],)).fetchone()
+            ac = db.execute("SELECT verified FROM payout_accounts WHERE id=?", (w["account_id"],)).fetchone()
+            if not (u and u["identity_verified"] and ac and ac["verified"]):
+                flash("Identité ou compte Mobile Money non vérifié : approbation impossible.", "error")
+                return redirect(url_for("admin.withdrawals"))
+            wallet.credit(w["user_id"], "cash_blocked", -w["gross_xaf"], "withdraw", wid, f"wd:{wid}:ok-", "Retrait approuvé", db=db)
+            wallet.credit(w["user_id"], "cash_withdrawn", w["gross_xaf"], "withdraw", wid, f"wd:{wid}:ok+", "Retrait approuvé", db=db)
+            db.execute("UPDATE withdrawals SET status='approved', reviewer_id=?, decided_at=? WHERE id=?", (g.user["id"], now(), wid))
+        else:
+            wallet.credit(w["user_id"], "cash_blocked", -w["gross_xaf"], "withdraw", wid, f"wd:{wid}:ko-", "Retrait refusé", db=db)
+            wallet.credit(w["user_id"], "cash_available", w["gross_xaf"], "withdraw", wid, f"wd:{wid}:ko+", "Retrait refusé", db=db)
+            db.execute("UPDATE withdrawals SET status='rejected', reviewer_id=?, note=?, decided_at=? WHERE id=?", (g.user["id"], request.form.get("note", "")[:200], now(), wid))
+    notify.send(w["user_id"], "withdraw_ok" if act == "approve" else "withdraw_ko", name=w["gross_xaf"], link="/wallet")
+    audit(g.user["id"], f"withdrawal.{act}", wid, f"{w['gross_xaf']} FCFA")
+    return redirect(url_for("admin.withdrawals"))
+
+
+@bp.route("/payout-account/<int:aid>/<act>", methods=["POST"])
+@needs("withdrawals")
+def payout_decide(aid, act):
+    if act == "verify":
+        ex("UPDATE payout_accounts SET verified=1 WHERE id=?", (aid,))
+    else:
+        ex("DELETE FROM payout_accounts WHERE id=?", (aid,))
+    audit(g.user["id"], f"payout_account.{act}", aid)
+    return redirect(url_for("admin.withdrawals"))
+
+
+@bp.route("/finance")
+@needs("finance")
+def finance():
+    cv = wallet.coin_value_xaf()
+    d30 = now(delta_days=-30)
+    net_coins = lambda rt: -val("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE bucket IN ('coins_bought','coins_promo') AND ref_type=?", (rt,))
+    cash_by = lambda rt: val("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE bucket='cash_pending' AND amount>0 AND ref_type=?", (rt,))
+    recharges = val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE status='success' AND purpose='coins'")
+    rec30 = val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE status='success' AND purpose='coins' AND created_at>?", (d30,))
+    gifts_val = val("SELECT COALESCE(SUM(bought_part),0) FROM gift_sends WHERE status='accepted'") * cv + val("SELECT COALESCE(SUM(promo_part),0) FROM gift_sends WHERE status='accepted'") * 0
+    rows = dict(
+        recharges=recharges, recharges30=rec30,
+        badges=int(net_coins("badge") * cv), boosts=int((net_coins("boost") + net_coins("superlike")) * cv),
+        gifts=int(gifts_val - cash_by("gift")), wa=int(net_coins("wa") * cv - cash_by("wa")),
+        commissions=val("SELECT COALESCE(SUM(commission_xaf),0) FROM withdrawals WHERE status='approved'"),
+        ads=val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE status='success' AND purpose='ad_campaign'"),
+        fees=int(recharges * float(setting("payments.fee_pct", 0)) / 100),
+        owed=val("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE bucket IN ('cash_pending','cash_available','cash_blocked')"),
+        wd_pending=val("SELECT COALESCE(SUM(gross_xaf),0) FROM withdrawals WHERE status='pending'"), wd_done=val("SELECT COALESCE(SUM(gross_xaf),0) FROM withdrawals WHERE status='approved'"),
+        refunds=val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE status='refunded'"), ai_tokens=val("SELECT COALESCE(SUM(tokens),0) FROM ai_usage"),
+        coins_outstanding=val("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE bucket IN ('coins_bought','coins_promo')"),
+    )
+    rows["net"] = rows["badges"] + rows["boosts"] + rows["gifts"] + rows["wa"] + rows["commissions"] + rows["ads"] - rows["fees"]
+    # couverture : AfroCash dû ≤ encaissements nets des remboursements
+    rows["coverage_ok"] = rows["owed"] + rows["wd_done"] <= max(0, rows["recharges"] - rows["refunds"])
+    by_country = q("SELECT u.country_res c, COALESCE(SUM(p.amount_xaf),0) rec FROM payments p JOIN users u ON u.id=p.user_id WHERE p.status='success' AND p.purpose='coins' GROUP BY u.country_res ORDER BY rec DESC")
+    return render_template("admin/finance.html", r=rows, by_country=by_country)
+
+
+# ------------------------------------------------------------------- analytics
+@bp.route("/analytics")
+@needs("users:read")
+def analytics():
+    def vis(since):
+        return val("SELECT COUNT(*) FROM pageviews WHERE created_at>?", (since,)), val("SELECT COUNT(DISTINCT vid) FROM pageviews WHERE created_at>?", (since,))
+    periods = {"24 h": now(delta_days=-1), "7 jours": now(delta_days=-7), "30 jours": now(delta_days=-30)}
+    aud = {k: vis(v) for k, v in periods.items()}
+    top = lambda col: q(f"SELECT COALESCE({col},'inconnu') k, COUNT(*) n FROM pageviews WHERE created_at>? GROUP BY k ORDER BY n DESC LIMIT 8", (now(delta_days=-30),))
+    daily = q("SELECT substr(created_at,1,10) d, COUNT(*) n, COUNT(DISTINCT vid) u FROM pageviews WHERE created_at>? GROUP BY d ORDER BY d", (now(delta_days=-14),))
+    signups30 = val("SELECT COUNT(*) FROM users WHERE created_at>?", (d30 := now(delta_days=-30),))
+    uniq30 = aud["30 jours"][1]
+    eng = dict(
+        signups=signups30, completed=val("SELECT COUNT(*) FROM users WHERE main_photo IS NOT NULL AND bio IS NOT NULL AND bio!='' AND status='active'"),
+        active=val("SELECT COUNT(*) FROM users WHERE last_seen>? AND status='active'", (now(delta_days=-7),)), verified=val("SELECT COUNT(*) FROM users WHERE phone_verified=1 OR photo_verified=1 OR identity_verified=1"),
+        messages=val("SELECT COUNT(*) FROM messages WHERE created_at>?", (d30,)), matches=val("SELECT COUNT(*) FROM likes a JOIN likes b ON a.from_id=b.to_id AND a.to_id=b.from_id WHERE a.from_id<a.to_id"),
+        gifts=val("SELECT COUNT(*) FROM gift_sends WHERE created_at>?", (d30,)), conv_visit=round(100 * signups30 / uniq30, 1) if uniq30 else 0,
+        conv_active=round(100 * val("SELECT COUNT(DISTINCT u.id) FROM users u WHERE u.created_at>? AND (EXISTS(SELECT 1 FROM messages WHERE sender_id=u.id) OR EXISTS(SELECT 1 FROM likes WHERE from_id=u.id))", (d30,)) / signups30, 1) if signups30 else 0,
+        feedback=val("SELECT COUNT(*) FROM reports WHERE target_type='support' AND created_at>?", (d30,)),
+    )
+    def retention(days):
+        cohort = val("SELECT COUNT(*) FROM users WHERE created_at<=?", (now(delta_days=-days),))
+        back = val("SELECT COUNT(*) FROM users WHERE created_at<=? AND last_seen>=datetime(created_at, ?)", (now(delta_days=-days), f"+{days} days"))
+        return (round(100 * back / cohort, 1) if cohort else None), cohort
+    ret = {f"J{d}": retention(d) for d in (1, 7, 30)}
+    st = ad_stats()
+    camps = []
+    for c in q("SELECT * FROM campaigns ORDER BY id"):
+        s = st.get(c["id"], {"imp": 0, "click": 0, "signup": 0, "shop": 0, "sale": 0, "value": 0, "ctr": 0})
+        camps.append((c, s))
+    af = {k: sum(s[k] for _c, s in camps) for k in ("imp", "click", "signup", "shop", "sale")}
+    af_country = q("SELECT COALESCE(country,'inconnu') k, kind, COUNT(*) n FROM ad_events WHERE kind IN ('click','signup','shop','sale') GROUP BY k, kind ORDER BY n DESC LIMIT 30")
+    return render_template("admin/analytics.html", aud=aud, countries=top("country"), devices=top("device"), browsers=top("browser"), sources=top("source"), utms=top("utm"),
+                           daily=daily, eng=eng, ret=ret, camps=camps, af=af, af_country=af_country,
+                           online=val("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_minutes=-5),)))
+
+
+# ------------------------------------------------------------------- réglages
+KNOWN = [
+    ("site.name", "Nom du site"), ("site.slogan", "Slogan"), ("legal.company", "Société"), ("legal.company_no", "N° d'entreprise"), ("legal.address", "Adresse légale"),
+    ("legal.contact_email", "E-mail de contact"), ("social.facebook", "Facebook (URL)"), ("social.instagram", "Instagram (URL)"), ("social.x", "X (URL)"), ("social.telegram", "Telegram (URL)"), ("social.tiktok", "TikTok (URL)"),
+    ("cash.coin_value_xaf", "Valeur d'un AfroCoin (FCFA)"), ("cash.creator_share", "Part reversée au destinataire (0-1)"), ("cash.hold_days", "Délai de disponibilité AfroCash (jours)"), ("cash.pair_cap_xaf", "Plafond AfroCash / paire / 30 j (FCFA)"),
+    ("withdraw.commission_pct", "Commission retrait (%)"), ("withdraw.min_xaf", "Retrait minimum (FCFA)"), ("payments.fee_pct", "Frais prestataire estimés (%)"),
+    ("welcome.bonus_coins", "Bonus de bienvenue (AfroCoins promo)"), ("referral.bonus_coins", "Bonus de parrainage"), ("referral.cap", "Plafond de parrainages récompensés"),
+    ("msg.unanswered_cap", "Messages sans réponse autorisés (hors match)"), ("reg.max_per_device_day", "Inscriptions max / appareil / jour"), ("verif.retention_days", "Conservation des documents (jours, 0 = suppression immédiate)"),
+    ("ai.monthly_budget_usd", "Budget IA mensuel (USD, 0 = illimité)"), ("ai.openrouter_key", "Clé OpenRouter (secret)"),
+    ("codexastral.url", "URL CodexAstral (promo compatibilité)"),
+    ("publiax.api_url", "Publiax : URL de l'API"), ("publiax.api_key", "Publiax : clé API (secret)"), ("publiax.publish_path", "Publiax : chemin de publication"),
+    ("publiax.payload_template", "Publiax : gabarit JSON ({text} {link} {destinations})"), ("publiax.destinations", "Publiax : destinations (liste)"),
+    ("saaspay.enabled", "SaaSPay actif (1/0)"), ("saaspay.base_url", "SaaSPay : URL de base"), ("saaspay.api_key", "SaaSPay : clé API (secret)"), ("saaspay.webhook_secret", "SaaSPay : secret webhook (secret)"),
+    ("saaspay.create_path", "SaaSPay : chemin de création"), ("saaspay.payload_template", "SaaSPay : gabarit JSON ({amount_local} {currency} {msisdn} {operator} {reference} {callback_url})"),
+    ("saaspay.auth_header", "SaaSPay : en-tête d'authentification"), ("saaspay.auth_prefix", "SaaSPay : préfixe (ex. 'Bearer ')"), ("saaspay.signature_header", "SaaSPay : en-tête de signature webhook"),
+    ("saaspay.response_ref_key", "SaaSPay : champ réponse = référence"), ("saaspay.response_redirect_key", "SaaSPay : champ réponse = URL de redirection"),
+    ("saaspay.event_ref_key", "SaaSPay : champ webhook = référence"), ("saaspay.event_status_key", "SaaSPay : champ webhook = statut"), ("saaspay.event_id_key", "SaaSPay : champ webhook = id d'événement"),
+    ("saaspay.success_values", "SaaSPay : valeurs de succès"), ("saaspay.failure_values", "SaaSPay : valeurs d'échec"), ("saaspay.operators.default", "Opérateurs par défaut (liste)"),
+]
+SECRET_KEYS = {"ai.openrouter_key", "publiax.api_key", "saaspay.api_key", "saaspay.webhook_secret"}
+
+
+@bp.route("/settings", methods=["GET", "POST"])
+@needs("admin" if False else "*")
+def settings_page():
+    if request.method == "POST":
+        for k, _l in KNOWN:
+            if k not in request.form:
+                continue
+            v = request.form[k].strip()
+            if k in SECRET_KEYS:
+                if v:
+                    set_setting(k, v, secret=True)
+            else:
+                set_setting(k, v)
+        audit(g.user["id"], "settings.update", "", ",".join(k for k, _l in KNOWN if k in request.form and k not in SECRET_KEYS))
+        flash("Réglages enregistrés.", "ok")
+        return redirect(url_for("admin.settings_page"))
+    vals = {k: ("" if k in SECRET_KEYS else setting(k, "")) for k, _l in KNOWN}
+    has_secret = {k: bool(q1("SELECT v FROM settings WHERE k=? AND v IS NOT NULL AND v!=''", (k,))) for k in SECRET_KEYS}
+    return render_template("admin/settings.html", known=KNOWN, vals=vals, secrets=SECRET_KEYS, has_secret=has_secret, mode=payments.mode(), live=setting("payments.live_enabled", "0"))
+
+
+@bp.route("/payments-mode", methods=["POST"])
+@needs("*")
+def payments_mode():
+    mode = request.form.get("mode")
+    if mode == "production":
+        if request.form.get("confirm") != "ACTIVER":
+            flash("Tapez ACTIVER pour confirmer. Vérifiez d'abord que le prestataire autorise les rencontres, cadeaux monétisables et retraits.", "error")
+            return redirect(url_for("admin.settings_page"))
+        set_setting("payments.live_enabled", "1")
+    else:
+        set_setting("payments.live_enabled", "0")
+    set_setting("payments.mode", "production" if mode == "production" else "sandbox")
+    audit(g.user["id"], "payments.mode", mode)
+    flash(f"Mode paiements : {mode}.", "ok")
+    return redirect(url_for("admin.settings_page"))
+
+
+# ------------------------------------------------------------- API / système
+@bp.route("/apikeys", methods=["GET", "POST"])
+@needs("*")
+def apikeys():
+    newkey = None
+    if request.method == "POST":
+        if request.form.get("revoke"):
+            ex("UPDATE api_keys SET active=0 WHERE id=?", (request.form.get("revoke", type=int),))
+        else:
+            newkey = "afd_" + secrets.token_urlsafe(32)
+            scopes = ",".join(request.form.getlist("scopes")) or "read"
+            ex("INSERT INTO api_keys(name,key_hash,scopes,created_at) VALUES(?,?,?,?)", ((request.form.get("name") or "clé")[:40], sha(newkey), scopes, now()))
+            audit(g.user["id"], "apikey.create", request.form.get("name"), scopes)
+    return render_template("admin/apikeys.html", rows=q("SELECT * FROM api_keys ORDER BY id DESC"), newkey=newkey)
+
+
+@bp.route("/audit")
+@needs("*")
+def audit_log():
+    rows = q("SELECT a.*, u.display_name FROM audit_log a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.id DESC LIMIT 300")
+    return render_template("admin/audit.html", rows=rows)
+
+
+@bp.route("/system")
+@needs("*")
+def system():
+    cfg = current_app.config
+    checks = [("SECRET_KEY défini", cfg["SECRET_KEY"] != "dev-insecure-change-me"), ("HTTPS (BASE_URL)", cfg["BASE_URL"].startswith("https")), ("SMTP configuré", bool(cfg["SMTP_HOST"])),
+              ("OpenRouter configuré", bool(setting("ai.openrouter_key") or cfg["OPENROUTER_API_KEY"])), ("SaaSPay configuré", bool(setting("saaspay.base_url") and setting("saaspay.api_key"))),
+              ("Google OAuth", bool(cfg["GOOGLE_CLIENT_ID"])), ("Facebook OAuth", bool(cfg["FACEBOOK_APP_ID"])), ("Push VAPID", bool(cfg["VAPID_PRIVATE_KEY"])),
+              ("Publiax configuré", bool(setting("publiax.api_url") and setting("publiax.api_key"))), ("Echo OTP désactivé (prod)", not cfg["OTP_ECHO"]), ("Paiements réels activés", payments.live_allowed())]
+    backups = sorted(os.listdir(_backup_dir()), reverse=True)[:15]
+    return render_template("admin/system.html", checks=checks, errors=q("SELECT * FROM error_log ORDER BY id DESC LIMIT 30"), outbox=q("SELECT * FROM outbox ORDER BY id DESC LIMIT 30"), backups=backups)
+
+
+def _backup_dir():
+    d = os.path.join(os.path.dirname(current_app.config["DATABASE"]), "backups")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def make_backup():
+    name = f"afrodate-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.sqlite3"
+    dst = os.path.join(_backup_dir(), name)
+    src = sqlite3.connect(current_app.config["DATABASE"])
+    out = sqlite3.connect(dst)
+    src.backup(out)
+    out.close()
+    src.close()
+    for old in sorted(os.listdir(_backup_dir()))[:-14]:
+        os.remove(os.path.join(_backup_dir(), old))
+    return dst
+
+
+@bp.route("/backup", methods=["POST"])
+@needs("*")
+def backup():
+    p = make_backup()
+    audit(g.user["id"], "backup.create", os.path.basename(p))
+    flash("Sauvegarde créée : " + os.path.basename(p), "ok")
+    return redirect(url_for("admin.system"))
+
+
+@bp.route("/backup/<name>")
+@needs("*")
+def backup_dl(name):
+    if "/" in name or ".." in name:
+        abort(404)
+    audit(g.user["id"], "backup.download", name)
+    return send_file(os.path.join(_backup_dir(), name), as_attachment=True)
+
+
+@bp.route("/jobs", methods=["POST"])
+@needs("*")
+def jobs():
+    flash(run_jobs(), "ok")
+    return redirect(url_for("admin.system"))
+
+
+def run_jobs():
+    out = []
+    wallet.release_due()
+    out.append("AfroCash libéré")
+    days = setting_int("verif.retention_days", 7)
+    n = 0
+    for v in q("SELECT id FROM verifications WHERE status!='pending' AND purged=0 AND decided_at<?", (now(delta_days=-days),)):
+        purge_verification(v["id"])
+        n += 1
+    out.append(f"{n} dossier(s) de vérification purgé(s)")
+    ex("DELETE FROM posts WHERE kind='story' AND expires_at<?", (now(),))
+    ex("DELETE FROM otp_codes WHERE expires_at<?", (now(delta_days=-1),))
+    ex("DELETE FROM tokens WHERE expires_at<?", (now(delta_days=-7),))
+    ex("DELETE FROM rate WHERE window_start<?", (int(datetime.utcnow().timestamp()) - 86400,))
+    ex("UPDATE users SET premium_tier=NULL WHERE premium_until IS NOT NULL AND premium_until<?", (now(),))
+    for a in q("SELECT * FROM announcements WHERE status='scheduled' AND scheduled_at<=?", (now(),)):
+        ex("UPDATE announcements SET status='published', published_at=? WHERE id=?", (now(), a["id"]))
+        publish_announcement(a["id"])
+    ex("UPDATE campaigns SET status='expired', active=0 WHERE ends_at<? AND ends_at!='' AND status='approved' AND owner_type='merchant'", (now(),))
+    out.append("nettoyage terminé")
+    return "; ".join(out)
+
+
+@bp.route("/campaigns/<int:cid>/<act>", methods=["POST"])
+@needs("*")
+def campaign_decide(cid, act):
+    ex("UPDATE campaigns SET status=?, active=? WHERE id=?", ("approved" if act == "approve" else "rejected", 1 if act == "approve" else 0, cid))
+    audit(g.user["id"], f"campaign.{act}", cid)
+    return redirect(url_for("admin.model_list", name="campaigns"))
+
+
+@bp.route("/campaigns-stats")
+@needs("*")
+def campaigns_stats():
+    st = ad_stats()
+    return render_template("admin/campaigns_stats.html", rows=[(c, st.get(c["id"], {"imp": 0, "click": 0, "ctr": 0, "signup": 0, "shop": 0, "sale": 0, "value": 0})) for c in q("SELECT * FROM campaigns ORDER BY id")])

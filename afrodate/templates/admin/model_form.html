@@ -1,0 +1,7 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}
+<h2>{{ m['title'] }}</h2>
+<form method="post" class="card">{{ hidden() }}
+{% for f, t in m['fields'] %}{% if t == 'bool' %}<label class="chk"><input type="checkbox" name="{{ f }}" value="1" {{ 'checked' if row and row[f] }}> {{ f }}</label>
+{% elif t == 'area' %}<label>{{ f }}</label><textarea name="{{ f }}" rows="6">{{ row[f] if row and row[f] is not none else '' }}</textarea>
+{% else %}<label>{{ f }}</label><input name="{{ f }}" type="{{ 'number' if t in ('int','float') else 'text' }}" {{ 'step=any' if t == 'float' }} value="{{ row[f] if row and row[f] is not none else '' }}">{% endif %}{% endfor %}
+<div class="row mt"><button class="btn">{{ _("Enregistrer") }}</button><a class="btn ghost" href="/admin/m/{{ name }}">{{ _("Annuler") }}</a>{% if row %}<button class="btn danger" name="_delete" value="1" data-confirm="{{ _('Supprimer définitivement ?') }}">{{ _("Supprimer") }}</button>{% endif %}</div></form>{% endblock %}

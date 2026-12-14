@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}<div class="wrap" style="padding:24px 16px"><h1 class="center">💘 {{ _("Swipe") }}</h1>
+<div id="swipe" class="swipe-stage">
+ <div id="swipe-card" class="pcard swipe-card" hidden><a id="sw-link" href="#"><div class="ph" style="aspect-ratio:3/4"><img id="sw-photo" alt="" hidden></div></a>
+  <div class="info"><div class="name"><span id="sw-name"></span> <span id="sw-ver" class="ver" hidden>✔</span></div><div id="sw-city" class="small muted"></div><div class="small"><span id="sw-score" class="score"></span> {{ _("compatible") }}</div><p id="sw-bio" class="small"></p></div></div>
+ <div id="swipe-empty" class="empty" hidden>{{ _("Vous avez tout vu pour le moment. Revenez plus tard !") }}</div>
+ <div id="swipe-actions" class="row mt" style="justify-content:center;gap:18px"><button class="round" data-swipe="pass" aria-label="{{ _('Passer') }}">✖</button><button class="round" data-swipe="super" aria-label="Super Like">⭐</button><button class="round" data-swipe="like" aria-label="{{ _('Liker') }}" style="color:var(--pink)">♥</button></div>
+</div></div>{% endblock %}

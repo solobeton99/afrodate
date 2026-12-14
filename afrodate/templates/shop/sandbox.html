@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card center"><h1>🧪 {{ _("Paiement de test") }}</h1><p>{{ money(p['amount_xaf']) }} — {{ p['coins'] }} AfroCoins</p><p class="muted small">{{ _("Aucun argent réel n'est débité.") }}</p>
+<form method="post" class="row" style="justify-content:center">{{ hidden() }}<button name="result" value="success" class="btn">{{ _("Simuler un succès") }}</button><button name="result" value="failed" class="btn ghost">{{ _("Simuler un échec") }}</button></form></div></div>{% endblock %}

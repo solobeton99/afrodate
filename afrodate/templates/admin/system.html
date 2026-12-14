@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}<h2>{{ _("Système") }}</h2>
+<div class="card mb"><h3>{{ _("Intégrations et sécurité") }}</h3><table>{% for l, ok in checks %}<tr><td>{{ l }}</td><td>{{ '✅' if ok else '⚪ non configuré' }}</td></tr>{% endfor %}</table></div>
+<div class="row mb"><form method="post" action="/admin/jobs">{{ hidden() }}<button class="btn sm">{{ _("Lancer les tâches planifiées") }}</button></form><form method="post" action="/admin/backup">{{ hidden() }}<button class="btn sm">{{ _("Sauvegarder la base") }}</button></form></div>
+<div class="card mb"><h3>{{ _("Sauvegardes") }}</h3>{% for b in backups %}<div><a href="/admin/backup/{{ b }}">{{ b }}</a></div>{% else %}<span class="muted">—</span>{% endfor %}</div>
+<div class="card mb tablewrap"><h3>{{ _("Erreurs récentes") }}</h3><table>{% for e in errors %}<tr><td>{{ e['created_at']|dt }}</td><td>{{ e['path'] }}</td><td class="small">{{ e['error'][:160] }}</td></tr>{% else %}<tr><td class="muted">—</td></tr>{% endfor %}</table></div>
+<div class="card tablewrap"><h3>Outbox (e-mails / SMS)</h3><table>{% for o in outbox %}<tr><td>{{ o['created_at']|dt }}</td><td>{{ o['channel'] }}</td><td>{{ o['target'] }}</td><td>{{ o['subject'] }}</td><td>{{ o['status'] }}</td></tr>{% endfor %}</table></div>{% endblock %}

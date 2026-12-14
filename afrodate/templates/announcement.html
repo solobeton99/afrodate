@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}{{ a['title'] }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card center"><h1>{{ a['title'] }}</h1><p>{{ a['body']|nl2br }}</p><a class="btn" href="/register">{{ _("Rejoindre AfroDate gratuitement") }}</a></div></div>{% endblock %}

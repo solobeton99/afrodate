@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "partials/macros.html" import pcard with context %}
+{% block content %}<div class="wrap" style="padding:24px 16px"><h1>💞 {{ _("Matchs") }}</h1>{% if not mutual %}<div class="empty">{{ _("Pas encore de match. Likez des profils !") }}</div>{% endif %}<div class="grid g4">{% for u in mutual %}{{ pcard(u) }}{% endfor %}</div>
+<h2 class="mt">{{ _("Ils vous ont liké") }}</h2>{% if not received %}<div class="empty">—</div>{% endif %}<div class="grid g4">{% for u in received %}{{ pcard(u) }}{% endfor %}</div>
+<p class="mt"><a href="/favorites">★ {{ _("Mes favoris") }}</a></p></div>{% endblock %}

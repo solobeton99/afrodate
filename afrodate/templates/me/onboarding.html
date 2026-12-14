@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card"><h1>{{ _("Bienvenue ! Complétons votre profil") }}</h1>
+<form method="post" enctype="multipart/form-data">{{ hidden() }}
+{% if not me['birthdate'] %}
+<label for="birthdate">{{ _("Date de naissance") }}</label><input id="birthdate" type="date" name="birthdate" required>
+<div class="row"><div class="grow"><label>{{ _("Je suis") }}</label><select name="gender"><option value="man">{{ _("Un homme") }}</option><option value="woman">{{ _("Une femme") }}</option></select></div><div class="grow"><label>{{ _("Je recherche") }}</label><select name="seeking"><option value="woman">{{ _("Une femme") }}</option><option value="man">{{ _("Un homme") }}</option><option value="both">{{ _("Les deux") }}</option></select></div></div>
+<label class="chk"><input type="checkbox" name="terms" value="1" required><span>{{ _("J'ai 18 ans ou plus et j'accepte les conditions générales.") }}</span></label>
+{% endif %}
+<label>{{ _("Photo de profil") }}</label><input type="file" name="photo" accept="image/*" data-preview="#pv"><img id="pv" hidden alt="" style="max-width:160px;border-radius:12px;margin-top:8px">
+<div class="row"><div class="grow"><label>{{ _("Pays de résidence") }}</label><select name="country"><option value="">—</option>{% for c in countries() %}<option value="{{ c['code'] }}" {{ 'selected' if me['country_res']==c['code'] }}>{{ c['name'] }}</option>{% endfor %}</select></div><div class="grow"><label>{{ _("Ville") }}</label><input name="city" value="{{ me['city'] or '' }}"></div></div>
+<label>{{ _("Je cherche") }}</label><select name="goal"><option value="">—</option><option value="friendship">{{ _("Amitié") }}</option><option value="dating">{{ _("Rencontres") }}</option><option value="serious">{{ _("Relation sérieuse") }}</option><option value="marriage">{{ _("Mariage") }}</option></select>
+<label>{{ _("À propos de moi") }}</label><textarea name="bio" maxlength="600"></textarea>
+<label>{{ _("Centres d'intérêt (séparés par des virgules)") }}</label><input name="interests" placeholder="musique, voyage, cuisine">
+<button class="btn block mt" type="submit">{{ _("Terminer") }}</button></form></div></div>{% endblock %}

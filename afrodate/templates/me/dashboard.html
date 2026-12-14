@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% from "partials/macros.html" import pcard, hidden with context %}
+{% block title %}{{ _("Mon espace") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="wrap" style="padding-top:24px">
+<div class="row between"><h1>{{ _("Bonjour") }} {{ me['display_name'] }} 👋</h1><a class="btn alt sm" href="/me/profile">{{ _("Modifier mon profil") }}</a></div>
+{% set c = completion(me) %}
+{% if c < 100 %}<div class="card mb"><strong>{{ _("Profil complété à") }} {{ c }} %</strong><div class="progress mt"><i style="width:{{ c }}%"></i></div><p class="small muted">{{ _("Un profil complet reçoit beaucoup plus de réponses.") }}</p></div>{% endif %}
+<div class="grid g3 mb">
+ <div class="card center"><div class="stat">{{ stats['likes'] }}</div>{{ _("J'aime reçus") }}</div>
+ <div class="card center"><div class="stat">{{ stats['matches'] }}</div>{{ _("Matchs") }}</div>
+ <div class="card center"><div class="stat">{{ stats['visitors'] }}</div>{{ _("Visiteurs (7 j)") }}</div>
+ <div class="card center"><div class="stat coin">{{ wallet['coins'] }}</div>AfroCoins <br><a href="/wallet" class="small">{{ _("Portefeuille") }}</a></div>
+</div>
+{% if not me['phone_verified'] or not me['photo_verified'] %}<div class="card mb"><strong>🛡️ {{ _("Renforcez la confiance") }}</strong><p class="muted">{{ _("Vérifiez votre téléphone, votre photo ou votre identité : gratuit.") }}</p><a class="btn sm" href="/me/verify">{{ _("Vérifier mon profil") }}</a></div>{% endif %}
+{% if pend_gifts %}<div class="card mb"><h3>🎁 {{ _("Cadeaux reçus") }}</h3>{% for g in pend_gifts %}<div class="row between"><span>{{ g['emoji'] }} {{ g['gname'] }} — {{ g['display_name'] }}</span>
+ <form method="post" action="/gifts/{{ g['id'] }}/respond" class="row">{{ hidden() }}<button name="act" value="accept" class="btn sm">{{ _("Accepter") }}</button><button name="act" value="refuse" class="btn sm ghost">{{ _("Refuser") }}</button></form></div>{% endfor %}</div>{% endif %}
+{% if pend_wa %}<div class="card mb"><h3>📲 {{ _("Demandes de WhatsApp") }}</h3>{% for w in pend_wa %}<div class="row between"><span>{{ w['display_name'] }}</span>
+ <form method="post" action="/wa/{{ w['id'] }}/respond" class="row">{{ hidden() }}<button name="act" value="accept" class="btn sm">{{ _("Accepter") }}</button><button name="act" value="refuse" class="btn sm ghost">{{ _("Refuser") }}</button></form></div>{% endfor %}</div>{% endif %}
+<h2>{{ _("Suggestions pour vous") }}</h2>
+{% if not sugg %}<div class="empty">{{ _("Aucun profil à suggérer pour l'instant. Revenez bientôt !") }}</div>{% endif %}
+<div class="grid g4">{% for u, sc in sugg %}{{ pcard(u, sc) }}{% endfor %}</div>
+<div class="mt">{{ ad_slot('dashboard') }}</div>
+<div class="row mt"><a class="btn alt sm" href="/suggestions">{{ _("Voir plus") }}</a><a class="btn alt sm" href="/me/visitors">{{ _("Mes visiteurs") }}</a><a class="btn alt sm" href="/me/badges">{{ _("Badges") }}</a><a class="btn alt sm" href="/me/referral">{{ _("Parrainer") }}</a><a class="btn alt sm" href="/me/settings">{{ _("Paramètres") }}</a></div>
+</div>{% endblock %}

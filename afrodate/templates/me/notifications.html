@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block content %}<div class="narrow" style="padding:24px 16px"><h1>🔔 {{ _("Notifications") }}</h1>
+{% if not rows %}<div class="empty">{{ _("Rien de nouveau.") }}</div>{% endif %}
+{% for n in rows %}<a class="card mb" style="display:block;color:var(--text)" href="{{ n['link'] or '#' }}"><strong>{{ n['title'] }}</strong><div class="muted small">{{ n['body'] }}</div><div class="small muted">{{ n['created_at']|dt }}</div></a>{% endfor %}</div>{% endblock %}

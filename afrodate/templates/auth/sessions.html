@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}<div class="wrap" style="padding:28px 16px"><h1>{{ _("Mes sessions") }}</h1><div class="card tablewrap"><table>
+<tr><th>{{ _("Appareil") }}</th><th>IP</th><th>{{ _("Dernière activité") }}</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ (r['ua'] or '')[:60] }}{% if r['token']==cur %} <span class="pill ok">{{ _("actuelle") }}</span>{% endif %}</td><td>{{ r['ip'] }}</td><td>{{ r['last_seen']|dt }}</td>
+<td>{% if r['token']!=cur %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="token" value="{{ r['token'] }}"><button class="btn sm danger">{{ _("Déconnecter") }}</button></form>{% endif %}</td></tr>{% endfor %}</table></div></div>{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}
+<div class="row between"><h2>{{ m['title'] }}</h2><div class="row"><a class="btn sm" href="/admin/m/{{ name }}/new">+ {{ _("Ajouter") }}</a><a class="btn sm ghost" href="/admin/m/{{ name }}?format=csv">CSV</a></div></div>
+{% if name == 'campaigns' %}<p class="small muted">{{ _("Les campagnes marchands « pending » doivent être approuvées après paiement.") }}</p>{% endif %}
+<div class="card tablewrap"><table><tr>{% for c in m['list'] %}<th>{{ c }}</th>{% endfor %}<th></th></tr>
+{% for r in rows %}<tr>{% for c in m['list'] %}<td>{{ r[c] if r[c] is not none else '' }}</td>{% endfor %}<td><a href="/admin/m/{{ name }}/{{ pkval(r) }}">{{ _("Modifier") }}</a>
+{% if name == 'campaigns' and r['status'] in ('pending', 'paid') %}<form method="post" action="/admin/campaigns/{{ r['id'] }}/approve" style="display:inline">{{ hidden() }}<button class="btn sm">✓</button></form><form method="post" action="/admin/campaigns/{{ r['id'] }}/reject" style="display:inline">{{ hidden() }}<button class="btn sm danger">✕</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="9" class="muted">—</td></tr>{% endfor %}</table></div>{% endblock %}

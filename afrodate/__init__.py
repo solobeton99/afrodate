@@ -1,0 +1,274 @@
+import json
+import os
+import secrets
+from urllib.parse import urlparse
+
+import click
+from flask import Flask, g, render_template, request, session, redirect, url_for
+from markupsafe import Markup
+
+from . import db as dbm
+from .db import get_db, q, q1, ex, now, setting, flag, close_db, init_db
+from .i18n import _, best_lang, CODES, RTL, LANGS, fmt_num
+from .security import check_csrf, csrf_token, has_perm, sha
+
+_schema_ready = set()
+
+
+def create_app(test_config=None):
+    app = Flask(__name__, instance_relative_config=True)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    inst = os.path.join(root, "instance")
+    os.makedirs(inst, exist_ok=True)
+    app.config.update(
+        SECRET_KEY=os.environ.get("SECRET_KEY") or "dev-insecure-change-me",
+        DATABASE=os.environ.get("DATABASE") or os.path.join(inst, "afrodate.sqlite3"),
+        UPLOAD_DIR=os.environ.get("UPLOAD_DIR") or os.path.join(inst, "uploads"),
+        BASE_URL=os.environ.get("BASE_URL", "http://localhost:5000").rstrip("/"),
+        OTP_ECHO=os.environ.get("OTP_ECHO", "0") == "1",
+        SMTP_HOST=os.environ.get("SMTP_HOST", ""), SMTP_PORT=int(os.environ.get("SMTP_PORT", "587") or 587),
+        SMTP_USER=os.environ.get("SMTP_USER", ""), SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
+        SMTP_FROM=os.environ.get("SMTP_FROM", "AfroDate <no-reply@afrodate.org>"),
+        GOOGLE_CLIENT_ID=os.environ.get("GOOGLE_CLIENT_ID", ""), GOOGLE_CLIENT_SECRET=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+        FACEBOOK_APP_ID=os.environ.get("FACEBOOK_APP_ID", ""), FACEBOOK_APP_SECRET=os.environ.get("FACEBOOK_APP_SECRET", ""),
+        OPENROUTER_API_KEY=os.environ.get("OPENROUTER_API_KEY", ""), SMS_PROVIDER=os.environ.get("SMS_PROVIDER", "log"),
+        VAPID_PUBLIC_KEY=os.environ.get("VAPID_PUBLIC_KEY", ""), VAPID_PRIVATE_KEY=os.environ.get("VAPID_PRIVATE_KEY", ""),
+        FACE_PROVIDER=os.environ.get("FACE_PROVIDER", "manual"),
+        MAX_CONTENT_LENGTH=12 * 1024 * 1024,
+        SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+        PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30,
+    )
+    if test_config:
+        app.config.update(test_config)
+    app.config["SESSION_COOKIE_SECURE"] = app.config["BASE_URL"].startswith("https")
+    if app.config["SECRET_KEY"] == "dev-insecure-change-me" and app.config["BASE_URL"].startswith("https"):
+        raise RuntimeError("SECRET_KEY doit être défini en production.")
+    os.makedirs(app.config["UPLOAD_DIR"], exist_ok=True)
+    app.teardown_appcontext(close_db)
+
+    from .blueprints import register_all
+    register_all(app)
+    _hooks(app)
+    _cli(app)
+    return app
+
+
+def ensure_schema(app):
+    key = app.config["DATABASE"]
+    if key in _schema_ready:
+        return
+    init_db()
+    from .seed import seed_reference
+    seed_reference()
+    _schema_ready.add(key)
+
+
+def _device(ua):
+    ua = ua or ""
+    return "mobile" if ("Mobi" in ua or "Android" in ua) else "desktop"
+
+
+def _browser(ua):
+    for k in ("Edg", "OPR", "Firefox", "Chrome", "Safari"):
+        if k in (ua or ""):
+            return {"Edg": "Edge", "OPR": "Opera"}.get(k, k)
+    return "autre"
+
+
+def _hooks(app):
+    @app.before_request
+    def _before():
+        ensure_schema(app)
+        g.user = None
+        sid = session.get("sid")
+        if sid:
+            s = q1("SELECT * FROM user_sessions WHERE token=? AND revoked=0", (sid,))
+            if s:
+                u = q1("SELECT * FROM users WHERE id=?", (s["user_id"],))
+                if u and u["status"] != "deleted":
+                    g.user = u
+                    if (s["last_seen"] or "") < now(delta_minutes=-1):
+                        ex("UPDATE user_sessions SET last_seen=? WHERE token=?", (now(), sid))
+                        ex("UPDATE users SET last_seen=? WHERE id=?", (now(), u["id"]))
+            if not g.user:
+                session.pop("sid", None)
+        if request.args.get("lang") in CODES:
+            session["lang"] = request.args["lang"]
+            if g.user and g.user["lang"] != request.args["lang"]:
+                ex("UPDATE users SET lang=? WHERE id=?", (request.args["lang"], g.user["id"]))
+        g.lang = best_lang()
+        g.dir = "rtl" if g.lang in RTL else "ltr"
+        check_csrf()
+        if g.user and g.user["status"] == "suspended" and request.endpoint not in ("auth.appeal", "auth.logout", "static", "public.page", None) \
+                and not (request.endpoint or "").startswith("media"):
+            return redirect(url_for("auth.appeal"))
+
+    @app.after_request
+    def _after(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        resp.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()")
+        resp.headers.setdefault("Content-Security-Policy",
+                                "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
+                                "script-src 'self'; connect-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'")
+        try:
+            p = request.path
+            if request.method == "GET" and resp.status_code == 200 and resp.mimetype == "text/html" \
+                    and not p.startswith(("/static", "/media", "/api", "/admin", "/poll", "/webhooks", "/ad/", "/sw.js")) and "/poll" not in p:
+                vid = request.cookies.get("vid")
+                new = False
+                if not vid:
+                    vid, new = secrets.token_hex(8), True
+                ref = urlparse(request.referrer or "").netloc
+                src = request.args.get("utm_source") or (ref if ref and ref not in request.host else "direct")
+                ua = request.headers.get("User-Agent", "")
+                country = request.headers.get("CF-IPCountry") or request.headers.get("X-Vercel-IP-Country") or request.headers.get("X-Country")
+                if not _is_bot(ua):
+                    ex("INSERT INTO pageviews(path,vid,user_id,country,device,browser,source,utm,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                       (p[:200], vid, g.user["id"] if g.user else None, country, _device(ua), _browser(ua), src[:80], request.args.get("utm_campaign"), now()))
+                if new:
+                    resp.set_cookie("vid", vid, max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax")
+        except Exception:
+            pass
+        return resp
+
+    @app.errorhandler(404)
+    def _404(e):
+        return render_template("error.html", code=404, msg=_("Page introuvable.")), 404
+
+    @app.errorhandler(403)
+    def _403(e):
+        return render_template("error.html", code=403, msg=_("Accès refusé.")), 403
+
+    @app.errorhandler(429)
+    def _429(e):
+        return render_template("error.html", code=429, msg=_("Trop de tentatives. Réessayez dans quelques minutes.")), 429
+
+    @app.errorhandler(400)
+    def _400(e):
+        return render_template("error.html", code=400, msg=getattr(e, "description", "Requête invalide")), 400
+
+    @app.errorhandler(500)
+    def _500(e):
+        try:
+            ex("INSERT INTO error_log(path,error,created_at) VALUES(?,?,?)", (request.path, repr(getattr(e, "original_exception", e))[:500], now()))
+        except Exception:
+            pass
+        return render_template("error.html", code=500, msg=_("Erreur interne. Elle a été enregistrée.")), 500
+
+    @app.context_processor
+    def _ctx():
+        unread_msg = unread_notif = 0
+        if g.get("user"):
+            unread_msg = q1("SELECT COUNT(*) c FROM messages WHERE recipient_id=? AND read_at IS NULL AND deleted_all=0", (g.user["id"],))["c"]
+            unread_notif = q1("SELECT COUNT(*) c FROM notifications WHERE user_id=? AND read=0", (g.user["id"],))["c"]
+        return dict(_=_, t=_, csrf_token=csrf_token, lang=g.get("lang", "fr"), dir=g.get("dir", "ltr"), LANGS=LANGS,
+                    me=g.get("user"), unread_msg=unread_msg, unread_notif=unread_notif, setting=setting, flag=flag,
+                    has_perm=has_perm, ad_slot=_ad_slot, money=money, age_of=_age, fmt=fmt_num, site_name=setting("site.name", "AfroDate"),
+                    base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, online=_online, boosted=_boosted,
+                    countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
+
+    @app.template_filter("dt")
+    def _dt(s):
+        return (s or "")[:16].replace("T", " ")
+
+    @app.template_filter("nl2br")
+    def _nl2br(s):
+        from markupsafe import escape
+        return Markup("<br>".join(str(escape(s or "")).split("\n")))
+
+    @app.template_filter("csvlist")
+    def _csvlist(s):
+        return [x.strip() for x in (s or "").split(",") if x.strip()]
+
+
+def _is_bot(ua):
+    ua = (ua or "").lower()
+    return any(b in ua for b in ("bot", "spider", "crawl", "slurp", "facebookexternalhit")) or not ua
+
+
+def _age(b):
+    from .services.core import age_of
+    return age_of(b)
+
+
+def _completion(u):
+    from .services.core import completion
+    return completion(u)
+
+
+def _badges_of(uid):
+    from .services.core import user_badges
+    return user_badges(uid)
+
+
+def _online(u):
+    from .services.core import is_online
+    return is_online(u)
+
+
+def _boosted(u):
+    from .services.core import is_boosted
+    return is_boosted(u)
+
+
+def _country_name(code):
+    r = q1("SELECT name FROM countries WHERE code=?", (code,)) if code else None
+    return r["name"] if r else (code or "")
+
+
+def money(xaf, cur=None):
+    """Affiche un montant stocké en FCFA dans la devise demandée (taux indicatifs modifiables en admin)."""
+    cur = cur or (g.user and q1("SELECT currency FROM countries WHERE code=?", (g.user["country_res"],)) and
+                  q1("SELECT currency FROM countries WHERE code=?", (g.user["country_res"],))["currency"]) or "XAF"
+    r = q1("SELECT symbol, per_xaf, decimals FROM currencies WHERE code=?", (cur,))
+    if not r:
+        return f"{fmt_num(xaf)} FCFA"
+    v = xaf * r["per_xaf"]
+    s = fmt_num(v) if r["decimals"] == 0 else f"{v:,.{r['decimals']}f}"
+    return f"{s} {r['symbol']}"
+
+
+def _ad_slot(placement):
+    """Rend un emplacement publicitaire (jamais sur la homepage). Enregistre l'impression."""
+    from .services.core import pick_ad, ad_click_url
+    if placement == "home":
+        return ""
+    seen = session.get("ad_seen", {})
+    country = g.user["country_res"] if g.get("user") else request.headers.get("CF-IPCountry")
+    c = pick_ad(placement, country, g.get("lang"), seen)
+    if not c:
+        return ""
+    cid = secrets.token_hex(6)
+    ex("INSERT INTO ad_events(campaign_id,kind,placement,country,click_id,created_at) VALUES(?,?,?,?,?,?)", (c["id"], "imp", placement, country, cid, now()))
+    seen[str(c["id"])] = seen.get(str(c["id"]), 0) + 1
+    session["ad_seen"] = seen
+    return Markup(render_template("partials/ad.html", c=c, href=ad_click_url(c, placement, cid)))
+
+
+def _cli(app):
+    @app.cli.command("init-db")
+    def _init():
+        ensure_schema(app)
+        click.echo("Base initialisée.")
+
+    @app.cli.command("create-admin")
+    @click.argument("email")
+    @click.argument("password")
+    def _admin(email, password):
+        from werkzeug.security import generate_password_hash
+        ensure_schema(app)
+        if q1("SELECT 1 FROM users WHERE email=?", (email.lower(),)):
+            ex("UPDATE users SET role='admin' WHERE email=?", (email.lower(),))
+        else:
+            ex("INSERT INTO users(email,password_hash,display_name,role,email_verified,terms_at,referral_code,created_at,lang) VALUES(?,?,?,?,1,?,?,?,'fr')",
+               (email.lower(), generate_password_hash(password), "Admin", "admin", now(), secrets.token_hex(4), now()))
+        click.echo("Admin prêt.")
+
+    @app.cli.command("jobs")
+    def _jobs():
+        """À planifier (cron) toutes les 10 min : libération AfroCash, purge vérifications, stories, publications programmées."""
+        ensure_schema(app)
+        from .blueprints.admin import run_jobs
+        click.echo(run_jobs())

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="wrap" style="padding:24px 16px"><h1>🎁 {{ _("Cadeaux virtuels") }}</h1>
+<p class="muted">{{ _("Facultatifs. Le destinataire peut accepter ou refuser. Solde :") }} <b class="coin">{{ coins }}</b> AfroCoins · <a href="/wallet">{{ _("Recharger") }}</a></p>
+{% if target %}<div class="card mb"><strong>{{ _("Pour") }} {{ target['display_name'] }}</strong></div>{% endif %}
+<form method="post" action="/gifts/send">{{ hidden() }}
+{% if not target %}<p class="muted">{{ _("Ouvrez un profil puis « Offrir un cadeau » pour choisir le destinataire.") }}</p>{% else %}<input type="hidden" name="to" value="{{ target['id'] }}">{% endif %}
+<div class="grid g4">{% for r in rows %}<label class="card center" style="cursor:pointer"><input type="radio" name="gift" value="{{ r['id'] }}" required><div style="font-size:2.4rem">{{ r['emoji'] }}</div><strong>{{ r['name'] }}</strong><div class="coin">{{ r['price'] }} AfroCoins</div>{% if r['category'] != 'classique' %}<span class="pill">{{ r['category'] }}</span>{% endif %}</label>{% endfor %}</div>
+{% if target %}<label>{{ _("Petit mot (facultatif)") }}</label><input name="note" maxlength="140"><button class="btn mt">{{ _("Envoyer le cadeau") }}</button>{% endif %}</form></div>{% endblock %}

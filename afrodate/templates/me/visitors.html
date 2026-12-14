@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% from "partials/macros.html" import pcard with context %}
+{% block content %}<div class="wrap" style="padding:24px 16px"><h1>👀 {{ _("Mes visiteurs") }}</h1>{% if not rows %}<div class="empty">{{ _("Pas encore de visiteurs.") }}</div>{% endif %}<div class="grid g4">{% for u in rows %}{{ pcard(u) }}{% endfor %}</div></div>{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block title %}{{ u['display_name'] }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="wrap" style="padding:24px 16px">
+<div class="profile-head">
+ <div><div class="main">{% if u['main_photo'] %}<img src="/media/p/{{ u['main_photo'] }}" alt="{{ u['display_name'] }}">{% endif %}</div>
+ {% if photos|length > 1 %}<div class="gallery mt">{% for p in photos[:8] %}<img src="/media/p/{{ p['file'] }}" alt="" loading="lazy">{% endfor %}</div>{% endif %}</div>
+ <div>
+  <h1>{% if online %}<span class="dot"></span>{% endif %}{{ u['display_name'] }}{% if age %}, {{ age }}{% endif %}</h1>
+  <p class="muted">{{ u['city'] or '' }}{% if u['city'] and u['country_res'] %}, {% endif %}{{ country_name(u['country_res']) }}{% if u['diaspora'] %} · {{ _("Diaspora") }}{% endif %}</p>
+  <div>{% for b in badges %}<span class="bdg" title="{{ b['descr'] }}">{{ b['icon'] }} {{ b['name'] }}</span>{% endfor %}
+   {% if u['phone_verified'] %}<span class="bdg">📱 {{ _("Téléphone vérifié") }}</span>{% endif %}{% if u['photo_verified'] %}<span class="bdg">✔ {{ _("Photo vérifiée") }}</span>{% endif %}{% if u['identity_verified'] %}<span class="bdg">🪪 {{ _("Identité vérifiée") }}</span>{% endif %}</div>
+  {% if u['id'] != me['id'] %}<p class="mt"><span class="score" style="font-size:1.4rem">{{ score }}%</span> {{ _("de compatibilité") }}</p>
+  <div class="actions mt">
+   <form method="post" action="/like/{{ u['id'] }}" data-ajax data-reload>{{ hidden() }}{% if liked %}<input type="hidden" name="undo" value="1">{% endif %}<button class="btn {{ '' if liked else 'alt' }}">{{ '♥ ' ~ _('Aimé') if liked else '♡ ' ~ _('Liker') }}</button></form>
+   <form method="post" action="/like/{{ u['id'] }}" data-ajax data-done="⭐ ✓">{{ hidden() }}<input type="hidden" name="super" value="1"><button class="btn alt">⭐ Super Like</button></form>
+   <a class="btn" href="/messages/{{ u['id'] }}">💬 {{ _("Écrire") }}</a>
+   <a class="btn alt" href="/gifts?to={{ u['id'] }}">🎁 {{ _("Offrir un cadeau") }}</a>
+   <form method="post" action="/favorite/{{ u['id'] }}" data-ajax data-done="★">{{ hidden() }}<button class="btn ghost">{{ '★' if fav else '☆' }}</button></form>
+  </div>
+  {% if liked_me %}<p class="small mt">💖 {{ u['display_name'] }} {{ _("vous a liké.") }}</p>{% endif %}
+  {% endif %}
+  <div class="card mt"><h3>{{ _("À propos") }}</h3><p>{{ (u['bio'] or '—')|nl2br }}</p>
+   <table>{% for label, v in [(_('Profession'), u['profession']), (_('Religion'), u['religion']), (_('Taille'), (u['height'] ~ ' cm') if u['height'] else ''), (_('Langues'), u['languages']), (_('Pays d\'origine'), country_name(u['country_origin']))] %}{% if v %}<tr><th>{{ label }}</th><td>{{ v }}</td></tr>{% endif %}{% endfor %}</table>
+   {% if u['interests'] %}<div class="mt">{% for i in u['interests']|csvlist %}<span class="tag">{{ i }}</span>{% endfor %}</div>{% endif %}
+   {% if u['voice_file'] %}<audio controls preload="none" src="/media/p/{{ u['voice_file'] }}" class="mt"></audio>{% endif %}
+   {% if u['video_url'] %}<p><a href="{{ u['video_url'] }}" rel="noopener nofollow" target="_blank">▶ {{ _("Vidéo de présentation") }}</a></p>{% endif %}</div>
+  {% if n_priv %}<div class="card mt"><h3>🔒 {{ _("Album privé") }} ({{ n_priv }})</h3>
+   {% if priv %}<div class="gallery">{% for t in priv %}<img src="{{ t }}" alt="">{% endfor %}</div>
+   {% elif acc and acc['status'] == 'pending' %}<p class="muted">{{ _("Demande envoyée, en attente.") }}</p>
+   {% elif acc and acc['status'] == 'denied' %}<p class="muted">{{ _("Accès non accordé.") }}</p>
+   {% elif u['id'] != me['id'] %}<form method="post" action="/profile/{{ u['id'] }}/album">{{ hidden() }}<button class="btn sm" name="act" value="request">{{ _("Demander l'accès") }}</button></form>{% endif %}</div>{% endif %}
+  {% if u['id'] != me['id'] and u['wa_enc'] and u['wa_policy'] != 'private' %}<div class="card mt"><h3>📲 WhatsApp</h3>
+   {% if wa_number %}<p>{{ _("Numéro partagé avec votre accord mutuel :") }} <strong>{{ wa_number }}</strong></p>
+   {% elif wa and wa['status'] == 'pending' %}<p class="muted">{{ _("Demande en attente de réponse.") }}</p>
+   {% elif wa and wa['status'] == 'accepted' %}<form method="post" action="/wa/{{ wa['id'] }}/confirm">{{ hidden() }}<button class="btn sm">{{ _("Confirmer le déblocage") }}{% if wa['price'] %} ({{ wa['price'] }} AfroCoins){% endif %}</button></form>
+   {% else %}<form method="post" action="/wa/request/{{ u['id'] }}">{{ hidden() }}<button class="btn sm">{{ _("Demander son WhatsApp") }}</button></form><p class="small muted">{{ _("Il ou elle doit accepter. Aucun numéro n'est affiché sans consentement.") }}</p>{% endif %}</div>{% endif %}
+  {% if u['id'] != me['id'] %}<div class="row mt"><a class="btn sm ghost" href="/play/compat/{{ u['id'] }}">✨ {{ _("Compatibilité astrale (divertissement)") }}</a>
+   <form method="post" action="/block/{{ u['id'] }}" data-confirm="{{ _('Bloquer ce membre ?') }}">{{ hidden() }}<button class="btn sm ghost">🚫 {{ _("Bloquer") }}</button></form></div>
+  <details class="mt"><summary>🚩 {{ _("Signaler") }}</summary><form method="post" action="/report" class="card mt">{{ hidden() }}<input type="hidden" name="type" value="user"><input type="hidden" name="id" value="{{ u['id'] }}">
+   <select name="reason"><option value="fake">{{ _("Faux profil") }}</option><option value="scam">{{ _("Arnaque / demande d'argent") }}</option><option value="harassment">{{ _("Harcèlement") }}</option><option value="inappropriate">{{ _("Contenu inapproprié") }}</option><option value="minor">{{ _("Personne mineure") }}</option></select>
+   <textarea name="detail" placeholder="{{ _('Détails (facultatif)') }}"></textarea><button class="btn sm danger mt">{{ _("Envoyer le signalement") }}</button></form></details>
+  {% else %}<a class="btn alt mt" href="/me/profile">{{ _("Modifier mon profil") }}</a>{% endif %}
+ </div></div></div>{% endblock %}

@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:24px 16px"><h1>{{ qz[0] }}</h1><form method="post" class="card">{{ hidden() }}
+{% for qu, opts in qz[1] %}{% set i = loop.index0 %}<fieldset style="border:0;padding:0;margin:0 0 14px"><legend><strong>{{ i + 1 }}. {{ qu }}</strong></legend>{% for lab, key in opts %}<label class="chk"><input type="radio" name="q{{ i }}" value="{{ key }}" required> {{ lab }}</label>{% endfor %}</fieldset>{% endfor %}
+<button class="btn">{{ _("Voir mon résultat") }}</button></form></div>{% endblock %}

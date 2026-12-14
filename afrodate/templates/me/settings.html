@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="max-width:720px;padding:24px 16px"><h1>{{ _("Paramètres") }}</h1>
+<form method="post" class="card mb">{{ hidden() }}<input type="hidden" name="section" value="privacy"><h3>🔐 {{ _("Confidentialité") }}</h3>
+{% for k, label in [('invisible', 'Mode invisible (je n\'apparais pas dans la recherche)'), ('show_online', 'Afficher mon statut en ligne'), ('show_last_seen', 'Afficher ma dernière connexion'), ('read_receipts', 'Accusés de lecture'), ('public_profile', 'Autoriser mon profil sur la page d\'accueil publique'), ('show_visitors', 'Apparaître dans la liste des visiteurs')] %}
+<label class="chk"><input type="checkbox" name="{{ k }}" value="1" {{ 'checked' if me[k] }}> {{ _(label) }}</label>{% endfor %}<button class="btn sm">{{ _("Enregistrer") }}</button></form>
+<form method="post" class="card mb">{{ hidden() }}<input type="hidden" name="section" value="notif"><h3>🔔 {{ _("Notifications") }}</h3>
+<div class="tablewrap"><table><tr><th></th><th>{{ _("Dans l'app") }}</th><th>E-mail</th><th>Push</th></tr>
+{% for k, label in kinds %}<tr><td>{{ _(label) }}</td>{% for ch in ['in','mail','push'] %}<td><input type="checkbox" name="{{ ch }}_{{ k }}" value="1" {{ 'checked' if prefs.get(ch ~ '_' ~ k, (ch=='in') or (ch=='mail' and default_mail.get(k))) }}></td>{% endfor %}</tr>{% endfor %}</table></div>
+<button class="btn sm mt">{{ _("Enregistrer") }}</button> <button id="pushbtn" type="button" class="btn sm ghost" data-key="{{ setting('push.vapid_public', '') }}">{{ _("Activer les notifications push") }}</button></form>
+<form method="post" class="card mb">{{ hidden() }}<input type="hidden" name="section" value="display"><h3>🎨 {{ _("Affichage") }}</h3>
+<label>{{ _("Thème") }}</label><select name="theme"><option value="light" {{ 'selected' if me['theme']=='light' }}>{{ _("Clair") }}</option><option value="dark" {{ 'selected' if me['theme']=='dark' }}>{{ _("Sombre") }}</option></select>
+<label>{{ _("Langue") }}</label><select name="lang">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if me['lang']==code }}>{{ name }}</option>{% endfor %}</select><button class="btn sm mt">{{ _("Enregistrer") }}</button></form>
+<form method="post" class="card mb">{{ hidden() }}<input type="hidden" name="section" value="whatsapp"><h3>📲 WhatsApp</h3>
+<p class="small muted">{{ _("Votre numéro n'est jamais affiché. Il n'est transmis qu'avec votre accord explicite.") }} {% if wa_set %}<b>{{ _("Un numéro est enregistré (chiffré).") }}</b>{% endif %}</p>
+<label>{{ _("Numéro WhatsApp") }}</label><input type="tel" name="wa_number" placeholder="+237..."><label>{{ _("Politique") }}</label>
+<select name="wa_policy"><option value="private" {{ 'selected' if me['wa_policy']=='private' }}>{{ _("Privé : jamais partagé") }}</option><option value="free" {{ 'selected' if me['wa_policy']=='free' }}>{{ _("Gratuit sur demande acceptée") }}</option><option value="paid" {{ 'selected' if me['wa_policy']=='paid' }}>{{ _("Payant (identité vérifiée requise)") }}</option></select>
+<label>{{ _("Prix (AfroCoins) si payant") }}</label><input type="number" name="wa_price" min="0" value="{{ me['wa_price'] or 0 }}"><button class="btn sm mt">{{ _("Enregistrer") }}</button></form>
+<div class="card mb"><h3>🧰 {{ _("Compte") }}</h3><div class="row"><a class="btn alt sm" href="/settings/2fa">{{ _("Double authentification") }}</a><a class="btn alt sm" href="/settings/sessions">{{ _("Mes sessions") }}</a><a class="btn alt sm" href="/me/export">{{ _("Exporter mes données") }}</a>
+<form method="post">{{ hidden() }}<input type="hidden" name="section" value="pause"><button class="btn alt sm">{{ _("Mettre en pause / réactiver") }}</button></form></div>
+<form method="post" action="/me/delete" class="mt" data-confirm="{{ _('Supprimer définitivement votre compte ?') }}">{{ hidden() }}<label>{{ _("Supprimer mon compte (mot de passe)") }}</label><input type="password" name="password" required><button class="btn danger sm mt">{{ _("Supprimer mon compte") }}</button></form></div></div>{% endblock %}

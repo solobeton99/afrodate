@@ -1,0 +1,304 @@
+"""API REST administrative v1, connecteur MCP (JSON-RPC 2.0 sur HTTP) et webhooks de paiement."""
+import json
+import secrets
+from functools import wraps
+
+from flask import Blueprint, Response, g, jsonify, render_template, request
+
+from ..db import audit, ex, now, q, q1, val, tx, setting
+from ..security import sha
+from ..services import notify, payments, wallet
+from ..services.core import ad_stats
+
+bp = Blueprint("api", __name__)
+wh = Blueprint("webhooks", __name__)
+
+
+# --------------------------------------------------------------- authentification
+def _key():
+    h = request.headers.get("Authorization", "")
+    if not h.startswith("Bearer "):
+        return None
+    k = q1("SELECT * FROM api_keys WHERE key_hash=? AND active=1", (sha(h[7:].strip()),))
+    if k:
+        ex("UPDATE api_keys SET last_used=? WHERE id=?", (now(), k["id"]))
+    return k
+
+
+def scope_ok(key, scope):
+    s = set((key["scopes"] or "").split(","))
+    return scope in s or "admin:write" in s and scope in ("read", "write")
+
+
+def api_auth(scope="read"):
+    def deco(f):
+        @wraps(f)
+        def w(*a, **k):
+            key = _key()
+            if not key:
+                return jsonify(error="unauthorized"), 401
+            if not scope_ok(key, scope):
+                return jsonify(error="forbidden", need=scope), 403
+            g.apikey = key
+            return f(*a, **k)
+        return w
+    return deco
+
+
+# ----------------------------------------------------------------- données (partagées)
+def d_stats(_=None):
+    return dict(
+        users=val("SELECT COUNT(*) FROM users WHERE status!='deleted'"), new_24h=val("SELECT COUNT(*) FROM users WHERE created_at>?", (now(delta_days=-1),)),
+        active_7d=val("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_days=-7),)), online_now=val("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_minutes=-5),)),
+        verified=val("SELECT COUNT(*) FROM users WHERE photo_verified=1 OR identity_verified=1"), messages_24h=val("SELECT COUNT(*) FROM messages WHERE created_at>?", (now(delta_days=-1),)),
+        gifts_24h=val("SELECT COUNT(*) FROM gift_sends WHERE created_at>?", (now(delta_days=-1),)),
+        recharges_30d_xaf=val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE status='success' AND purpose='coins' AND created_at>?", (now(delta_days=-30),)),
+        pending=dict(verifications=val("SELECT COUNT(*) FROM verifications WHERE status='pending'"), reports=val("SELECT COUNT(*) FROM reports WHERE status='open'"), withdrawals=val("SELECT COUNT(*) FROM withdrawals WHERE status='pending'")),
+    )
+
+
+def d_new_users(a):
+    return [dict(id=r["id"], name=r["display_name"], country=r["country_res"], status=r["status"], created_at=r["created_at"], phone_verified=bool(r["phone_verified"]), photo_verified=bool(r["photo_verified"]), identity_verified=bool(r["identity_verified"]))
+            for r in q("SELECT * FROM users WHERE status!='deleted' ORDER BY id DESC LIMIT ?", (min(int((a or {}).get("limit", 20)), 100),))]
+
+
+def d_reports(a):
+    return [dict(r) for r in q("SELECT id,target_type,target_id,reason,status,created_at FROM reports WHERE status='open' AND target_type!='support' ORDER BY id DESC LIMIT 100")]
+
+
+def d_verifs(a):
+    return [dict(id=r["id"], user_id=r["user_id"], kind=r["kind"], created_at=r["created_at"]) for r in q("SELECT * FROM verifications WHERE status='pending' ORDER BY id LIMIT 100")]
+
+
+def d_transactions(a):
+    return [dict(r) for r in q("SELECT id,user_id,purpose,provider,amount_xaf,currency,coins,status,mode,created_at FROM payments ORDER BY id DESC LIMIT ?", (min(int((a or {}).get("limit", 50)), 200),))]
+
+
+def d_withdrawals(a):
+    return [dict(r) for r in q("SELECT id,user_id,gross_xaf,commission_xaf,net_xaf,status,fraud_flags,created_at FROM withdrawals ORDER BY id DESC LIMIT 100")]
+
+
+def d_report_daily(a):
+    s = d_stats()
+    s["revenue_note"] = "Voir Admin > Finance pour le détail comptable (recharges != revenus)."
+    s["errors_24h"] = val("SELECT COUNT(*) FROM error_log WHERE created_at>?", (now(delta_days=-1),))
+    return s
+
+
+def d_gifts(a):
+    return [dict(r) for r in q("SELECT id,slug,name,emoji,price,category,active,convertible FROM gifts ORDER BY sort,id")]
+
+
+def d_upsert_gift(a):
+    if not a.get("slug") or not a.get("name") or not a.get("price"):
+        raise ValueError("slug, name, price requis")
+    ex("""INSERT INTO gifts(slug,name,emoji,price,category,descr,active) VALUES(?,?,?,?,?,?,?)
+          ON CONFLICT(slug) DO UPDATE SET name=excluded.name, emoji=excluded.emoji, price=excluded.price, category=excluded.category, descr=excluded.descr, active=excluded.active""",
+       (a["slug"], a["name"], a.get("emoji", "🎁"), int(a["price"]), a.get("category", "classique"), a.get("descr", ""), 1 if a.get("active", True) else 0))
+    return {"ok": True}
+
+
+def d_badges(a):
+    return [dict(r) for r in q("SELECT id,code,category,name,icon,price_xaf,threshold_xaf,active FROM badges ORDER BY category,sort")]
+
+
+def d_upsert_badge(a):
+    if not a.get("code") or not a.get("name") or a.get("category") not in ("premium", "generosity", "auto", "verification"):
+        raise ValueError("code, name, category requis")
+    if a["category"] == "verification" and int(a.get("price_xaf", 0)):
+        raise ValueError("Les badges de vérification ne sont pas vendables")
+    ex("""INSERT INTO badges(code,category,name,icon,price_xaf,threshold_xaf,duration_days) VALUES(?,?,?,?,?,?,?)
+          ON CONFLICT(code) DO UPDATE SET name=excluded.name, icon=excluded.icon, price_xaf=excluded.price_xaf, threshold_xaf=excluded.threshold_xaf""",
+       (a["code"], a["category"], a["name"], a.get("icon", "🏅"), int(a.get("price_xaf", 0)), int(a.get("threshold_xaf", 0)), int(a.get("duration_days", 30))))
+    return {"ok": True}
+
+
+def d_create_campaign(a):
+    url = a.get("url", "https://afroly.org")
+    if not url.startswith("https://") or not a.get("title"):
+        raise ValueError("title et url https requis")
+    cid = ex("""INSERT INTO campaigns(name,owner_type,title,body,url,placements,countries,langs,starts_at,ends_at,freq_cap,weight,active,status,utm_campaign,created_at)
+                VALUES(?,'admin',?,?,?,?,?,?,?,?,3,1,1,'approved',?,?)""",
+             (a.get("name") or a["title"][:40], a["title"][:80], a.get("body", "")[:160], url, a.get("placements", "dashboard,discover,feed"), a.get("countries", ""), a.get("langs", ""),
+              a.get("starts_at", ""), a.get("ends_at", ""), a.get("utm_campaign", f"mcp-{secrets.token_hex(2)}"), now()))
+    return {"ok": True, "id": cid}
+
+
+def d_blog(a):
+    return [dict(r) for r in q("SELECT id,slug,lang,title,published,created_at FROM blog_posts ORDER BY id DESC LIMIT 50")]
+
+
+def d_create_blog(a):
+    if not a.get("slug") or not a.get("title") or not a.get("body"):
+        raise ValueError("slug, title, body requis")
+    ex("INSERT INTO blog_posts(slug,lang,title,body,meta_descr,published,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(slug,lang) DO UPDATE SET title=excluded.title, body=excluded.body, meta_descr=excluded.meta_descr, published=excluded.published",
+       (a["slug"], a.get("lang", "fr"), a["title"], a["body"], a.get("meta_descr", ""), 1 if a.get("published") else 0, now()))
+    return {"ok": True}
+
+
+def d_marketing(a):
+    st = ad_stats()
+    return [dict(id=c["id"], name=c["name"], status=c["status"], **st.get(c["id"], {})) for c in q("SELECT * FROM campaigns ORDER BY id")]
+
+
+def d_errors(a):
+    return [dict(r) for r in q("SELECT * FROM error_log ORDER BY id DESC LIMIT 50")]
+
+
+def d_suspend(a):  # sensible
+    uid = int(a["user_id"])
+    ex("UPDATE users SET status='suspended', pause_reason=? WHERE id=? AND role='user'", (str(a.get("reason", "MCP"))[:200], uid))
+    ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (uid,))
+    return {"ok": True}
+
+
+def d_approve_withdrawal(a):  # sensible (financier)
+    wid = int(a["withdrawal_id"])
+    w = q1("SELECT * FROM withdrawals WHERE id=? AND status='pending'", (wid,))
+    if not w:
+        raise ValueError("retrait introuvable ou déjà traité")
+    u, ac = q1("SELECT identity_verified FROM users WHERE id=?", (w["user_id"],)), q1("SELECT verified FROM payout_accounts WHERE id=?", (w["account_id"],))
+    if not (u and u["identity_verified"] and ac and ac["verified"]):
+        raise ValueError("identité ou compte non vérifié")
+    with tx() as db:
+        wallet.credit(w["user_id"], "cash_blocked", -w["gross_xaf"], "withdraw", wid, f"wd:{wid}:ok-", "Retrait approuvé", db=db)
+        wallet.credit(w["user_id"], "cash_withdrawn", w["gross_xaf"], "withdraw", wid, f"wd:{wid}:ok+", "Retrait approuvé", db=db)
+        db.execute("UPDATE withdrawals SET status='approved', decided_at=? WHERE id=?", (now(), wid))
+    notify.send(w["user_id"], "withdraw_ok", name=w["gross_xaf"], link="/wallet")
+    return {"ok": True}
+
+
+S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
+TOOLS = {
+    "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
+    "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
+    "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),
+    "list_pending_verifications": ("Vérifications en attente (métadonnées, jamais les documents).", S({}), d_verifs, "read", False),
+    "list_transactions": ("Transactions de paiement récentes.", S({"limit": {"type": "integer"}}), d_transactions, "read", False),
+    "list_withdrawals": ("Demandes de retrait.", S({}), d_withdrawals, "read", False),
+    "daily_report": ("Rapport quotidien synthétique.", S({}), d_report_daily, "read", False),
+    "list_gifts": ("Catalogue de cadeaux.", S({}), d_gifts, "read", False),
+    "upsert_gift": ("Crée ou modifie un cadeau (slug, name, price, emoji, category).", S({"slug": {"type": "string"}, "name": {"type": "string"}, "price": {"type": "integer"}, "emoji": {"type": "string"}, "category": {"type": "string"}, "active": {"type": "boolean"}}, ("slug", "name", "price")), d_upsert_gift, "write", False),
+    "list_badges": ("Catalogue de badges.", S({}), d_badges, "read", False),
+    "upsert_badge": ("Crée ou modifie un badge (jamais de vérification payante).", S({"code": {"type": "string"}, "name": {"type": "string"}, "category": {"type": "string"}, "icon": {"type": "string"}, "price_xaf": {"type": "integer"}, "threshold_xaf": {"type": "integer"}}, ("code", "name", "category")), d_upsert_badge, "write", False),
+    "create_afroly_campaign": ("Crée une campagne publicitaire (par défaut vers Afroly.org).", S({"title": {"type": "string"}, "body": {"type": "string"}, "url": {"type": "string"}, "placements": {"type": "string"}, "countries": {"type": "string"}, "langs": {"type": "string"}}, ("title",)), d_create_campaign, "write", False),
+    "list_blog_posts": ("Articles de blog.", S({}), d_blog, "read", False),
+    "create_blog_post": ("Crée/met à jour un article (published=true pour publier).", S({"slug": {"type": "string"}, "title": {"type": "string"}, "body": {"type": "string"}, "lang": {"type": "string"}, "published": {"type": "boolean"}}, ("slug", "title", "body")), d_create_blog, "write", False),
+    "marketing_performance": ("Performances des campagnes (impressions, clics, conversions Afroly).", S({}), d_marketing, "read", False),
+    "list_errors": ("Erreurs techniques récentes.", S({}), d_errors, "read", False),
+    "suspend_user": ("SENSIBLE : suspend un compte. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_suspend, "admin:write", True),
+    "approve_withdrawal": ("SENSIBLE (financier) : approuve un retrait. Exige scope admin:write et confirm=true.", S({"withdrawal_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("withdrawal_id", "confirm")), d_approve_withdrawal, "admin:write", True),
+}
+
+
+# ------------------------------------------------------------------------ REST v1
+def _rest(path, fn, scope="read", methods=("GET",)):
+    def view():
+        args = request.get_json(silent=True) or request.args.to_dict()
+        try:
+            return jsonify(data=fn(args))
+        except (ValueError, KeyError) as e:
+            return jsonify(error=str(e)), 400
+    view.__name__ = "v1_" + path.strip("/").replace("/", "_")
+    bp.add_url_rule("/api/v1/" + path, view_func=api_auth(scope)(view), methods=list(methods))
+
+
+for _p, _f, _s, _m in [("stats", d_stats, "read", ("GET",)), ("users/recent", d_new_users, "read", ("GET",)), ("reports", d_reports, "read", ("GET",)), ("verifications", d_verifs, "read", ("GET",)),
+                       ("transactions", d_transactions, "read", ("GET",)), ("withdrawals", d_withdrawals, "read", ("GET",)), ("report/daily", d_report_daily, "read", ("GET",)),
+                       ("gifts", d_gifts, "read", ("GET",)), ("gifts/upsert", d_upsert_gift, "write", ("POST",)), ("badges", d_badges, "read", ("GET",)), ("badges/upsert", d_upsert_badge, "write", ("POST",)),
+                       ("campaigns", d_marketing, "read", ("GET",)), ("campaigns/create", d_create_campaign, "write", ("POST",)), ("blog", d_blog, "read", ("GET",)), ("blog/create", d_create_blog, "write", ("POST",)),
+                       ("marketing", d_marketing, "read", ("GET",)), ("errors", d_errors, "read", ("GET",))]:
+    _rest(_p, _f, _s, _m)
+
+
+@bp.route("/api/v1/ads/conversion", methods=["POST"])
+@api_auth("conversion")
+def conversion():
+    """Appelé par Afroly : attribue une inscription / boutique / vente à un clic AfroDate. Aucune donnée de rencontre n'est échangée."""
+    d = request.get_json(silent=True) or {}
+    kind = d.get("kind")
+    if kind not in ("signup", "shop", "sale") or not d.get("click_id"):
+        return jsonify(error="kind (signup|shop|sale) et click_id requis"), 400
+    click = q1("SELECT * FROM ad_events WHERE click_id=? AND kind='click'", (d["click_id"],))
+    if not click:
+        return jsonify(error="click_id inconnu"), 404
+    ref = str(d.get("event_id") or "")
+    if ref and q1("SELECT 1 FROM ad_events WHERE click_id=? AND kind=? AND placement=?", (d["click_id"], kind, ref)):
+        return jsonify(ok=True, duplicate=True)
+    ex("INSERT INTO ad_events(campaign_id,kind,placement,country,click_id,value_xaf,created_at) VALUES(?,?,?,?,?,?,?)",
+       (click["campaign_id"], kind, ref, click["country"], d["click_id"], int(d.get("value_xaf") or 0), now()))
+    return jsonify(ok=True)
+
+
+@bp.route("/api/docs")
+def docs():
+    return render_template("api_docs.html", tools=TOOLS, rest=sorted(r.rule for r in bp.deferred_functions and [] or []))
+
+
+# ------------------------------------------------------------------------- MCP
+def _mcp_result(id_, result=None, error=None):
+    body = {"jsonrpc": "2.0", "id": id_}
+    if error:
+        body["error"] = error
+    else:
+        body["result"] = result
+    return jsonify(body)
+
+
+@bp.route("/mcp", methods=["POST", "GET"])
+def mcp():
+    key = _key()
+    if not key:
+        return jsonify(error="unauthorized"), 401
+    if request.method == "GET":
+        return jsonify(name="AfroDate MCP", transport="http-json-rpc", tools=len(TOOLS))
+    msg = request.get_json(silent=True) or {}
+    method, id_, params = msg.get("method"), msg.get("id"), msg.get("params") or {}
+    if method == "initialize":
+        return _mcp_result(id_, {"protocolVersion": "2025-03-26", "capabilities": {"tools": {}}, "serverInfo": {"name": "afrodate-admin", "version": "1.0"}})
+    if method and method.startswith("notifications/"):
+        return Response(status=202)
+    if method == "ping":
+        return _mcp_result(id_, {})
+    if method == "tools/list":
+        return _mcp_result(id_, {"tools": [{"name": n, "description": d, "inputSchema": s} for n, (d, s, _f, _sc, _sens) in TOOLS.items()]})
+    if method == "tools/call":
+        name, args = params.get("name"), params.get("arguments") or {}
+        if name not in TOOLS:
+            return _mcp_result(id_, error={"code": -32602, "message": "outil inconnu"})
+        _d, _s, fn, scope, sensitive = TOOLS[name]
+        if not scope_ok(key, scope):
+            return _mcp_result(id_, {"isError": True, "content": [{"type": "text", "text": f"Permission insuffisante : scope '{scope}' requis."}]})
+        if sensitive and args.get("confirm") is not True:
+            return _mcp_result(id_, {"isError": False, "content": [{"type": "text", "text": json.dumps({"confirmation_required": True, "tool": name, "message": "Action sensible : redemandez avec confirm=true après accord explicite de l'humain."})}]})
+        try:
+            data = fn(args)
+            if scope != "read":
+                audit(None, f"mcp.{name}", key["name"], json.dumps(args, ensure_ascii=False)[:400])
+            return _mcp_result(id_, {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}]})
+        except (ValueError, KeyError, TypeError) as e:
+            return _mcp_result(id_, {"isError": True, "content": [{"type": "text", "text": f"Erreur : {e}"}]})
+    return _mcp_result(id_, error={"code": -32601, "message": "méthode inconnue"})
+
+
+# --------------------------------------------------------------------- webhooks
+@wh.route("/webhooks/saaspay", methods=["POST"])
+def saaspay_webhook():
+    raw = request.get_data()
+    prov = payments.PROVIDERS["saaspay"]
+    valid = prov.verify_webhook(raw, request.headers)
+    try:
+        data = json.loads(raw.decode() or "{}")
+    except ValueError:
+        return jsonify(error="json"), 400
+    ref, status, evid = prov.parse_event(data)
+    ex("INSERT OR IGNORE INTO webhook_events(provider,event_id,valid,body,created_at) VALUES('saaspay',?,?,?,?)", (evid or secrets.token_hex(4), 1 if valid else 0, raw.decode()[:4000], now()))
+    if not valid:
+        return jsonify(error="signature"), 401
+    p = q1("SELECT * FROM payments WHERE provider='saaspay' AND provider_ref=?", (ref,)) if ref else None
+    if not p and ref and ref.startswith("AFD-") and ref[4:].isdigit():
+        p = q1("SELECT * FROM payments WHERE id=? AND provider='saaspay'", (int(ref[4:]),))
+    if not p or not status:
+        return jsonify(ok=True, ignored=True)
+    payments.settle(p["id"], status, provider_ref=ref, raw=raw.decode()[:4000])
+    return jsonify(ok=True)

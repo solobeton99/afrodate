@@ -1,0 +1,192 @@
+"""Accès SQLite (isolation_level=None : autocommit, transactions explicites via tx())."""
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+
+from flask import g, current_app
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users(
+ id INTEGER PRIMARY KEY, email TEXT UNIQUE, phone TEXT UNIQUE, password_hash TEXT,
+ display_name TEXT NOT NULL, birthdate TEXT, gender TEXT, seeking TEXT,
+ country_origin TEXT, country_res TEXT, city TEXT, profession TEXT, education TEXT,
+ marital TEXT, languages TEXT, religion TEXT, height INTEGER, interests TEXT, bio TEXT,
+ goal TEXT, main_photo TEXT, video_url TEXT, voice_file TEXT,
+ wa_enc TEXT, wa_policy TEXT DEFAULT 'private', wa_price INTEGER DEFAULT 0,
+ role TEXT DEFAULT 'user', status TEXT DEFAULT 'active',
+ invisible INTEGER DEFAULT 0, show_online INTEGER DEFAULT 1, show_last_seen INTEGER DEFAULT 1,
+ read_receipts INTEGER DEFAULT 1, public_profile INTEGER DEFAULT 0, show_visitors INTEGER DEFAULT 1,
+ lang TEXT DEFAULT 'fr', theme TEXT DEFAULT 'light', notif_prefs TEXT DEFAULT '{}',
+ totp_secret TEXT, totp_enabled INTEGER DEFAULT 0,
+ email_verified INTEGER DEFAULT 0, phone_verified INTEGER DEFAULT 0,
+ photo_verified INTEGER DEFAULT 0, identity_verified INTEGER DEFAULT 0,
+ diaspora INTEGER DEFAULT 0, terms_at TEXT, referral_code TEXT UNIQUE, referred_by INTEGER,
+ boost_until TEXT, boost_scope TEXT, premium_tier TEXT, premium_until TEXT,
+ last_seen TEXT, created_at TEXT, deleted_at TEXT, risk_score INTEGER DEFAULT 0,
+ reg_fp TEXT, oauth_provider TEXT, oauth_id TEXT, pause_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_users_search ON users(status, gender, country_res, city);
+CREATE TABLE IF NOT EXISTS user_sessions(token TEXT PRIMARY KEY, user_id INTEGER, ua TEXT, ip TEXT, created_at TEXT, last_seen TEXT, revoked INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS tokens(token TEXT PRIMARY KEY, user_id INTEGER, kind TEXT, expires_at TEXT, used INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS otp_codes(id INTEGER PRIMARY KEY, target TEXT, purpose TEXT, code_hash TEXT, expires_at TEXT, attempts INTEGER DEFAULT 0, used INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS rate(k TEXT PRIMARY KEY, window_start INTEGER, n INTEGER);
+CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT, secret INTEGER DEFAULT 0, descr TEXT);
+CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY, user_id INTEGER, file TEXT, private INTEGER DEFAULT 0, status TEXT DEFAULT 'ok', created_at TEXT);
+CREATE TABLE IF NOT EXISTS album_access(owner_id INTEGER, viewer_id INTEGER, status TEXT DEFAULT 'pending', PRIMARY KEY(owner_id, viewer_id));
+CREATE TABLE IF NOT EXISTS likes(from_id INTEGER, to_id INTEGER, kind TEXT DEFAULT 'like', created_at TEXT, PRIMARY KEY(from_id, to_id));
+CREATE TABLE IF NOT EXISTS passes(from_id INTEGER, to_id INTEGER, PRIMARY KEY(from_id, to_id));
+CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER, fav_id INTEGER, created_at TEXT, PRIMARY KEY(user_id, fav_id));
+CREATE TABLE IF NOT EXISTS blocks(user_id INTEGER, blocked_id INTEGER, created_at TEXT, PRIMARY KEY(user_id, blocked_id));
+CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, reporter_id INTEGER, target_type TEXT, target_id INTEGER, reason TEXT, detail TEXT, status TEXT DEFAULT 'open', reviewer_id INTEGER, decision TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS appeals(id INTEGER PRIMARY KEY, user_id INTEGER, text TEXT, status TEXT DEFAULT 'open', created_at TEXT);
+CREATE TABLE IF NOT EXISTS visits(visitor_id INTEGER, visited_id INTEGER, created_at TEXT);
+CREATE TABLE IF NOT EXISTS saved_searches(id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT, query TEXT);
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, sender_id INTEGER, recipient_id INTEGER, body TEXT, kind TEXT DEFAULT 'text', media TEXT, reply_to INTEGER, reaction TEXT, created_at TEXT, read_at TEXT, deleted_sender INTEGER DEFAULT 0, deleted_all INTEGER DEFAULT 0, flagged INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS ix_msg_pair ON messages(sender_id, recipient_id, id);
+CREATE TABLE IF NOT EXISTS conv_flags(user_id INTEGER, other_id INTEGER, archived INTEGER DEFAULT 0, favorite INTEGER DEFAULT 0, typing_at TEXT, PRIMARY KEY(user_id, other_id));
+CREATE TABLE IF NOT EXISTS verifications(id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, file1 TEXT, file2 TEXT, challenge TEXT, status TEXT DEFAULT 'pending', reviewer_id INTEGER, note TEXT, created_at TEXT, decided_at TEXT, purged INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS ledger(id INTEGER PRIMARY KEY, user_id INTEGER, bucket TEXT, amount INTEGER, ref_type TEXT, ref_id INTEGER, idem TEXT UNIQUE, note TEXT, release_at TEXT, released INTEGER DEFAULT 0, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_ledger_user ON ledger(user_id, bucket);
+CREATE TABLE IF NOT EXISTS countries(code TEXT PRIMARY KEY, name TEXT, slug TEXT, currency TEXT, dial TEXT, active INTEGER DEFAULT 1, finance_enabled INTEGER DEFAULT 0, diaspora INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS currencies(code TEXT PRIMARY KEY, symbol TEXT, per_xaf REAL, decimals INTEGER DEFAULT 0, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS packs(id INTEGER PRIMARY KEY, coins INTEGER, price_xaf INTEGER, bonus INTEGER DEFAULT 0, active INTEGER DEFAULT 1, sort INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, user_id INTEGER, purpose TEXT DEFAULT 'coins', ref_id INTEGER, provider TEXT, operator TEXT, msisdn TEXT, amount_xaf INTEGER, currency TEXT, amount_local REAL, coins INTEGER DEFAULT 0, status TEXT DEFAULT 'pending', provider_ref TEXT, mode TEXT, idem TEXT UNIQUE, raw TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS webhook_events(id INTEGER PRIMARY KEY, provider TEXT, event_id TEXT, valid INTEGER, body TEXT, created_at TEXT, UNIQUE(provider, event_id));
+CREATE TABLE IF NOT EXISTS gifts(id INTEGER PRIMARY KEY, slug TEXT UNIQUE, name TEXT, descr TEXT, emoji TEXT, image TEXT, animation TEXT, price INTEGER, convertible INTEGER DEFAULT 1, category TEXT DEFAULT 'classique', active INTEGER DEFAULT 1, avail_from TEXT, avail_to TEXT, translations TEXT DEFAULT '{}', sort INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS gift_sends(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, gift_id INTEGER, price INTEGER, promo_part INTEGER DEFAULT 0, bought_part INTEGER DEFAULT 0, cash_xaf INTEGER DEFAULT 0, status TEXT DEFAULT 'pending', note TEXT, created_at TEXT, decided_at TEXT);
+CREATE TABLE IF NOT EXISTS badges(id INTEGER PRIMARY KEY, code TEXT UNIQUE, category TEXT, name TEXT, icon TEXT, color TEXT, price_xaf INTEGER DEFAULT 0, duration_days INTEGER DEFAULT 30, threshold_xaf INTEGER DEFAULT 0, active INTEGER DEFAULT 1, descr TEXT, sort INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS user_badges(user_id INTEGER, badge_id INTEGER, expires_at TEXT, created_at TEXT, PRIMARY KEY(user_id, badge_id));
+CREATE TABLE IF NOT EXISTS boost_products(id INTEGER PRIMARY KEY, code TEXT UNIQUE, name TEXT, price_coins INTEGER, hours INTEGER, scope TEXT, active INTEGER DEFAULT 1, kind TEXT DEFAULT 'boost');
+CREATE TABLE IF NOT EXISTS wa_requests(id INTEGER PRIMARY KEY, requester_id INTEGER, owner_id INTEGER, status TEXT DEFAULT 'pending', price INTEGER DEFAULT 0, created_at TEXT, decided_at TEXT);
+CREATE TABLE IF NOT EXISTS payout_accounts(id INTEGER PRIMARY KEY, user_id INTEGER, operator TEXT, msisdn TEXT, holder TEXT, verified INTEGER DEFAULT 0, created_at TEXT);
+CREATE TABLE IF NOT EXISTS withdrawals(id INTEGER PRIMARY KEY, user_id INTEGER, gross_xaf INTEGER, commission_xaf INTEGER, net_xaf INTEGER, account_id INTEGER, status TEXT DEFAULT 'pending', reviewer_id INTEGER, note TEXT, fraud_flags TEXT, created_at TEXT, decided_at TEXT);
+CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, title TEXT, body TEXT, link TEXT, read INTEGER DEFAULT 0, created_at TEXT);
+CREATE TABLE IF NOT EXISTS notif_templates(kind TEXT, lang TEXT, subject TEXT, body TEXT, PRIMARY KEY(kind, lang));
+CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, channel TEXT, target TEXT, subject TEXT, body TEXT, status TEXT DEFAULT 'queued', error TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS push_subs(id INTEGER PRIMARY KEY, user_id INTEGER, endpoint TEXT UNIQUE, data TEXT);
+CREATE TABLE IF NOT EXISTS campaigns(id INTEGER PRIMARY KEY, name TEXT, owner_type TEXT DEFAULT 'admin', owner_id INTEGER, title TEXT, body TEXT, image TEXT, url TEXT, placements TEXT, countries TEXT, langs TEXT, starts_at TEXT, ends_at TEXT, freq_cap INTEGER DEFAULT 3, weight INTEGER DEFAULT 1, active INTEGER DEFAULT 1, status TEXT DEFAULT 'approved', budget_xaf INTEGER DEFAULT 0, utm_campaign TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS ad_events(id INTEGER PRIMARY KEY, campaign_id INTEGER, kind TEXT, placement TEXT, country TEXT, click_id TEXT, value_xaf INTEGER DEFAULT 0, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_adev ON ad_events(campaign_id, kind);
+CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, body TEXT, template TEXT, slug TEXT UNIQUE, status TEXT DEFAULT 'draft', consent INTEGER DEFAULT 0, scheduled_at TEXT, published_at TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY, name TEXT, kind TEXT, country TEXT, city TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER, user_id INTEGER, PRIMARY KEY(group_id, user_id));
+CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, user_id INTEGER, group_id INTEGER, body TEXT, image TEXT, kind TEXT DEFAULT 'post', status TEXT DEFAULT 'ok', expires_at TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS post_likes(post_id INTEGER, user_id INTEGER, PRIMARY KEY(post_id, user_id));
+CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY, post_id INTEGER, user_id INTEGER, body TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS follows(follower_id INTEGER, followed_id INTEGER, PRIMARY KEY(follower_id, followed_id));
+CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, organizer_id INTEGER, title TEXT, descr TEXT, kind TEXT, city TEXT, country TEXT, starts_at TEXT, price_xaf INTEGER DEFAULT 0, capacity INTEGER DEFAULT 0, public INTEGER DEFAULT 1, pay_link TEXT, status TEXT DEFAULT 'pending', created_at TEXT);
+CREATE TABLE IF NOT EXISTS event_rsvps(event_id INTEGER, user_id INTEGER, status TEXT DEFAULT 'going', PRIMARY KEY(event_id, user_id));
+CREATE TABLE IF NOT EXISTS referrals(id INTEGER PRIMARY KEY, referrer_id INTEGER, referred_id INTEGER UNIQUE, rewarded INTEGER DEFAULT 0, created_at TEXT);
+CREATE TABLE IF NOT EXISTS promo_codes(code TEXT PRIMARY KEY, coins INTEGER, max_uses INTEGER DEFAULT 100, uses INTEGER DEFAULT 0, expires_at TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS promo_uses(code TEXT, user_id INTEGER, PRIMARY KEY(code, user_id));
+CREATE TABLE IF NOT EXISTS quiz_results(id INTEGER PRIMARY KEY, user_id INTEGER, quiz TEXT, result TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS ai_features(code TEXT PRIMARY KEY, label TEXT, model TEXT, fallback_model TEXT, system_prompt TEXT, daily_free INTEGER DEFAULT 3, coin_cost INTEGER DEFAULT 0, enabled INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS ai_usage(id INTEGER PRIMARY KEY, user_id INTEGER, feature TEXT, coins INTEGER DEFAULT 0, tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0, created_at TEXT);
+CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY, actor_id INTEGER, action TEXT, target TEXT, detail TEXT, ip TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS pageviews(id INTEGER PRIMARY KEY, path TEXT, vid TEXT, user_id INTEGER, country TEXT, device TEXT, browser TEXT, source TEXT, utm TEXT, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_pv ON pageviews(created_at);
+CREATE TABLE IF NOT EXISTS blog_posts(id INTEGER PRIMARY KEY, slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, meta_descr TEXT, published INTEGER DEFAULT 0, created_at TEXT, UNIQUE(slug, lang));
+CREATE TABLE IF NOT EXISTS pages(slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, PRIMARY KEY(slug, lang));
+CREATE TABLE IF NOT EXISTS seo_pages(slug TEXT PRIMARY KEY, kind TEXT, country TEXT, city TEXT, title TEXT, meta_descr TEXT, intro TEXT, body TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY, name TEXT, key_hash TEXT UNIQUE, scopes TEXT, active INTEGER DEFAULT 1, last_used TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS error_log(id INTEGER PRIMARY KEY, path TEXT, error TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS user_items(user_id INTEGER, code TEXT, kind TEXT, expires_at TEXT, PRIMARY KEY(user_id, code));
+CREATE TABLE IF NOT EXISTS feature_flags(k TEXT PRIMARY KEY, enabled INTEGER DEFAULT 1, descr TEXT);
+"""
+
+
+def now(delta_days=0, delta_minutes=0, delta_hours=0):
+    return (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=delta_days, minutes=delta_minutes, hours=delta_hours)).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def parse_dt(s):
+    try:
+        return datetime.strptime(s, "%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return None
+
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(current_app.config["DATABASE"], timeout=20, isolation_level=None)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys=OFF")
+        g.db.execute("PRAGMA journal_mode=WAL")
+        g.db.execute("PRAGMA busy_timeout=20000")
+    return g.db
+
+
+def close_db(_=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def q(sql, args=()):
+    return get_db().execute(sql, args).fetchall()
+
+
+def q1(sql, args=()):
+    return get_db().execute(sql, args).fetchone()
+
+
+def ex(sql, args=()):
+    return get_db().execute(sql, args).lastrowid
+
+
+def val(sql, args=(), default=0):
+    r = get_db().execute(sql, args).fetchone()
+    return r[0] if r and r[0] is not None else default
+
+
+@contextmanager
+def tx():
+    """Transaction atomique (BEGIN IMMEDIATE : verrou d'écriture, protège des doubles débits)."""
+    db = get_db()
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        yield db
+        db.execute("COMMIT")
+    except BaseException:
+        db.execute("ROLLBACK")
+        raise
+
+
+def init_db():
+    get_db().executescript(SCHEMA)
+
+
+# ---- paramètres -------------------------------------------------------------
+def setting(key, default=None):
+    from .security import decrypt
+    r = q1("SELECT v, secret FROM settings WHERE k=?", (key,))
+    if not r or r["v"] is None:
+        return default
+    return decrypt(r["v"]) if r["secret"] else r["v"]
+
+
+def set_setting(key, value, secret=False, descr=None):
+    from .security import encrypt
+    v = encrypt(value) if (secret and value) else value
+    ex("INSERT INTO settings(k,v,secret,descr) VALUES(?,?,?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v, secret=excluded.secret, descr=COALESCE(excluded.descr, descr)",
+       (key, v, 1 if secret else 0, descr))
+
+
+def setting_int(key, default=0):
+    try:
+        return int(float(setting(key, default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def flag(key, default=True):
+    r = q1("SELECT enabled FROM feature_flags WHERE k=?", (key,))
+    return bool(r["enabled"]) if r else default
+
+
+def audit(actor_id, action, target="", detail="", ip=None):
+    from flask import request, has_request_context
+    if ip is None and has_request_context():
+        ip = request.headers.get("X-Forwarded-For", request.remote_addr)
+    ex("INSERT INTO audit_log(actor_id,action,target,detail,ip,created_at) VALUES(?,?,?,?,?,?)",
+       (actor_id, action, str(target), str(detail)[:2000], ip, now()))

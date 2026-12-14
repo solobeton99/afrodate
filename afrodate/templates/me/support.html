@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:24px 16px"><h1>{{ _("Contacter le support") }}</h1>
+<form method="post" class="card mb">{{ hidden() }}<label>{{ _("Sujet") }}</label><input name="subject" required maxlength="80"><label>{{ _("Message") }}</label><textarea name="detail" required maxlength="1500"></textarea><button class="btn mt">{{ _("Envoyer") }}</button></form>
+{% for r in mine %}<div class="card mb"><strong>{{ r['reason'] }}</strong> <span class="pill">{{ r['status'] }}</span><p class="small">{{ r['detail'] }}</p>{% if r['decision'] %}<p><b>{{ _("Réponse") }} :</b> {{ r['decision'] }}</p>{% endif %}</div>{% endfor %}</div>{% endblock %}

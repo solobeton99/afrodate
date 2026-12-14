@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>🎲 {{ _("Jeux, quiz et inspiration") }}</h1><p class="small muted">{{ disclaimer }}</p>
+{% if sg %}<div class="card mb"><h3>✨ {{ _("Horoscope du jour") }} — {{ sg[0] }}</h3><p>{{ horo }}</p></div>{% endif %}
+{% if lp %}<div class="card mb"><h3>🔢 {{ _("Chemin de vie") }} {{ lp }}</h3><p>{{ lp_text }}</p></div>{% endif %}
+<div class="card mb"><h3>💬 {{ _("Citation du jour") }}</h3><p>{{ citation }}</p></div>
+<div class="grid g2 mb">{% for k, v in quizzes.items() %}<a class="card" href="/play/quiz/{{ k }}"><strong>{{ v[0] }}</strong></a>{% endfor %}</div>
+<div class="card mb"><h3>📅 {{ _("Idées de premiers rendez-vous") }}</h3><ul>{% for i in ideas %}<li>{{ i }}</li>{% endfor %}</ul></div>
+<details class="card"><summary><strong>{{ _("20 questions pour mieux se connaître") }}</strong></summary><ol>{% for i in q20 %}<li>{{ i }}</li>{% endfor %}</ol></details>
+<p class="center mt small">{{ _("Envie d'aller plus loin ?") }} <a href="{{ codex }}" rel="noopener" target="_blank">CodexAstral</a></p></div>{% endblock %}

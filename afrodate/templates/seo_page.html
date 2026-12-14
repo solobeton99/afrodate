@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}{{ p['title'] }} — {{ site_name }}{% endblock %}{% block meta %}{{ p['meta_descr'] }}{% endblock %}
+{% block head %}{% for code, name in LANGS %}<link rel="alternate" hreflang="{{ code }}" href="{{ base_url }}/rencontres/{{ p['slug'] }}?lang={{ code }}">{% endfor %}{% endblock %}
+{% block content %}<div class="wrap" style="max-width:860px;padding-top:28px"><h1>{{ p['title'] }}</h1><p class="muted">{{ p['intro'] }}</p>
+<div class="card">{{ p['body']|nl2br }}</div>
+{% if n %}<p class="mt"><strong>{{ n }}</strong> {{ _("membres inscrits dans cette zone.") }}</p>{% endif %}
+<p class="center mt"><a class="btn" href="/register">{{ _("S'inscrire gratuitement") }}</a></p>
+{% if others %}<h3 class="mt">{{ _("Autres destinations") }}</h3><div class="row">{% for o in others %}<a class="pill" href="/rencontres/{{ o['slug'] }}">{{ o['title'] }}</a>{% endfor %}</div>{% endif %}</div>{% endblock %}

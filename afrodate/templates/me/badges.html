@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="wrap" style="padding:24px 16px"><h1>🏅 {{ _("Badges") }}</h1><p class="muted">{{ _("Les badges de vérification sont gratuits et ne s'achètent jamais. Les badges premium sont facultatifs.") }}</p>
+{% for cat, items in cats.items() %}{% if items %}<h3 class="mt">{{ {'premium': 'Premium', 'generosity': 'Générosité', 'auto': 'Automatiques', 'verification': 'Vérification'}[cat] }}</h3>
+<div class="grid g3">{% for b in items %}<div class="card"><div style="font-size:1.8rem">{{ b['icon'] }}</div><strong>{{ b['name'] }}</strong>{% if b['id'] in owned %} <span class="pill ok">✓</span>{% endif %}<p class="small muted">{{ b['descr'] }}</p>
+{% if cat == 'premium' and b['id'] not in owned %}<form method="post" action="/badges/buy/{{ b['code'] }}">{{ hidden() }}<button class="btn sm">{{ _("Obtenir") }} ({{ (b['price_xaf'] / coin)|round(0, 'ceil')|int }} AfroCoins)</button></form>{% endif %}</div>{% endfor %}</div>{% endif %}{% endfor %}</div>{% endblock %}

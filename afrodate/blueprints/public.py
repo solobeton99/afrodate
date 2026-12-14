@@ -1,0 +1,124 @@
+import json
+
+from flask import Blueprint, Response, abort, g, jsonify, redirect, render_template, request, send_from_directory, url_for, current_app
+
+from ..db import ex, now, q, q1, setting, val
+from ..i18n import CODES
+from ..services.core import with_utm
+
+bp = Blueprint("public", __name__)
+
+
+@bp.route("/")
+def home():
+    members = q("""SELECT * FROM users WHERE public_profile=1 AND status='active' AND invisible=0 AND main_photo IS NOT NULL AND main_photo!=''
+                   AND phone_verified=1 ORDER BY id DESC LIMIT 6""")
+    return render_template("home.html", members=members)
+
+
+@bp.route("/page/<slug>")
+def page(slug):
+    p = q1("SELECT * FROM pages WHERE slug=? AND lang=?", (slug, g.lang)) or q1("SELECT * FROM pages WHERE slug=? AND lang='fr'", (slug,))
+    if not p:
+        abort(404)
+    return render_template("page.html", p=p)
+
+
+@bp.route("/how")
+def how():
+    return redirect(url_for("public.page", slug="how"))
+
+
+@bp.route("/blog")
+def blog():
+    posts = q("SELECT * FROM blog_posts WHERE published=1 AND lang IN (?, 'fr') GROUP BY slug ORDER BY created_at DESC", (g.lang,))
+    return render_template("blog.html", posts=posts)
+
+
+@bp.route("/blog/<slug>")
+def blog_post(slug):
+    p = q1("SELECT * FROM blog_posts WHERE slug=? AND lang=? AND published=1", (slug, g.lang)) or q1("SELECT * FROM blog_posts WHERE slug=? AND published=1", (slug,))
+    if not p:
+        abort(404)
+    return render_template("blog_post.html", p=p)
+
+
+@bp.route("/rencontres")
+def seo_index():
+    return render_template("seo_index.html", pages=q("SELECT * FROM seo_pages WHERE active=1 ORDER BY kind, title"))
+
+
+@bp.route("/rencontres/<slug>")
+def seo_page(slug):
+    p = q1("SELECT * FROM seo_pages WHERE slug=? AND active=1", (slug,))
+    if not p:
+        abort(404)
+    c = q1("SELECT * FROM countries WHERE slug=?", (slug,))
+    # Chiffres réels uniquement ; masqués si zéro (pas de faux compteurs).
+    n = val("SELECT COUNT(*) FROM users WHERE status='active' AND country_res=?", (c["code"],)) if c else 0
+    return render_template("seo_page.html", p=p, n=n, others=q("SELECT slug,title FROM seo_pages WHERE active=1 AND slug!=? LIMIT 8", (slug,)))
+
+
+@bp.route("/sitemap.xml")
+def sitemap():
+    base = current_app.config["BASE_URL"]
+    urls = ["/", "/blog", "/rencontres", "/page/about", "/page/how", "/page/safety"]
+    urls += [f"/rencontres/{r['slug']}" for r in q("SELECT slug FROM seo_pages WHERE active=1")]
+    urls += [f"/blog/{r['slug']}" for r in q("SELECT DISTINCT slug FROM blog_posts WHERE published=1")]
+    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+    for u in urls:
+        out.append(f"<url><loc>{base}{u}</loc>")
+        for c in CODES:
+            out.append(f'<xhtml:link rel="alternate" hreflang="{c}" href="{base}{u}?lang={c}"/>')
+        out.append("</url>")
+    out.append("</urlset>")
+    return Response("\n".join(out), mimetype="application/xml")
+
+
+@bp.route("/robots.txt")
+def robots():
+    base = current_app.config["BASE_URL"]
+    return Response(f"User-agent: *\nDisallow: /admin\nDisallow: /api\nDisallow: /messages\nDisallow: /me\nDisallow: /wallet\nDisallow: /profile/\nDisallow: /discover\nDisallow: /media\nAllow: /\nSitemap: {base}/sitemap.xml\n", mimetype="text/plain")
+
+
+@bp.route("/manifest.webmanifest")
+def manifest():
+    return jsonify(name="AfroDate", short_name="AfroDate", start_url="/", display="standalone", background_color="#43091F", theme_color="#F51B68",
+                   description="Rencontres africaines gratuites", icons=[{"src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png"}])
+
+
+@bp.route("/sw.js")
+def sw():
+    r = send_from_directory(current_app.static_folder, "js/sw.js")
+    r.headers["Service-Worker-Allowed"] = "/"
+    r.headers["Cache-Control"] = "no-cache"
+    return r
+
+
+@bp.route("/offline")
+def offline():
+    return render_template("error.html", code="…", msg="Vous êtes hors ligne.")
+
+
+@bp.route("/health")
+def health():
+    return jsonify(ok=True)
+
+
+@bp.route("/ad/<int:cid>/click")
+def ad_click(cid):
+    c = q1("SELECT * FROM campaigns WHERE id=?", (cid,))
+    if not c:
+        abort(404)
+    pl, click_id = request.args.get("pl", ""), request.args.get("cid", "")
+    if not q1("SELECT 1 FROM ad_events WHERE click_id=? AND kind='click'", (click_id,)):
+        ex("INSERT INTO ad_events(campaign_id,kind,placement,country,click_id,created_at) VALUES(?,?,?,?,?,?)", (cid, "click", pl, g.user["country_res"] if g.user else None, click_id, now()))
+    return redirect(with_utm(c["url"], c, pl, click_id))
+
+
+@bp.route("/a/<slug>")
+def announcement(slug):
+    a = q1("SELECT a.*, u.display_name FROM announcements a JOIN users u ON u.id=a.user_id WHERE a.slug=? AND a.status='published'", (slug,))
+    if not a:
+        abort(404)
+    return render_template("announcement.html", a=a)

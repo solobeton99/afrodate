@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}{{ _("Messages") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>💬 {{ _("Messages") }}</h1>
+<form method="get" class="row mb"><input type="search" name="q" value="{{ term }}" placeholder="{{ _('Rechercher une conversation') }}" class="grow"><button class="btn sm">OK</button><a class="btn sm ghost" href="/messages{{ '' if archived else '?archived=1' }}">{{ _("Archives") if not archived else _("Boîte de réception") }}</a></form>
+<div class="card" style="padding:0">{% if not convs %}<div class="empty">{{ _("Aucune conversation.") }}</div>{% endif %}
+{% for c in convs %}<a class="conv" href="/messages/{{ c['u']['id'] }}">
+ {% if c['u']['main_photo'] %}<img class="avatar" src="/media/p/{{ c['u']['main_photo'] }}" alt="">{% else %}<div class="avatar">{{ c['u']['display_name'][:1] }}</div>{% endif %}
+ <div class="grow"><strong>{% if c['online'] %}<span class="dot"></span>{% endif %}{{ c['u']['display_name'] }}</strong>{% if c['fav'] %} ★{% endif %}<div class="small muted">{% if c['last'] %}{{ {'photo':'📷 Photo','voice':'🎤 Vocal','video':'🎬 Vidéo','sticker':'Sticker','gif':'GIF','gift':'🎁 Cadeau'}.get(c['last']['kind'], (c['last']['body'] or '')[:60]) }}{% endif %}</div></div>
+ {% if c['unread'] %}<span class="badge-n">{{ c['unread'] }}</span>{% endif %}</a>{% endfor %}</div></div>{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}{{ _("Inscription gratuite") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card">
+<h1>{{ _("Créer mon compte") }}</h1><p class="muted">{{ _("100 % gratuit. Réservé aux personnes de 18 ans et plus.") }}</p>
+<form method="post" novalidate>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="display_name">{{ _("Prénom ou pseudo") }}</label><input id="display_name" name="display_name" required maxlength="40" value="{{ f.get('display_name','') }}" autocomplete="given-name">
+<label for="email">{{ _("E-mail") }}</label><input id="email" type="email" name="email" value="{{ f.get('email','') }}" autocomplete="email">
+<label for="phone">{{ _("Téléphone (facultatif si e-mail)") }}</label><input id="phone" type="tel" name="phone" placeholder="+237 6XX XXX XXX" value="{{ f.get('phone','') }}" autocomplete="tel">
+<label for="password">{{ _("Mot de passe (8 caractères minimum)") }}</label><input id="password" type="password" name="password" minlength="8" required autocomplete="new-password">
+<label for="birthdate">{{ _("Date de naissance") }}</label><input id="birthdate" type="date" name="birthdate" required value="{{ f.get('birthdate','') }}">
+<div class="row"><div class="grow"><label for="gender">{{ _("Je suis") }}</label><select id="gender" name="gender" required><option value="">—</option><option value="man" {{ 'selected' if f.get('gender')=='man' }}>{{ _("Un homme") }}</option><option value="woman" {{ 'selected' if f.get('gender')=='woman' }}>{{ _("Une femme") }}</option></select></div>
+<div class="grow"><label for="seeking">{{ _("Je recherche") }}</label><select id="seeking" name="seeking" required><option value="">—</option><option value="woman" {{ 'selected' if f.get('seeking')=='woman' }}>{{ _("Une femme") }}</option><option value="man" {{ 'selected' if f.get('seeking')=='man' }}>{{ _("Un homme") }}</option><option value="both" {{ 'selected' if f.get('seeking')=='both' }}>{{ _("Les deux") }}</option></select></div></div>
+<label class="chk"><input type="checkbox" name="terms" value="1" required> <span>{{ _("J'ai 18 ans ou plus et j'accepte les") }} <a href="/page/terms" target="_blank">{{ _("conditions générales") }}</a> {{ _("et la") }} <a href="/page/privacy" target="_blank">{{ _("politique de confidentialité") }}</a>.</span></label>
+<button class="btn block" type="submit">{{ _("S'inscrire gratuitement") }}</button>
+</form>
+<p class="center mt"><a class="btn ghost sm" href="/auth/google">Google</a> <a class="btn ghost sm" href="/auth/facebook">Facebook</a></p>
+<p class="center small">{{ _("Déjà membre ?") }} <a href="/login">{{ _("Se connecter") }}</a></p>
+</div></div>{% endblock %}

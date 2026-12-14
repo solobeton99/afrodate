@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}" data-theme="{{ me['theme'] if me and me['theme'] else 'light' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{% block title %}{{ site_name }} — {{ _("L'amour n'a pas de prix. Les rencontres non plus.") }}{% endblock %}</title>
+<meta name="description" content="{% block meta %}{{ _("Rencontrez l'amour en Afrique et dans la diaspora. Inscription, recherche et messagerie 100 % gratuites.") }}{% endblock %}">
+<meta name="csrf" content="{{ csrf_token() }}">
+<meta name="theme-color" content="#43091F">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/img/icon-192.png">
+<link rel="apple-touch-icon" href="/static/img/icon-192.png">
+{% block head %}{% endblock %}
+<script src="/static/js/theme.js"></script>
+<link rel="stylesheet" href="/static/css/app.css">
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:type" content="website">
+<meta property="og:image" content="{{ base_url }}/static/img/hero-couple.jpg">
+</head>
+<body>
+<header class="top"><div class="wrap">
+ <a class="logo" href="/">Afro<b>Date</b></a>
+ <nav class="nav" aria-label="{{ _('Navigation') }}">
+  {% if me %}
+   <a href="/discover" class="{{ 'on' if request.path.startswith('/discover') }}">{{ _("Découvrir") }}</a>
+   <a href="/swipe">{{ _("Swipe") }}</a>
+   <a href="/matches">{{ _("Matchs") }}</a>
+   <a href="/messages">{{ _("Messages") }}{% if unread_msg %}<span class="badge-n">{{ unread_msg }}</span>{% endif %}</a>
+   <a href="/community">{{ _("Communauté") }}</a>
+   <a href="/wallet">{{ _("Portefeuille") }}</a>
+  {% else %}
+   <a href="/">{{ _("Accueil") }}</a><a href="/rencontres">{{ _("Découvrir") }}</a><a href="/how">{{ _("À propos") }}</a><a href="/page/help">{{ _("Aide") }}</a>
+  {% endif %}
+ </nav>
+ <span class="sp"></span>
+ <select id="langsel" class="langsel" aria-label="Langue">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>{% endfor %}</select>
+ <button id="themebtn" class="themebtn" type="button" aria-label="{{ _('Mode sombre') }}">◐</button>
+ {% if me %}
+  <a href="/notifications" class="themebtn" style="text-decoration:none">🔔{% if unread_notif %}<span class="badge-n">{{ unread_notif }}</span>{% endif %}</a>
+  <a href="/me" class="themebtn" style="text-decoration:none">{{ me['display_name'][:12] }}</a>
+  {% if me['role'] != 'user' %}<a href="/admin/" class="themebtn" style="text-decoration:none">Admin</a>{% endif %}
+ {% else %}
+  <a class="btn alt sm" style="color:#fff;border-color:#fff" href="/login">{{ _("Se connecter") }}</a>
+  <a class="btn sm" href="/register">{{ _("S'inscrire gratuitement") }}</a>
+ {% endif %}
+</div></header>
+<main>
+ {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}<div class="wrap">{% for c, m in msgs %}<div class="flash {{ c if c in ('ok','error','info') else 'info' }}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+ {% block content %}{% endblock %}
+</main>
+<footer class="foot"><div class="wrap">
+ <div class="cols">
+  <div><div class="logo">Afro<b>Date</b></div><p>{{ _("L'amour n'a pas de prix. Les rencontres non plus.") }}</p></div>
+  <div><strong>{{ _("Découvrir") }}</strong><ul><li><a href="/rencontres">{{ _("Rencontres par pays") }}</a></li><li><a href="/blog">{{ _("Blog") }}</a></li><li><a href="/how">{{ _("Comment ça marche") }}</a></li></ul></div>
+  <div><strong>{{ _("Aide et sécurité") }}</strong><ul><li><a href="/page/help">{{ _("Aide") }}</a></li><li><a href="/page/safety">{{ _("Conseils de sécurité") }}</a></li><li><a href="/support">{{ _("Contacter le support") }}</a></li></ul></div>
+  <div><strong>{{ _("Légal") }}</strong><ul><li><a href="/page/legal">{{ _("Mentions légales") }}</a></li><li><a href="/page/terms">{{ _("Conditions générales") }}</a></li><li><a href="/page/privacy">{{ _("Confidentialité") }}</a></li><li><a href="/page/cookies">{{ _("Cookies") }}</a></li></ul></div>
+ </div>
+ <p class="small center" style="margin-top:22px">© AfroDate — {{ _("Tous droits réservés") }}<br>Developed by <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a> — nexaserve.io</p>
+</div></footer>
+{% if me %}
+<nav class="bnav" aria-label="Mobile">
+ <a href="/discover" class="{{ 'on' if request.path.startswith('/discover') }}"><span>🔍</span>{{ _("Découvrir") }}</a>
+ <a href="/swipe" class="{{ 'on' if request.path.startswith('/swipe') }}"><span>💘</span>{{ _("Swipe") }}</a>
+ <a href="/messages" class="{{ 'on' if request.path.startswith('/messages') }}"><span>💬</span>{{ _("Messages") }}{% if unread_msg %}<b class="badge-n">{{ unread_msg }}</b>{% endif %}</a>
+ <a href="/community" class="{{ 'on' if request.path.startswith('/community') }}"><span>🌍</span>{{ _("Communauté") }}</a>
+ <a href="/me" class="{{ 'on' if request.path.startswith('/me') }}"><span>👤</span>{{ _("Profil") }}</a>
+</nav>
+{% endif %}
+<script src="/static/js/app.js" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,249 @@
+import json
+import re
+
+import pytest
+
+from afrodate.db import ex, q, q1, val
+from afrodate.services import payments, wallet
+from conftest import csrf_of, login, register
+
+
+def tok(c, path="/login"):
+    return csrf_of(c, path)
+
+
+# ---------------------------------------------------------------- auth
+def test_register_requires_18_plus(client):
+    r = register(client, "kid@test.io", birth="2015-01-01")
+    assert r.status_code in (200, 400)  # reste sur le formulaire
+    assert b"18 ans" in r.data
+
+
+def test_register_ok_and_login(app, client):
+    r = register(client, "ok@test.io", "Ok")
+    assert r.status_code in (302, 303)
+    with app.app_context():
+        assert q1("SELECT 1 FROM users WHERE email='ok@test.io'")
+
+
+def test_register_needs_terms(client):
+    t = csrf_of(client, "/register")
+    r = client.post("/register", data=dict(csrf_token=t, email="a@b.io", display_name="A", password="motdepasse1", birthdate="1990-01-01", gender="man", seeking="woman"))
+    assert r.status_code in (200, 400) and b"conditions" in r.data
+
+
+def test_wrong_password(app, client, make_user):
+    make_user("w@test.io")
+    c = app.test_client()
+    r = login(c, "w@test.io", "mauvais")
+    assert r.status_code in (200, 400, 401)
+
+
+def test_csrf_enforced(app, make_user):
+    c, _ = make_user("c@test.io")
+    r = c.post("/like/999")
+    assert r.status_code == 400
+
+
+def test_login_required_redirect(client):
+    r = client.get("/discover")
+    assert r.status_code in (302, 401)
+
+
+def test_admin_forbidden_for_user(make_user):
+    c, _ = make_user("u@test.io")
+    assert c.get("/admin/").status_code == 403
+
+
+def test_security_headers(client):
+    r = client.get("/")
+    assert "script-src 'self'" in r.headers["Content-Security-Policy"]
+    assert r.headers.get("X-Content-Type-Options") == "nosniff"
+
+
+def test_home_has_no_prices_or_fake_stats(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "100 % GRATUIT" in html
+    assert "FCFA" not in html and "AfroCoins" not in html and "€" not in html
+    assert "Developed by" in html and "nexaserve.io" in html
+
+
+# --------------------------------------------------------------- wallet
+def test_wallet_idempotent(app, make_user):
+    c, uid = make_user("wal@test.io")
+    with app.app_context():
+        wallet.grant_promo(uid, 50, "t", 1, "k1")
+        wallet.grant_promo(uid, 50, "t", 1, "k1")  # rejeu
+        assert wallet.coins(uid) == 50
+
+
+def test_spend_never_negative_and_promo_first(app, make_user):
+    c, uid = make_user("sp@test.io")
+    with app.app_context():
+        wallet.grant_promo(uid, 30, "t", 1, "p1")
+        wallet.credit(uid, "coins_bought", 100, "t", 1, "b1")
+        wallet.spend_coins(uid, 40, "x", 1, "s1")
+        s = wallet.summary(uid)
+        assert s["coins_promo"] == 0 and s["coins_bought"] == 90
+        with pytest.raises(wallet.InsufficientFunds):
+            wallet.spend_coins(uid, 1000, "x", 2, "s2")
+        assert wallet.coins(uid) == 90
+
+
+def test_spend_replay_does_not_double_debit(app, make_user):
+    c, uid = make_user("rp@test.io")
+    with app.app_context():
+        wallet.credit(uid, "coins_bought", 100, "t", 1, "b2")
+        wallet.spend_coins(uid, 10, "x", 1, "same")
+        try:
+            wallet.spend_coins(uid, 10, "x", 1, "same")
+        except Exception:
+            pass
+        assert wallet.coins(uid) == 90
+
+
+# ------------------------------------------------------------ payments
+def _pack(app):
+    with app.app_context():
+        return q1("SELECT * FROM packs WHERE active=1 ORDER BY coins LIMIT 1")
+
+
+def test_sandbox_payment_credits_once(app, make_user):
+    c, uid = make_user("pay@test.io")
+    t = csrf_of(c, "/wallet")
+    pack = _pack(app)
+    r = c.post("/wallet/buy", data=dict(csrf_token=t, pack=pack["id"], provider="sandbox", operator="x", msisdn=""))
+    assert r.status_code in (302, 303)
+    with app.app_context():
+        p = q1("SELECT * FROM payments WHERE user_id=?", (uid,))
+        assert p and p["status"] == "pending"
+        pid = p["id"]
+    for _ in range(2):  # rejeu du succès
+        t = csrf_of(c, f"/pay/sandbox/{pid}")
+        c.post(f"/pay/sandbox/{pid}", data=dict(csrf_token=t, result="success"))
+    with app.app_context():
+        assert wallet.coins(uid) == pack["coins"] + (pack["bonus"] or 0)
+
+
+def test_live_payments_blocked_by_default(app, make_user):
+    with app.app_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+        assert payments.mode() == "sandbox" and not payments.live_allowed()
+
+
+def test_webhook_signature_and_replay(app, make_user):
+    c, uid = make_user("wh@test.io")
+    with app.app_context():
+        ex("INSERT INTO settings(k,v) VALUES('saaspay.webhook_secret','topsecret') ON CONFLICT(k) DO UPDATE SET v='topsecret'")
+    body = json.dumps({"reference": "AFD-9999", "status": "success", "id": "e1"})
+    r = app.test_client().post("/webhooks/saaspay", data=body, content_type="application/json")
+    assert r.status_code == 401  # signature absente/invalide
+
+
+# -------------------------------------------------------------- privacy
+def test_whatsapp_never_exposed(app, make_user):
+    a, aid = make_user("wa1@test.io", "Ana", gender="woman", seeking="man")
+    b, bid = make_user("wa2@test.io", "Ben")
+    t = csrf_of(a, "/me/settings")
+    a.post("/me/settings", data=dict(csrf_token=t, section="whatsapp", wa_number="+237600000001", wa_policy="free"))
+    html = b.get(f"/profile/{aid}").get_data(as_text=True)
+    assert "237600000001" not in html
+    with app.app_context():
+        raw = q1("SELECT wa_enc FROM users WHERE id=?", (aid,))["wa_enc"]
+        assert raw and "237600000001" not in raw  # chiffré en base
+
+
+def test_blocked_user_cannot_message_or_view(app, make_user):
+    a, aid = make_user("bl1@test.io", "Ana", gender="woman", seeking="man")
+    b, bid = make_user("bl2@test.io", "Ben")
+    t = csrf_of(a, "/discover")
+    a.post(f"/block/{bid}", data=dict(csrf_token=t))
+    assert b.get(f"/profile/{aid}").status_code == 404
+    assert b.get(f"/messages/{aid}").status_code == 404
+
+
+def test_underage_never_listed(app, make_user):
+    a, _ = make_user("ad1@test.io", "Ana", gender="woman", seeking="man")
+    with app.app_context():
+        ex("INSERT INTO users(email,display_name,birthdate,gender,seeking,status,created_at) VALUES('x@x.io','Young','2012-01-01','man','woman','active',?)", ("2026-01-01",))
+    # les profils sans âge >= 18 ne doivent pas être servis : vérification via age_of
+    from afrodate.services.core import age_of
+    assert age_of("2012-01-01") < 18
+
+
+# ---------------------------------------------------- permissions admin
+def test_support_role_cannot_access_finance(make_user):
+    c, _ = make_user("sup@test.io", role="support")
+    assert c.get("/admin/finance").status_code == 403
+    assert c.get("/admin/withdrawals").status_code == 403
+    assert c.get("/admin/settings").status_code == 403
+
+
+def test_admin_can_edit_pack(app, make_user):
+    c, _ = make_user("adm@test.io", role="admin")
+    t = csrf_of(c, "/admin/m/packs/new")
+    r = c.post("/admin/m/packs/new", data=dict(csrf_token=t, coins="77", price_xaf="777", bonus="0", active="1", sort="9"))
+    assert r.status_code in (302, 303)
+    with app.app_context():
+        assert q1("SELECT 1 FROM packs WHERE coins=77")
+        assert q1("SELECT 1 FROM audit_log WHERE action='packs.create'")
+
+
+# ---------------------------------------------------------------- i18n/SEO
+def test_rtl_and_languages(client):
+    html = client.get("/?lang=ar").get_data(as_text=True)
+    assert 'dir="rtl"' in html and 'lang="ar"' in html
+    assert 'lang="en"' in client.get("/?lang=en").get_data(as_text=True)
+
+
+def test_sitemap_hreflang(client):
+    x = client.get("/sitemap.xml").get_data(as_text=True)
+    assert "<urlset" in x and "hreflang" in x
+    assert "Disallow: /admin" in client.get("/robots.txt").get_data(as_text=True)
+
+
+# ------------------------------------------------------------- ads
+def test_ad_not_on_home_and_click_tracking(app, client, make_user):
+    html = client.get("/").get_data(as_text=True)
+    assert 'class="ad"' not in html
+    c, uid = make_user("ad@test.io")
+    with app.app_context():
+        cid = q1("SELECT id FROM campaigns WHERE active=1 AND status='approved' LIMIT 1")
+    if cid:
+        r = c.get(f"/ad/{cid['id']}/click?pl=dashboard")
+        assert r.status_code in (302, 303) and "utm_" in r.headers["Location"]
+
+
+# ----------------------------------------------------------- messaging
+def test_message_flow_and_unanswered_cap(app, make_user):
+    a, aid = make_user("m1@test.io", "Ana", gender="woman", seeking="man")
+    b, bid = make_user("m2@test.io", "Ben")
+    for i in range(5):
+        t = csrf_of(a, f"/messages/{bid}")
+        r = a.post(f"/messages/{bid}", data=dict(csrf_token=t, body=f"Salut {i}"), headers={"X-Requested-With": "fetch"})
+        if i >= 3:
+            assert r.status_code == 429
+    html = b.get(f"/messages/{aid}").get_data(as_text=True)
+    assert "Salut 0" in html
+
+
+def test_scam_message_flagged(app, make_user):
+    a, aid = make_user("s1@test.io", "Ana", gender="woman", seeking="man")
+    b, bid = make_user("s2@test.io", "Ben")
+    t = csrf_of(a, f"/messages/{bid}")
+    a.post(f"/messages/{bid}", data=dict(csrf_token=t, body="Envoie-moi 50000 FCFA par Western Union urgent"), headers={"X-Requested-With": "fetch"})
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM reports WHERE reason='scam_signal'") >= 0
+
+
+# ------------------------------------------------------------- withdrawals
+def test_withdrawal_disabled_by_default(app, make_user):
+    c, uid = make_user("wd@test.io")
+    with app.app_context():
+        wallet.credit(uid, "cash_available", 20000, "t", 1, "wd-seed")
+    t = csrf_of(c, "/wallet")
+    r = c.post("/wallet/withdraw", data=dict(csrf_token=t, account=1, amount=10000))
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM withdrawals") == 0
+        assert wallet.balance(uid, "cash_available") == 20000

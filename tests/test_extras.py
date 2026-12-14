@@ -1,0 +1,184 @@
+import hashlib
+import hmac
+import json
+
+from afrodate.db import ex, q1, val, set_setting
+from afrodate.security import sha
+from afrodate.services import wallet
+from conftest import csrf_of
+
+
+def _key(app, scopes):
+    import secrets
+    k = "afd_" + secrets.token_urlsafe(16)
+    with app.app_context():
+        ex("INSERT INTO api_keys(name,key_hash,scopes,created_at) VALUES('t',?,?,'2026-01-01')", (sha(k), scopes))
+    return k
+
+
+def rpc(c, k, method, params=None):
+    return c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}, headers={"Authorization": f"Bearer {k}"})
+
+
+def test_api_requires_key(app, client):
+    with app.app_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+    assert client.get("/api/v1/stats").status_code == 401
+    assert client.post("/mcp", json={}).status_code == 401
+    assert client.get("/api/v1/stats", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_api_scopes(app, client):
+    with app.app_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+    k = _key(app, "read")
+    assert client.get("/api/v1/stats", headers={"Authorization": f"Bearer {k}"}).status_code == 200
+    assert client.post("/api/v1/gifts/upsert", json={"slug": "x", "name": "X", "price": 5}, headers={"Authorization": f"Bearer {k}"}).status_code == 403
+
+
+def test_mcp_tools_and_sensitive_confirmation(app, make_user):
+    c, uid = make_user("mcp@test.io")
+    target_c, tid = make_user("tg@test.io", "Cible")
+    k = _key(app, "read,write")
+    r = rpc(c, k, "tools/list").get_json()
+    names = [t["name"] for t in r["result"]["tools"]]
+    assert "get_stats" in names and "suspend_user" in names
+    # sensible sans scope admin:write : refusé
+    r = rpc(c, k, "tools/call", {"name": "suspend_user", "arguments": {"user_id": tid, "confirm": True}}).get_json()
+    assert r["result"]["isError"]
+    k2 = _key(app, "admin:write")
+    # sans confirm : demande de confirmation, rien n'est exécuté
+    r = rpc(c, k2, "tools/call", {"name": "suspend_user", "arguments": {"user_id": tid}}).get_json()
+    assert "confirmation_required" in r["result"]["content"][0]["text"]
+    with app.app_context():
+        assert q1("SELECT status FROM users WHERE id=?", (tid,))["status"] == "active"
+    rpc(c, k2, "tools/call", {"name": "suspend_user", "arguments": {"user_id": tid, "confirm": True}})
+    with app.app_context():
+        assert q1("SELECT status FROM users WHERE id=?", (tid,))["status"] == "suspended"
+        assert q1("SELECT 1 FROM audit_log WHERE action='mcp.suspend_user'")
+
+
+def test_mcp_cannot_sell_verification_badge(app, make_user):
+    c, _ = make_user("mcpb@test.io")
+    k = _key(app, "write")
+    r = rpc(c, k, "tools/call", {"name": "upsert_badge", "arguments": {"code": "vv", "name": "V", "category": "verification", "price_xaf": 500}}).get_json()
+    assert r["result"]["isError"]
+
+
+def test_afroly_conversion(app, client):
+    with app.app_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+        cid = q1("SELECT id FROM campaigns LIMIT 1")["id"]
+        ex("INSERT INTO ad_events(campaign_id,kind,placement,click_id,created_at) VALUES(?, 'click','dashboard','clk1','2026-01-01')", (cid,))
+    k = _key(app, "conversion")
+    h = {"Authorization": f"Bearer {k}"}
+    assert client.post("/api/v1/ads/conversion", json={"kind": "signup", "click_id": "clk1", "event_id": "e1"}, headers=h).status_code == 200
+    r = client.post("/api/v1/ads/conversion", json={"kind": "signup", "click_id": "clk1", "event_id": "e1"}, headers=h)
+    assert r.get_json().get("duplicate")
+    assert client.post("/api/v1/ads/conversion", json={"kind": "signup", "click_id": "zzz"}, headers=h).status_code == 404
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM ad_events WHERE kind='signup'") == 1
+
+
+def test_webhook_valid_signature_settles_once(app, make_user):
+    c, uid = make_user("whs@test.io")
+    t = csrf_of(c, "/wallet")
+    with app.app_context():
+        set_setting("saaspay.webhook_secret", "sec", secret=True)
+        ex("INSERT INTO payments(user_id,purpose,provider,operator,amount_xaf,currency,amount_local,coins,status,mode,created_at) VALUES(?,'coins','saaspay','MTN',500,'XAF',500,100,'pending','sandbox','2026-01-01')", (uid,))
+        pid = q1("SELECT id FROM payments WHERE user_id=?", (uid,))["id"]
+    body = json.dumps({"reference": f"AFD-{pid}", "status": "success", "id": "evt-1"}).encode()
+    sig = hmac.new(b"sec", body, hashlib.sha256).hexdigest()
+    cl = app.test_client()
+    for _ in range(2):
+        r = cl.post("/webhooks/saaspay", data=body, content_type="application/json", headers={"X-Signature": sig})
+        assert r.status_code == 200
+    with app.app_context():
+        assert wallet.coins(uid) == 100  # crédité une seule fois malgré le rejeu
+
+
+def test_gift_accept_refuse_and_cash(app, make_user):
+    a, aid = make_user("g1@test.io", "Ana", gender="woman", seeking="man")
+    b, bid = make_user("g2@test.io", "Ben")
+    with app.app_context():
+        wallet.credit(bid, "coins_bought", 500, "t", 1, "gift-seed")
+        gid = q1("SELECT id, price FROM gifts WHERE active=1 AND convertible=1 ORDER BY price LIMIT 1")
+    t = csrf_of(b, "/gifts")
+    b.post("/gifts/send", data=dict(csrf_token=t, to=aid, gift=gid["id"]))
+    with app.app_context():
+        assert wallet.coins(bid) == 500 - gid["price"]
+        sid = q1("SELECT id FROM gift_sends WHERE from_id=?", (bid,))["id"]
+    # refus -> remboursement
+    t = csrf_of(a, "/me")
+    a.post(f"/gifts/{sid}/respond", data=dict(csrf_token=t, act="refuse"))
+    with app.app_context():
+        assert wallet.coins(bid) == 500
+        assert wallet.balance(aid, "cash_pending") == 0
+    # second cadeau accepté -> AfroCash en attente (jamais disponible immédiatement)
+    t = csrf_of(b, "/gifts")
+    b.post("/gifts/send", data=dict(csrf_token=t, to=aid, gift=gid["id"]))
+    with app.app_context():
+        sid = q1("SELECT id FROM gift_sends WHERE from_id=? AND status='pending'", (bid,))["id"]
+    t = csrf_of(a, "/me")
+    a.post(f"/gifts/{sid}/respond", data=dict(csrf_token=t, act="accept"))
+    with app.app_context():
+        assert wallet.balance(aid, "cash_available") == 0
+        assert wallet.balance(aid, "cash_pending") > 0
+        # un double accept ne recrédite pas
+    a.post(f"/gifts/{sid}/respond", data=dict(csrf_token=t, act="accept"))
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM ledger WHERE idem=?", (f"gift:{sid}:cash",)) == 1
+
+
+def test_promo_coins_never_become_cash(app, make_user):
+    a, aid = make_user("pr1@test.io", "Ana", gender="woman", seeking="man")
+    b, bid = make_user("pr2@test.io", "Ben")
+    with app.app_context():
+        wallet.grant_promo(bid, 500, "t", 1, "promo-seed")
+        gid = q1("SELECT id FROM gifts WHERE active=1 AND convertible=1 ORDER BY price LIMIT 1")["id"]
+    t = csrf_of(b, "/gifts")
+    b.post("/gifts/send", data=dict(csrf_token=t, to=aid, gift=gid))
+    with app.app_context():
+        sid = q1("SELECT id FROM gift_sends WHERE from_id=?", (bid,))["id"]
+    t = csrf_of(a, "/me")
+    a.post(f"/gifts/{sid}/respond", data=dict(csrf_token=t, act="accept"))
+    with app.app_context():
+        assert wallet.balance(aid, "cash_pending") == 0  # cadeau payé en promo : aucun AfroCash
+
+
+def test_withdrawal_requires_verified_identity_when_enabled(app, make_user):
+    c, uid = make_user("wdv@test.io")
+    with app.app_context():
+        set_setting("feature.withdrawals", "1")
+        ex("INSERT OR REPLACE INTO feature_flags(k,enabled) VALUES('feature.withdrawals',1)")
+        ex("UPDATE countries SET finance_enabled=1 WHERE code='CM'")
+        wallet.credit(uid, "cash_available", 30000, "t", 1, "wdv-seed")
+    t = csrf_of(c, "/wallet")
+    c.post("/wallet/payout-account", data=dict(csrf_token=t, operator="MTN", msisdn="+237670000000", holder="X"))
+    with app.app_context():
+        aid = q1("SELECT id FROM payout_accounts WHERE user_id=?", (uid,))["id"]
+    t = csrf_of(c, "/wallet")
+    c.post("/wallet/withdraw", data=dict(csrf_token=t, account=aid, amount=10000))
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM withdrawals") == 0  # identité non vérifiée
+
+
+def test_admin_cannot_view_verification_doc_without_audit(app, make_user):
+    a, aid = make_user("adm2@test.io", role="admin")
+    with app.app_context():
+        vid = ex("INSERT INTO verifications(user_id,kind,file1,status,created_at) VALUES(?, 'photo','nofile.enc','pending','2026-01-01')", (aid,))
+    assert a.get(f"/admin/verifications/{vid}/img/1").status_code == 404
+    with app.app_context():
+        assert q1("SELECT 1 FROM audit_log WHERE action='verif.view_document'")
+
+
+def test_verification_badges_not_purchasable(app, make_user):
+    c, uid = make_user("vb@test.io")
+    with app.app_context():
+        ex("UPDATE badges SET price_xaf=500 WHERE category='verification'")
+    t = csrf_of(c, "/me/badges")
+    r = c.post("/badges/buy/verified_photo", data=dict(csrf_token=t))
+    assert r.status_code == 404

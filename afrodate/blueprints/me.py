@@ -1,0 +1,404 @@
+import json
+import os
+import random
+import secrets
+
+from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for)
+from werkzeug.security import check_password_hash
+
+from ..db import audit, ex, now, q, q1, setting, setting_int, val
+from ..i18n import _
+from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
+from ..services import notify, wallet
+from ..services.core import age_of, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
+
+bp = Blueprint("me", __name__)
+
+GOALS = [("friendship", "Amitié"), ("dating", "Rencontres"), ("serious", "Relation sérieuse"), ("marriage", "Mariage")]
+MARITAL = [("single", "Célibataire"), ("divorced", "Divorcé(e)"), ("widowed", "Veuf(ve)"), ("separated", "Séparé(e)")]
+EDU = [("secondary", "Secondaire"), ("bachelor", "Licence / Bac+3"), ("master", "Master / Bac+5"), ("doctorate", "Doctorat"), ("vocational", "Formation professionnelle")]
+LANGS_SPOKEN = "Français,Anglais,Portugais,Espagnol,Arabe,Swahili,Lingala,Wolof,Bambara,Yoruba,Igbo,Hausa,Zoulou,Pidgin,Ewondo,Douala,Bassa"
+CHALLENGES = ["Levez la main droite", "Touchez votre oreille gauche", "Faites un pouce levé", "Clignez deux fois des yeux", "Montrez deux doigts"]
+
+
+@bp.route("/me")
+@login_required
+def dashboard():
+    uid = g.user["id"]
+    wallet.release_due(uid)
+    sugg = suggestions(g.user, 4)
+    stats = dict(
+        likes=val("SELECT COUNT(*) FROM likes WHERE to_id=?", (uid,)),
+        matches=val("SELECT COUNT(*) FROM likes a JOIN likes b ON a.from_id=b.to_id AND a.to_id=b.from_id WHERE a.from_id=?", (uid,)),
+        visitors=val("SELECT COUNT(DISTINCT visitor_id) FROM visits WHERE visited_id=? AND created_at>?", (uid, now(delta_days=-7))),
+    )
+    pend_gifts = q("SELECT gs.*, g.emoji, g.name gname, u.display_name FROM gift_sends gs JOIN gifts g ON g.id=gs.gift_id JOIN users u ON u.id=gs.from_id WHERE gs.to_id=? AND gs.status='pending'", (uid,))
+    pend_wa = q("SELECT w.*, u.display_name FROM wa_requests w JOIN users u ON u.id=w.requester_id WHERE w.owner_id=? AND w.status='pending'", (uid,))
+    return render_template("me/dashboard.html", sugg=sugg, stats=stats, pend_gifts=pend_gifts, pend_wa=pend_wa, wallet=wallet.summary(uid))
+
+
+def visible_filter(viewer):
+    """Clause SQL commune : profils découvrables par `viewer`."""
+    return ("u.status='active' AND u.invisible=0 AND u.id!=? AND u.birthdate IS NOT NULL "
+            "AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) AND u.id NOT IN (SELECT user_id FROM blocks WHERE blocked_id=?)", [viewer["id"]] * 3)
+
+
+def gender_clause(viewer):
+    clause, args = "", []
+    if viewer["seeking"] in ("man", "woman"):
+        clause += " AND u.gender=?"
+        args.append(viewer["seeking"])
+    if viewer["gender"]:
+        clause += " AND (u.seeking='both' OR u.seeking=?)"
+        args.append(viewer["gender"])
+    return clause, args
+
+
+def suggestions(viewer, n=6):
+    base, a = visible_filter(viewer)
+    gc, ga = gender_clause(viewer)
+    rows = q(f"""SELECT u.* FROM users u WHERE {base}{gc} AND u.id NOT IN (SELECT to_id FROM likes WHERE from_id=?) AND u.id NOT IN (SELECT to_id FROM passes WHERE from_id=?)
+                 ORDER BY u.id DESC LIMIT 200""", a + ga + [viewer["id"], viewer["id"]])
+    scored = sorted(rows, key=lambda r: -(compatibility(viewer, r) + (8 if r["photo_verified"] else 0) + (5 if r["main_photo"] else -10)))
+    return [(r, compatibility(viewer, r)) for r in scored[:n]]
+
+
+# ------------------------------------------------------------- onboarding
+@bp.route("/onboarding", methods=["GET", "POST"])
+@login_required
+def onboarding():
+    u = g.user
+    if request.method == "POST":
+        f = request.form
+        if not u["birthdate"]:
+            a = age_of(f.get("birthdate"))
+            if a is None or a < 18 or a > 100:
+                flash(_("AfroDate est réservé aux personnes de 18 ans et plus."), "error")
+                return render_template("me/onboarding.html"), 400
+            if not f.get("terms"):
+                flash(_("Vous devez accepter les conditions générales."), "error")
+                return render_template("me/onboarding.html"), 400
+            ex("UPDATE users SET birthdate=?, terms_at=?, gender=COALESCE(?,gender), seeking=COALESCE(?,seeking) WHERE id=?",
+               (f["birthdate"], now(), f.get("gender") or None, f.get("seeking") or None, u["id"]))
+        photo = save_image(request.files.get("photo"))
+        if photo:
+            set_main_photo(u["id"], photo)
+        ex("UPDATE users SET goal=COALESCE(NULLIF(?,''),goal), bio=COALESCE(NULLIF(?,''),bio), interests=COALESCE(NULLIF(?,''),interests), country_res=COALESCE(NULLIF(?,''),country_res), city=COALESCE(NULLIF(?,''),city) WHERE id=?",
+           (f.get("goal"), (f.get("bio") or "")[:600], (f.get("interests") or "")[:300], f.get("country"), (f.get("city") or "")[:60], u["id"]))
+        refresh_badges(u["id"])
+        return redirect(url_for("me.dashboard"))
+    return render_template("me/onboarding.html")
+
+
+def set_main_photo(uid, name):
+    u = q1("SELECT * FROM users WHERE id=?", (uid,))
+    ex("UPDATE users SET main_photo=? WHERE id=?", (name, uid))
+    ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,?)", (uid, name, now()))
+    if u and u["photo_verified"]:  # changement de photo principale : la vérification doit être renouvelée
+        ex("UPDATE users SET photo_verified=0 WHERE id=?", (uid,))
+        refresh_badges(uid)
+        notify.send(uid, "security", name="Votre photo principale a changé : renouvelez la vérification photo.", link="/me/verify")
+
+
+# ------------------------------------------------------------------ profil
+@bp.route("/me/profile", methods=["GET", "POST"])
+@login_required
+def profile_edit():
+    u = g.user
+    if request.method == "POST":
+        f = request.form
+        h = f.get("height")
+        height = int(h) if (h or "").isdigit() and 120 <= int(h) <= 230 else None
+        langs = ",".join(f.getlist("languages"))
+        ex("""UPDATE users SET display_name=?, gender=?, seeking=?, country_origin=?, country_res=?, city=?, profession=?, education=?, marital=?, languages=?,
+              religion=?, height=?, interests=?, bio=?, goal=?, diaspora=?, video_url=? WHERE id=?""",
+           ((f.get("display_name") or u["display_name"]).strip()[:40], f.get("gender") or u["gender"], f.get("seeking") or u["seeking"],
+            f.get("country_origin"), f.get("country_res"), (f.get("city") or "").strip()[:60], (f.get("profession") or "")[:80], f.get("education"),
+            f.get("marital"), langs, (f.get("religion") or "")[:40], height, (f.get("interests") or "")[:300], (f.get("bio") or "")[:800], f.get("goal"),
+            1 if f.get("diaspora") else 0, (f.get("video_url") or "")[:200] if (f.get("video_url") or "").startswith("https://") else None, u["id"]))
+        p = save_image(request.files.get("photo"))
+        if p:
+            set_main_photo(u["id"], p)
+        for fl in request.files.getlist("gallery")[:6]:
+            n = save_image(fl)
+            if n:
+                ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,?)", (u["id"], n, now()))
+        for fl in request.files.getlist("private_album")[:10]:
+            n = save_image(fl, subdir="private")
+            if n:
+                ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,1,?)", (u["id"], n, now()))
+        v = save_audio(request.files.get("voice"), subdir="public")
+        if v:
+            ex("UPDATE users SET voice_file=? WHERE id=?", (v, u["id"]))
+        refresh_badges(u["id"])
+        flash(_("Profil enregistré."), "ok")
+        return redirect(url_for("me.profile_edit"))
+    photos = q("SELECT * FROM photos WHERE user_id=? ORDER BY id DESC", (u["id"],))
+    priv = [(p, sign_media(p["file"], u["id"])) for p in photos if p["private"]]
+    return render_template("me/profile_edit.html", goals=GOALS, marital=MARITAL, edu=EDU, spoken=LANGS_SPOKEN.split(","), photos=[p for p in photos if not p["private"]], priv=priv)
+
+
+@bp.route("/me/photo/<int:pid>/delete", methods=["POST"])
+@login_required
+def photo_delete(pid):
+    p = q1("SELECT * FROM photos WHERE id=? AND user_id=?", (pid, g.user["id"]))
+    if p:
+        ex("DELETE FROM photos WHERE id=?", (pid,))
+        try:
+            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], "private" if p["private"] else "public", p["file"]))
+        except OSError:
+            pass
+        if g.user["main_photo"] == p["file"]:
+            ex("UPDATE users SET main_photo=NULL WHERE id=?", (g.user["id"],))
+    return redirect(url_for("me.profile_edit"))
+
+
+@bp.route("/profile/<int:uid>")
+@login_required
+def profile(uid):
+    u = q1("SELECT * FROM users WHERE id=? AND status IN ('active','paused')", (uid,))
+    if not u or q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (g.user["id"], uid, uid, g.user["id"])):
+        abort(404)
+    me_id = g.user["id"]
+    if uid != me_id:
+        if val("SELECT COUNT(*) FROM visits WHERE visitor_id=? AND visited_id=? AND created_at>?", (me_id, uid, now(delta_hours=-12))) == 0:
+            ex("INSERT INTO visits(visitor_id,visited_id,created_at) VALUES(?,?,?)", (me_id, uid, now()))
+    photos = q("SELECT * FROM photos WHERE user_id=? AND private=0 ORDER BY id DESC", (uid,))
+    acc = q1("SELECT status FROM album_access WHERE owner_id=? AND viewer_id=?", (uid, me_id))
+    n_priv = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=1", (uid,))
+    priv = []
+    if uid == me_id or (acc and acc["status"] == "granted"):
+        priv = [sign_media(p["file"], me_id) for p in q("SELECT * FROM photos WHERE user_id=? AND private=1", (uid,))]
+    liked = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (me_id, uid)))
+    liked_me = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (uid, me_id)))
+    fav = bool(q1("SELECT 1 FROM favorites WHERE user_id=? AND fav_id=?", (me_id, uid)))
+    wa = q1("SELECT * FROM wa_requests WHERE requester_id=? AND owner_id=? ORDER BY id DESC LIMIT 1", (me_id, uid))
+    wa_number = None
+    if wa and wa["status"] == "unlocked" and u["wa_enc"]:
+        wa_number = decrypt(u["wa_enc"])  # jamais exposé sans déblocage explicite
+    return render_template("profile.html", u=u, photos=photos, priv=priv, n_priv=n_priv, acc=acc, liked=liked, liked_me=liked_me, fav=fav,
+                           score=compatibility(g.user, u), wa=wa, wa_number=wa_number, badges=user_badges(uid), online=is_online(u), age=age_of(u["birthdate"]))
+
+
+@bp.route("/profile/<int:uid>/album", methods=["POST"])
+@login_required
+def album_request(uid):
+    act = request.form.get("act")
+    if act == "request":
+        ex("INSERT OR IGNORE INTO album_access(owner_id,viewer_id,status) VALUES(?,?,'pending')", (uid, g.user["id"]))
+        notify.send(uid, "invite", name=g.user["display_name"] + " demande l'accès à votre album privé", link="/me/album")
+    return redirect(url_for("me.profile", uid=uid))
+
+
+@bp.route("/me/album", methods=["GET", "POST"])
+@login_required
+def album_manage():
+    if request.method == "POST":
+        ex("UPDATE album_access SET status=? WHERE owner_id=? AND viewer_id=?", ("granted" if request.form.get("act") == "grant" else "denied", g.user["id"], request.form.get("viewer", type=int)))
+    rows = q("SELECT a.*, u.display_name FROM album_access a JOIN users u ON u.id=a.viewer_id WHERE a.owner_id=?", (g.user["id"],))
+    return render_template("me/album.html", rows=rows)
+
+
+# --------------------------------------------------------------- vérifications
+def _enc_image(file_storage):
+    """Enregistre un document sensible chiffré (Fernet) dans /private/verif."""
+    name = save_image(file_storage, subdir="tmp", max_side=1600)
+    if not name:
+        return None
+    d = current_app.config["UPLOAD_DIR"]
+    src = os.path.join(d, "tmp", name)
+    os.makedirs(os.path.join(d, "verif"), exist_ok=True)
+    with open(src, "rb") as fh:
+        blob = _fernet().encrypt(fh.read())
+    os.remove(src)
+    with open(os.path.join(d, "verif", name + ".enc"), "wb") as fh:
+        fh.write(blob)
+    return name + ".enc"
+
+
+@bp.route("/me/verify", methods=["GET", "POST"])
+@login_required
+def verify():
+    u = g.user
+    if request.method == "POST":
+        throttle("verif", 6, 3600, per="user")
+        kind = request.form.get("kind")
+        if kind == "photo":
+            if not u["main_photo"]:
+                flash(_("Ajoutez d'abord une photo principale."), "error")
+            else:
+                f1 = _enc_image(request.files.get("selfie"))
+                if not f1:
+                    flash(_("Selfie invalide."), "error")
+                else:
+                    ex("INSERT INTO verifications(user_id,kind,file1,challenge,status,created_at) VALUES(?,?,?,?,'pending',?)", (u["id"], "photo", f1, session.pop("challenge", ""), now()))
+                    flash(_("Demande envoyée : un modérateur va vérifier votre selfie."), "ok")
+        elif kind == "identity":
+            f1, f2 = _enc_image(request.files.get("document")), _enc_image(request.files.get("selfie"))
+            if not (f1 and f2):
+                flash(_("Document et selfie requis."), "error")
+            else:
+                ex("INSERT INTO verifications(user_id,kind,file1,file2,status,created_at) VALUES(?,?,?,?,'pending',?)", (u["id"], "identity", f1, f2, now()))
+                flash(_("Demande envoyée. Vos documents sont chiffrés et supprimés après examen."), "ok")
+        return redirect(url_for("me.verify"))
+    if "challenge" not in session:
+        session["challenge"] = random.choice(CHALLENGES)
+    vs = {r["kind"]: r for r in q("SELECT * FROM verifications WHERE user_id=? ORDER BY id", (u["id"],))}
+    return render_template("me/verify.html", vs=vs, challenge=session["challenge"])
+
+
+# ------------------------------------------------------------------ paramètres
+NOTIF_KINDS = [(k, v[0]) for k, v in notify.KINDS.items()]
+
+
+@bp.route("/me/settings", methods=["GET", "POST"])
+@login_required
+def settings():
+    u = g.user
+    if request.method == "POST":
+        f = request.form
+        sec = f.get("section")
+        if sec == "privacy":
+            ex("UPDATE users SET invisible=?, show_online=?, show_last_seen=?, read_receipts=?, public_profile=?, show_visitors=? WHERE id=?",
+               tuple(1 if f.get(k) else 0 for k in ("invisible", "show_online", "show_last_seen", "read_receipts", "public_profile", "show_visitors")) + (u["id"],))
+        elif sec == "notif":
+            prefs = {}
+            for k, _t in NOTIF_KINDS:
+                for ch in ("in", "mail", "push"):
+                    prefs[f"{ch}_{k}"] = bool(f.get(f"{ch}_{k}"))
+            ex("UPDATE users SET notif_prefs=? WHERE id=?", (json.dumps(prefs), u["id"]))
+        elif sec == "display":
+            ex("UPDATE users SET theme=?, lang=? WHERE id=?", (f.get("theme", "light"), f.get("lang", "fr"), u["id"]))
+            session["lang"] = f.get("lang", "fr")
+        elif sec == "whatsapp":
+            num = norm_phone(f.get("wa_number")) if f.get("wa_number") else None
+            pol = f.get("wa_policy", "private")
+            if pol not in ("private", "free", "paid"):
+                pol = "private"
+            price = int(f.get("wa_price") or 0) if (f.get("wa_price") or "0").isdigit() else 0
+            if pol == "paid" and (not u["identity_verified"] or not _flag("feature.wa_paid")):
+                flash(_("Le partage payant exige une identité vérifiée."), "error")
+                pol = "private"
+            ex("UPDATE users SET wa_enc=?, wa_policy=?, wa_price=? WHERE id=?", (encrypt(num) if num else u["wa_enc"], pol, price, u["id"]))
+        elif sec == "pause":
+            ex("UPDATE users SET status=? WHERE id=?", ("paused" if u["status"] == "active" else "active", u["id"]))
+        flash(_("Paramètres enregistrés."), "ok")
+        return redirect(url_for("me.settings"))
+    prefs = json.loads(u["notif_prefs"] or "{}")
+    return render_template("me/settings.html", prefs=prefs, kinds=NOTIF_KINDS, wa_set=bool(u["wa_enc"]), default_mail={k: v[2] for k, v in notify.KINDS.items()})
+
+
+def _flag(k):
+    from ..db import flag
+    return flag(k)
+
+
+@bp.route("/me/export")
+@login_required
+def export_data():
+    uid = g.user["id"]
+    data = {"user": {k: g.user[k] for k in g.user.keys() if k not in ("password_hash", "totp_secret", "wa_enc", "reg_fp")}}
+    for t, col in (("photos", "user_id"), ("likes", "from_id"), ("favorites", "user_id"), ("messages", "sender_id"), ("gift_sends", "from_id"), ("ledger", "user_id"), ("posts", "user_id")):
+        data[t] = [dict(r) for r in q(f"SELECT * FROM {t} WHERE {col}=?", (uid,))]
+    audit(uid, "data.export", uid)
+    return Response(json.dumps(data, ensure_ascii=False, indent=2, default=str), mimetype="application/json",
+                    headers={"Content-Disposition": "attachment; filename=afrodate-mes-donnees.json"})
+
+
+@bp.route("/me/delete", methods=["POST"])
+@login_required
+def delete_account():
+    u = g.user
+    if u["password_hash"] and not check_password_hash(u["password_hash"], request.form.get("password", "")):
+        flash(_("Mot de passe incorrect."), "error")
+        return redirect(url_for("me.settings"))
+    uid = u["id"]
+    for p in q("SELECT * FROM photos WHERE user_id=?", (uid,)):
+        try:
+            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], "private" if p["private"] else "public", p["file"]))
+        except OSError:
+            pass
+    ex("DELETE FROM photos WHERE user_id=?", (uid,))
+    ex("UPDATE messages SET body='', media=NULL, deleted_all=1 WHERE sender_id=?", (uid,))
+    ex("UPDATE users SET status='deleted', deleted_at=?, display_name='Ancien membre', email=NULL, phone=NULL, bio=NULL, main_photo=NULL, wa_enc=NULL, password_hash=NULL, totp_secret=NULL, oauth_id=NULL, interests=NULL, public_profile=0 WHERE id=?", (now(), uid))
+    ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (uid,))
+    audit(uid, "account.delete", uid)
+    session.clear()
+    flash(_("Votre compte a été supprimé."), "ok")
+    return redirect(url_for("public.home"))
+
+
+# ------------------------------------------------------------ divers pages
+@bp.route("/notifications")
+@login_required
+def notifications():
+    rows = q("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 60", (g.user["id"],))
+    ex("UPDATE notifications SET read=1 WHERE user_id=?", (g.user["id"],))
+    return render_template("me/notifications.html", rows=rows)
+
+
+@bp.route("/push/subscribe", methods=["POST"])
+@login_required
+def push_subscribe():
+    d = request.get_json(silent=True) or {}
+    if d.get("endpoint"):
+        ex("INSERT OR REPLACE INTO push_subs(user_id,endpoint,data) VALUES(?,?,?)", (g.user["id"], d["endpoint"], json.dumps(d)))
+    return jsonify(ok=True)
+
+
+@bp.route("/me/badges")
+@login_required
+def badges():
+    owned = {b["id"] for b in user_badges(g.user["id"])}
+    return render_template("me/badges.html", cats={c: q("SELECT * FROM badges WHERE category=? AND active=1 ORDER BY sort", (c,)) for c in ("premium", "generosity", "auto", "verification")},
+                           owned=owned, coin=wallet.coin_value_xaf(), balance=wallet.coins(g.user["id"]))
+
+
+@bp.route("/me/referral", methods=["GET", "POST"])
+@login_required
+def referral():
+    u = g.user
+    if request.method == "POST":
+        code = (request.form.get("promo") or "").strip().upper()
+        p = q1("SELECT * FROM promo_codes WHERE code=? AND active=1 AND uses<max_uses AND (expires_at IS NULL OR expires_at='' OR expires_at>?)", (code, now()))
+        if not p or q1("SELECT 1 FROM promo_uses WHERE code=? AND user_id=?", (code, u["id"])):
+            flash(_("Code invalide ou déjà utilisé."), "error")
+        else:
+            ex("INSERT INTO promo_uses(code,user_id) VALUES(?,?)", (code, u["id"]))
+            ex("UPDATE promo_codes SET uses=uses+1 WHERE code=?", (code,))
+            wallet.grant_promo(u["id"], p["coins"], "promo", 0, f"promo:{code}:{u['id']}", code)
+            flash(_("{n} AfroCoins promotionnels ajoutés.", n=p["coins"]), "ok")
+    refs = q("SELECT r.*, x.display_name, x.phone_verified, x.photo_verified FROM referrals r JOIN users x ON x.id=r.referred_id WHERE r.referrer_id=? ORDER BY r.id DESC", (u["id"],))
+    return render_template("me/referral.html", refs=refs, link=f"{current_app.config['BASE_URL']}/register?ref={u['referral_code']}")
+
+
+def reward_referrals(uid):
+    """Récompense le parrain après vérification (promo, plafonnée, jamais convertible)."""
+    r = q1("SELECT * FROM referrals WHERE referred_id=? AND rewarded=0", (uid,))
+    if not r:
+        return
+    n = val("SELECT COUNT(*) FROM referrals WHERE referrer_id=? AND rewarded=1", (r["referrer_id"],))
+    if n >= setting_int("referral.cap", 20):
+        return
+    wallet.grant_promo(r["referrer_id"], setting_int("referral.bonus_coins", 50), "referral", r["id"], f"ref:{r['id']}", "Parrainage")
+    ex("UPDATE referrals SET rewarded=1 WHERE id=?", (r["id"],))
+
+
+@bp.route("/support", methods=["GET", "POST"])
+@login_required
+def support():
+    if request.method == "POST":
+        throttle("support", 5, 3600, per="user")
+        ex("INSERT INTO reports(reporter_id,target_type,target_id,reason,detail,created_at) VALUES(?,?,?,?,?,?)",
+           (g.user["id"], "support", 0, (request.form.get("subject") or "")[:100], (request.form.get("detail") or "")[:3000], now()))
+        flash(_("Message envoyé au support."), "ok")
+        return redirect(url_for("me.support"))
+    return render_template("me/support.html", mine=q("SELECT * FROM reports WHERE reporter_id=? AND target_type='support' ORDER BY id DESC", (g.user["id"],)))
+
+
+@bp.route("/me/visitors")
+@login_required
+def visitors():
+    rows = q("""SELECT u.*, MAX(v.created_at) at FROM visits v JOIN users u ON u.id=v.visitor_id WHERE v.visited_id=? AND u.show_visitors=1 AND u.status='active'
+                GROUP BY u.id ORDER BY at DESC LIMIT 50""", (g.user["id"],))
+    return render_template("me/visitors.html", rows=rows)

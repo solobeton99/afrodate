@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>📣 {{ _("Annonces sociales") }}</h1><p class="muted small">{{ _("Une annonce n'est publiée qu'avec votre consentement explicite, après modération. N'indiquez jamais de numéro de téléphone.") }}</p>
+<form method="post" class="card mb">{{ hidden() }}<label>{{ _("Titre") }}</label><input name="title" required maxlength="80"><label>{{ _("Texte") }}</label><textarea name="body" required maxlength="500"></textarea>
+<label>{{ _("Modèle") }}</label><select name="template">{% for t in templates %}<option>{{ t }}</option>{% endfor %}</select><button class="btn mt">{{ _("Créer") }}</button></form>
+{% for a in rows %}<div class="card mb"><div class="row between"><strong>{{ a['title'] }}</strong><span class="pill">{{ a['status'] }}</span></div><p>{{ a['body'] }}</p>
+<div class="row"><a class="btn sm ghost" href="/announcements/{{ a['id'] }}/poster.png" target="_blank">{{ _("Affiche") }}</a><a class="btn sm ghost" href="/a/{{ a['slug'] }}" target="_blank">{{ _("Page publique") }}</a>
+<form method="post" action="/announcements/{{ a['id'] }}/ai">{{ hidden() }}<button class="btn sm ghost">✨ IA</button></form>
+<form method="post" action="/announcements/{{ a['id'] }}/delete" data-confirm="{{ _('Supprimer ?') }}">{{ hidden() }}<button class="btn sm ghost">🗑</button></form></div>
+{% if a['status'] == 'draft' %}<form method="post" action="/announcements/{{ a['id'] }}/submit" class="mt">{{ hidden() }}<label class="chk"><input type="checkbox" name="consent" value="1" required> {{ _("Je consens à la publication de cette annonce sur les réseaux sociaux d'AfroDate.") }}</label><label>{{ _("Programmer (facultatif)") }}</label><input type="datetime-local" name="when"><button class="btn sm mt">{{ _("Envoyer en modération") }}</button></form>{% endif %}</div>{% endfor %}</div>{% endblock %}

@@ -1,0 +1,14 @@
+{% set mine = m['sender_id'] == me['id'] %}
+<div class="msg {{ 'mine' if mine }} {{ 'sticker' if m['kind']=='sticker' }} {{ 'gift' if m['kind']=='gift' }} {{ 'flagged' if m['flagged'] and not mine }}" data-mid="{{ m['id'] }}">
+ {% if m['flagged'] and not mine %}<div class="small">⚠️ {{ _("Message suspect : ne envoyez jamais d'argent à quelqu'un que vous n'avez pas rencontré.") }}</div>{% endif %}
+ {% if m['kind'] == 'photo' %}<img src="/messages/media/{{ m['id'] }}" alt="photo" loading="lazy">
+ {% elif m['kind'] == 'voice' %}<audio controls preload="none" src="/messages/media/{{ m['id'] }}"></audio>
+ {% elif m['kind'] == 'video' %}<video controls preload="none" src="/messages/media/{{ m['id'] }}"></video>
+ {% elif m['kind'] == 'gif' %}<img src="{{ m['body'] }}" alt="gif" loading="lazy" referrerpolicy="no-referrer">
+ {% else %}{{ m['body']|nl2br }}{% endif %}
+ <div class="tr small"></div>
+ <div class="meta">{{ m['created_at']|dt }}{% if mine %} <span class="seen">{{ '✓✓' if m['read_at'] else '✓' }}</span>{% endif %}
+  {% if not mine and m['kind']=='text' %} · <a href="#" data-translate="{{ m['id'] }}" onclick="return false">{{ _("Traduire") }}</a>{% endif %}</div>
+ {% if not mine and m['kind'] != 'sticker' %}<div class="small" style="opacity:.7">{% for r in ['❤️','😂','👍','🙏'] %}<a href="#" data-react="{{ r }}" data-mid="{{ m['id'] }}" onclick="return false">{{ r }}</a> {% endfor %}</div>{% endif %}
+ {% if m['reaction'] %}<span class="react">{{ m['reaction'] }}</span>{% endif %}
+</div>

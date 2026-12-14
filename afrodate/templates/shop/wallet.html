@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block title %}{{ _("Portefeuille") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="wrap" style="padding:24px 16px"><h1>👛 {{ _("Portefeuille") }}</h1>
+{% if mode == 'sandbox' %}<div class="flash info">🧪 {{ _("Mode test : aucun paiement réel n'est effectué.") }}</div>{% endif %}
+<p class="muted">{{ _("Tout reste gratuit : inscription, recherche, messagerie. Les AfroCoins servent uniquement aux extras facultatifs (cadeaux, boosts, badges).") }}</p>
+<div class="grid g3 mb">
+ <div class="card center"><div class="stat coin">{{ s['coins'] }}</div>AfroCoins<div class="small muted">{{ s['coins_promo'] }} {{ _("promo") }} · {{ s['coins_bought'] }} {{ _("achetés") }}</div></div>
+ <div class="card center"><div class="stat">{{ money(s['cash_available']) }}</div>AfroCash {{ _("disponible") }}<div class="small muted">{{ money(s['cash_pending']) }} {{ _("en attente") }} · {{ money(s['cash_blocked']) }} {{ _("bloqué") }}</div></div>
+</div>
+<h2>{{ _("Recharger") }}</h2>
+<form method="post" action="/wallet/buy" class="card mb">{{ hidden() }}
+ <div class="grid g4">{% for p in packs %}<label class="card center" style="cursor:pointer"><input type="radio" name="pack" value="{{ p['id'] }}" required><div class="stat coin" style="font-size:1.5rem">{{ p['coins'] }}{% if p['bonus'] %}+{{ p['bonus'] }}{% endif %}</div>AfroCoins<br><strong>{{ money(p['price_xaf']) }}</strong></label>{% endfor %}</div>
+ <div class="row"><div class="grow"><label>{{ _("Moyen de paiement") }}</label><select name="provider">{% for code, label in provs %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+ <div class="grow"><label>{{ _("Opérateur") }}</label><select name="operator">{% for o in ops %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></div>
+ <div class="grow"><label>{{ _("Numéro de paiement") }}</label><input type="tel" name="msisdn" placeholder="+237..."></div></div>
+ {% if not provs %}<p class="muted">{{ _("Aucun moyen de paiement n'est activé pour votre pays pour le moment.") }}</p>{% endif %}
+ <button class="btn mt" {{ 'disabled' if not provs }}>{{ _("Payer") }}</button></form>
+<div class="grid g2">
+ <div class="card"><h3>{{ _("Historique AfroCoins") }}</h3><div class="tablewrap"><table>{% for h in hist %}<tr><td>{{ h['created_at']|dt }}</td><td>{{ h['note'] or h['ref_type'] }}</td><td class="right"><b>{{ '+' if h['amount'] > 0 }}{{ h['amount'] }}</b></td></tr>{% else %}<tr><td class="muted">—</td></tr>{% endfor %}</table></div></div>
+ <div class="card"><h3>{{ _("Paiements") }}</h3><div class="tablewrap"><table>{% for p in pays %}<tr><td>{{ p['created_at']|dt }}</td><td>{{ money(p['amount_xaf']) }}</td><td><span class="pill {{ 'ok' if p['status']=='success' else 'warn' if p['status']=='pending' else 'bad' }}">{{ p['status'] }}</span></td><td><a href="/pay/{{ p['id'] }}">›</a></td></tr>{% else %}<tr><td class="muted">—</td></tr>{% endfor %}</table></div></div>
+ <div class="card"><h3>🎁 {{ _("Cadeaux envoyés") }}</h3>{% for g in sent %}<div class="small">{{ g['emoji'] }} {{ g['gname'] }} → {{ g['display_name'] }} <span class="pill">{{ g['status'] }}</span></div>{% else %}<span class="muted">—</span>{% endfor %}</div>
+ <div class="card"><h3>🎁 {{ _("Cadeaux reçus") }}</h3>{% for g in recv %}<div class="small">{{ g['emoji'] }} {{ g['gname'] }} ← {{ g['display_name'] }} <span class="pill">{{ g['status'] }}</span> {% if g['cash_xaf'] %}+{{ money(g['cash_xaf']) }}{% endif %}</div>{% else %}<span class="muted">—</span>{% endfor %}</div></div>
+<h2 class="mt">AfroCash</h2>
+<div class="card">
+{% if not can_withdraw %}<p class="muted">{{ _("Les retraits ne sont pas encore ouverts dans votre pays.") }} {{ _("Votre AfroCash reste en sécurité sur votre compte.") }}</p>
+{% else %}
+<p class="small muted">{{ _("Commission de retrait :") }} {{ pct }} % · {{ _("minimum") }} {{ money(min_wd) }} · {{ _("identité vérifiée requise.") }}</p>
+<form method="post" action="/wallet/payout-account" class="row">{{ hidden() }}<select name="operator">{% for o in ops %}<option>{{ o }}</option>{% endfor %}</select><input name="msisdn" type="tel" placeholder="+237..." required><input name="holder" placeholder="{{ _('Titulaire') }}" required><button class="btn sm">{{ _("Ajouter un compte") }}</button></form>
+{% for a in accts %}<div class="small mt">{{ a['operator'] }} {{ a['msisdn'] }} — {{ a['holder'] }} <span class="pill {{ 'ok' if a['verified'] }}">{{ _("vérifié") if a['verified'] else _("en vérification") }}</span></div>{% endfor %}
+{% if accts %}<form method="post" action="/wallet/withdraw" class="row mt" data-confirm="{{ _('Confirmer la demande de retrait ?') }}">{{ hidden() }}<select name="account">{% for a in accts %}<option value="{{ a['id'] }}">{{ a['operator'] }} {{ a['msisdn'] }}</option>{% endfor %}</select><input type="number" name="amount" min="{{ min_wd }}" placeholder="FCFA" required><button class="btn sm">{{ _("Demander un retrait") }}</button></form>{% endif %}
+{% endif %}
+{% for w in wds %}<div class="small mt">{{ w['created_at']|dt }} — {{ money(w['gross_xaf']) }} → {{ money(w['net_xaf']) }} <span class="pill">{{ w['status'] }}</span></div>{% endfor %}</div></div>{% endblock %}
