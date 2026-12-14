@@ -5,3 +5,6 @@ cryptography>=42.0
 segno>=1.6
 gunicorn>=22.0
 pytest>=8.0
+pywebpush>=2.0  # optionnel : notifications push
+opencv-python-headless>=4.8  # optionnel : détection de visage
+requests>=2.31
