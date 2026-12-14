@@ -4,6 +4,7 @@
  {% if m['kind'] == 'photo' %}<img src="/messages/media/{{ m['id'] }}" alt="photo" loading="lazy">
  {% elif m['kind'] == 'voice' %}<audio controls preload="none" src="/messages/media/{{ m['id'] }}"></audio>
  {% elif m['kind'] == 'video' %}<video controls preload="none" src="/messages/media/{{ m['id'] }}"></video>
+ {% elif m['kind'] == 'card' %}{% set c = m['body']|fromjson %}<div class="rcard {{ c.get('style','rose') }}"><div style="font-size:2rem">{{ c.get('emoji','💌') }}</div><strong>{{ c.get('title','') }}</strong><p>{{ c.get('text','') }}</p></div>
  {% elif m['kind'] == 'gif' %}<img src="{{ m['body'] }}" alt="gif" loading="lazy" referrerpolicy="no-referrer">
  {% else %}{{ m['body']|nl2br }}{% endif %}
  <div class="tr small"></div>

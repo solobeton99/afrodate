@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "partials/ctabs.html" import ctabs with context %}
+{% block title %}{{ _("Forums") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:820px;padding:24px 16px"><h1>🗣️ {{ _("Forums et discussions") }}</h1>{{ ctabs('forum') }}
+<div class="card" style="padding:0">{% for c in cats %}<a class="conv" href="/forum/c/{{ c['id'] }}"><div class="grow"><strong>{{ c['name'] }}</strong><div class="small muted">{{ c['descr'] }}</div></div><span class="pill">{{ c['n'] }} {{ _("sujets") }}</span></a>{% else %}<div class="empty">{{ _("Aucune catégorie.") }}</div>{% endfor %}</div></div>{% endblock %}

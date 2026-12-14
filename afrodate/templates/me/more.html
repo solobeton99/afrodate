@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Menu") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>{{ me['display_name'] }}</h1>
+{% set groups = [
+ (_("Rencontres"), [('/me','🏠','Accueil'),('/discover','🔍','Découvrir'),('/swipe','💘','Swipe'),('/matches','❤️','Matchs'),('/messages','💬','Messages'),('/favorites','⭐','Favoris'),('/me/visitors','👀','Visiteurs de mon profil'),('/suggestions','✨','Suggestions du jour')]),
+ (_("Mon espace"), [('/me/profile','👤','Mon profil'),('/me/verify','🛡️','Vérifications'),('/me/badges','🏅','Mes badges'),('/me/album','🔒','Album privé'),('/announcements','📣','Mes annonces'),('/me/tickets','🎟️','Mes billets'),('/me/referral','🎁','Parrainage')]),
+ (_("Boutique"), [('/wallet','👛','Portefeuille'),('/gifts','🎀','Cadeaux'),('/boost','🚀','Boosts et options')]),
+ (_("Communauté"), [('/community','🌍','Fil'),('/forum','🗣️','Forums'),('/polls','📊','Sondages'),('/rooms','💭','Salons'),('/lives','🔴','Lives'),('/speed','⚡','Speed dating'),('/events','📅','Événements'),('/play','🎲','Jeux & quiz'),('/ai','🤖','Assistant IA'),('/testimonials','💞','Témoignages')]),
+ (_("Compte"), [('/me/settings','⚙️','Paramètres'),('/settings/sessions','📱','Sessions actives'),('/settings/2fa','🔐','Double authentification'),('/support','🆘','Assistance'),('/page/safety','🛟','Centre de sécurité')])] %}
+{% for title, items in groups %}<h3 class="mt">{{ title }}</h3><div class="grid g3">{% for href, ico, label in items %}<a class="card center" href="{{ href }}" style="padding:14px"><div style="font-size:1.6rem">{{ ico }}</div><div class="small">{{ _(label) }}</div></a>{% endfor %}</div>{% endfor %}
+<h3 class="mt">{{ _("Afroly") }}</h3><a class="card" href="{{ setting('afroly.url', 'https://afroly.org') }}?utm_source=afrodate&utm_medium=menu&utm_campaign=decouvrir" rel="noopener" target="_blank">🛍️ {{ _("Découvrir Afroly") }} — {{ _("créez votre boutique et vendez en ligne") }}</a>
+<form method="post" action="/logout" class="mt"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost">{{ _("Se déconnecter") }}</button></form></div>{% endblock %}

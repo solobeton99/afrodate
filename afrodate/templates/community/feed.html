@@ -1,7 +1,7 @@
-{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% extends "base.html" %}{% from "partials/ctabs.html" import ctabs with context %}{% from "partials/macros.html" import hidden with context %}
 {% block title %}{{ _("Communauté") }} — {{ site_name }}{% endblock %}
 {% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>🌍 {{ _("Communauté") }}</h1>
-<div class="tabs"><a class="on" href="/community">{{ _("Fil") }}</a><a href="/events">{{ _("Événements") }}</a><a href="/play">{{ _("Jeux & quiz") }}</a><a href="/ai">{{ _("Assistant IA") }}</a><a href="/announcements">{{ _("Annonces") }}</a></div>
+{{ ctabs('feed') }}
 {% if groups %}<div class="row mb">{% for gr in groups %}<span class="pill"><a href="/community?group={{ gr['id'] }}">{{ gr['name'] }} ({{ gr['n'] }})</a></span>{% endfor %}</div>
 {% if gid %}<form method="post" action="/community/group/{{ gid }}/join">{{ hidden() }}<button class="btn sm ghost">{{ _("Rejoindre / quitter ce groupe") }}</button></form>{% endif %}{% endif %}
 {% if stories %}<div class="row mb" style="overflow-x:auto;flex-wrap:nowrap">{% for s in stories %}<div class="center small">{% if s['image'] %}<img class="avatar" src="/media/p/{{ s['image'] }}" alt="" style="width:64px;height:64px;border:3px solid var(--pink)">{% else %}<div class="avatar" style="width:64px;height:64px">{{ s['display_name'][:1] }}</div>{% endif %}{{ s['display_name'][:10] }}</div>{% endfor %}</div>{% endif %}

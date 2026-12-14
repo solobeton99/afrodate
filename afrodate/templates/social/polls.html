@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}{% from "partials/ctabs.html" import ctabs with context %}
+{% block title %}{{ _("Sondages") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>📊 {{ _("Sondages") }}</h1>{{ ctabs('polls') }}
+{% for d in data %}<div class="card mb"><strong>{{ d['p']['question'] }}</strong><div class="small muted">{{ d['p']['display_name'] }} · {{ d['total'] }} {{ _("votes") }}{% if not d['open'] %} · {{ _("terminé") }}{% endif %}</div>
+<form method="post" action="/polls/{{ d['p']['id'] }}/vote">{{ hidden() }}{% for o in d['opts'] %}<div class="mt"><label class="chk" style="margin:0">{% if d['open'] %}<input type="radio" name="option" value="{{ o['id'] }}" {{ 'checked' if d['mine'] == o['id'] }}>{% endif %} {{ o['label'] }} — <b>{{ ((o['n'] * 100 / d['total'])|round|int) if d['total'] else 0 }} %</b> ({{ o['n'] }})</label><div class="progress"><i style="width:{{ ((o['n'] * 100 / d['total'])|round|int) if d['total'] else 0 }}%"></i></div></div>{% endfor %}
+{% if d['open'] %}<button class="btn sm mt">{{ _("Voter") }}</button>{% endif %}</form>
+{% if d['p']['user_id'] == me['id'] %}<form method="post" action="/polls/{{ d['p']['id'] }}/delete" data-confirm="{{ _('Supprimer ?') }}">{{ hidden() }}<button class="btn sm ghost mt">🗑</button></form>{% endif %}</div>
+{% else %}<div class="empty">{{ _("Aucun sondage pour l'instant.") }}</div>{% endfor %}
+<form method="post" class="card">{{ hidden() }}<h3>{{ _("Créer un sondage") }}</h3><label>{{ _("Question") }}</label><input name="question" maxlength="200" required>
+{% for i in range(4) %}<label>{{ _("Option") }} {{ i + 1 }}</label><input name="option" maxlength="80" {{ 'required' if i < 2 }}>{% endfor %}
+<div class="row"><div class="grow"><label>{{ _("Durée (jours)") }}</label><input type="number" name="days" value="7" min="1" max="30"></div>{% if groups %}<div class="grow"><label>{{ _("Groupe") }}</label><select name="group"><option value="">—</option>{% for gr in groups %}<option value="{{ gr['id'] }}">{{ gr['name'] }}</option>{% endfor %}</select></div>{% endif %}</div><button class="btn mt">{{ _("Publier") }}</button></form></div>{% endblock %}

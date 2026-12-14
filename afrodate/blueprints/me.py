@@ -37,6 +37,13 @@ def dashboard():
     return render_template("me/dashboard.html", sugg=sugg, stats=stats, pend_gifts=pend_gifts, pend_wa=pend_wa, wallet=wallet.summary(uid))
 
 
+@bp.route("/more")
+@login_required
+def more():
+    """Menu secondaire : tous les modules, sans surcharger l'écran principal."""
+    return render_template("me/more.html")
+
+
 def visible_filter(viewer):
     """Clause SQL commune : profils découvrables par `viewer`."""
     return ("u.status='active' AND u.invisible=0 AND u.id!=? AND u.birthdate IS NOT NULL "
@@ -91,13 +98,28 @@ def onboarding():
 
 
 def set_main_photo(uid, name):
+    from ..services import faceverify
     u = q1("SELECT * FROM users WHERE id=?", (uid,))
-    ex("UPDATE users SET main_photo=? WHERE id=?", (name, uid))
+    new_hash = None
+    try:
+        with open(os.path.join(current_app.config["UPLOAD_DIR"], "public", name), "rb") as fh:
+            new_hash = faceverify.dhash(fh.read())
+    except Exception:  # noqa
+        pass
+    ex("UPDATE users SET main_photo=?, photo_hash=? WHERE id=?", (name, new_hash, uid))
     ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,?)", (uid, name, now()))
-    if u and u["photo_verified"]:  # changement de photo principale : la vérification doit être renouvelée
+    # renouvellement exigé seulement si la photo change significativement (empreinte perceptuelle)
+    base = u["photo_hash"] if u else None
+    if u and not base and u["main_photo"]:
+        try:
+            with open(os.path.join(current_app.config["UPLOAD_DIR"], "public", u["main_photo"]), "rb") as fh:
+                base = faceverify.dhash(fh.read())
+        except Exception:  # noqa
+            pass
+    if u and u["photo_verified"] and faceverify.distance(base, new_hash) > setting_int("verif.photo_change_threshold", 10):
         ex("UPDATE users SET photo_verified=0 WHERE id=?", (uid,))
         refresh_badges(uid)
-        notify.send(uid, "security", name="Votre photo principale a changé : renouvelez la vérification photo.", link="/me/verify")
+        notify.send(uid, "security", name="Votre photo principale a changé de façon importante : renouvelez la vérification photo.", link="/me/verify")
 
 
 # ------------------------------------------------------------------ profil
@@ -130,6 +152,14 @@ def profile_edit():
         v = save_audio(request.files.get("voice"), subdir="public")
         if v:
             ex("UPDATE users SET voice_file=? WHERE id=?", (v, u["id"]))
+        vf = request.files.get("video")
+        if vf and vf.filename:
+            from .chat import _save_video
+            data_name = _save_video_public(vf)
+            if data_name:
+                ex("UPDATE users SET video_file=? WHERE id=?", (data_name, u["id"]))
+            else:
+                flash(_("Vidéo invalide (MP4 ou WebM, 10 Mo maximum)."), "error")
         refresh_badges(u["id"])
         flash(_("Profil enregistré."), "ok")
         return redirect(url_for("me.profile_edit"))
@@ -216,6 +246,46 @@ def _enc_image(file_storage):
     return name + ".enc"
 
 
+def _save_video_public(fs):
+    if not fs or fs.mimetype not in ("video/mp4", "video/webm"):
+        return None
+    data = fs.read()
+    if not data or len(data) > 10 * 1024 * 1024:
+        return None
+    if not (data[4:8] == b"ftyp" or data[:4] == b"\x1aE\xdf\xa3"):  # signature MP4 / WebM
+        return None
+    name = secrets.token_hex(12) + (".mp4" if fs.mimetype == "video/mp4" else ".webm")
+    d = os.path.join(current_app.config["UPLOAD_DIR"], "public")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, name), "wb") as fh:
+        fh.write(data)
+    return name
+
+
+def _auto_photo_check(u, vid, enc_name):
+    """Analyse du selfie. Approbation automatique uniquement si le service spécialisé confirme ; sinon file de modération."""
+    from ..services import faceverify
+    d = current_app.config["UPLOAD_DIR"]
+    try:
+        with open(os.path.join(d, "verif", enc_name), "rb") as fh:
+            selfie = _fernet().decrypt(fh.read())
+        prof = None
+        if u["main_photo"]:
+            with open(os.path.join(d, "public", u["main_photo"]), "rb") as fh:
+                prof = fh.read()
+        note, ok = faceverify.analyze(selfie, prof)
+    except Exception as e:  # noqa
+        note, ok = f"analyse indisponible ({type(e).__name__}) : relecture humaine", False
+    ex("UPDATE verifications SET auto_note=? WHERE id=?", (note[:400], vid))
+    if ok:
+        ex("UPDATE verifications SET status='approved', decided_at=?, note='Approbation automatique (service de vérification)' WHERE id=?", (now(), vid))
+        ex("UPDATE users SET photo_verified=1 WHERE id=?", (u["id"],))
+        refresh_badges(u["id"])
+        notify.send(u["id"], "verif_ok", name="Photo vérifiée", link="/me/verify")
+        audit(0, "verif.auto_approved", vid, "photo")
+    return ok
+
+
 @bp.route("/me/verify", methods=["GET", "POST"])
 @login_required
 def verify():
@@ -231,8 +301,9 @@ def verify():
                 if not f1:
                     flash(_("Selfie invalide."), "error")
                 else:
-                    ex("INSERT INTO verifications(user_id,kind,file1,challenge,status,created_at) VALUES(?,?,?,?,'pending',?)", (u["id"], "photo", f1, session.pop("challenge", ""), now()))
-                    flash(_("Demande envoyée : un modérateur va vérifier votre selfie."), "ok")
+                    vid = ex("INSERT INTO verifications(user_id,kind,file1,challenge,status,created_at) VALUES(?,?,?,?,'pending',?)", (u["id"], "photo", f1, session.pop("challenge", ""), now()))
+                    ok = _auto_photo_check(u, vid, f1)
+                    flash(_("Photo vérifiée !") if ok else _("Demande envoyée : un modérateur va vérifier votre selfie."), "ok")
         elif kind == "identity":
             f1, f2 = _enc_image(request.files.get("document")), _enc_image(request.files.get("selfie"))
             if not (f1 and f2):

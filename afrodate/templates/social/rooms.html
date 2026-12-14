@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "partials/ctabs.html" import ctabs with context %}
+{% block title %}{{ _("Salons") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>💬 {{ _("Salons de discussion") }}</h1>{{ ctabs('rooms') }}
+<div class="card" style="padding:0">{% for r in rooms %}<a class="conv" href="/rooms/{{ r['id'] }}"><div class="grow"><strong>{{ r['name'] }}</strong><div class="small muted">{{ r['topic'] }}</div></div>{% if r['active_now'] %}<span class="pill">{{ r['active_now'] }} {{ _("actifs") }}</span>{% endif %}</a>{% else %}<div class="empty">{{ _("Aucun salon.") }}</div>{% endfor %}</div></div>{% endblock %}

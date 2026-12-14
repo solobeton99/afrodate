@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block title %}{{ s['title'] }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px" data-autoreload="{{ 10 if state == 'live' else 20 }}"><p class="small"><a href="/speed">← Speed dating</a></p><h1>⚡ {{ s['title'] }}</h1>
+{% if state == 'open' %}<div class="card center"><h3>{{ _("La session n'a pas encore commencé") }}</h3><p>{{ s['starts_at']|dt }}</p></div>
+{% elif state == 'live' %}<div class="card center"><strong>{{ _("Manche") }} {{ rnd + 1 }}/{{ s['rounds'] }}</strong> · {{ left // 60 }}:{{ '%02d' % (left % 60) }}</div>
+{% if p %}<div class="card mt"><div class="row">{% if p['main_photo'] %}<img class="avatar" src="/media/p/{{ p['main_photo'] }}" alt="">{% endif %}<div><strong>{{ p['display_name'] }}{% if age_of(p['birthdate']) %}, {{ age_of(p['birthdate']) }}{% endif %}</strong><div class="small muted">{{ p['city'] or '' }} {{ country_name(p['country_res']) }}</div><div class="small">{{ p['bio'] or '' }}</div></div></div>
+<div class="mt" style="min-height:120px">{% for m in msgs %}<div class="small"><b>{{ me['display_name'] if m['from_id'] == me['id'] else p['display_name'] }}</b> {{ m['body'] }}</div>{% endfor %}</div>
+<form method="post" action="/speed/{{ s['id'] }}/say" class="row">{{ hidden() }}<input name="body" class="grow" maxlength="300" required><button class="btn sm">{{ _("Envoyer") }}</button></form>
+<form method="post" action="/speed/{{ s['id'] }}/choose" class="row mt">{{ hidden() }}<input type="hidden" name="to" value="{{ p['id'] }}"><button class="btn sm" name="interested" value="1">💘 {{ _("Intéressé(e)") }}</button><button class="btn sm ghost" name="interested" value="0">{{ _("Pas pour moi") }}</button></form></div>
+{% else %}<div class="empty">{{ _("Pause pour cette manche : pas de partenaire disponible.") }}</div>{% endif %}
+{% else %}<div class="card"><h3>{{ _("Session terminée") }}</h3>{% if results %}<p>{{ _("Vos matchs :") }}</p>{% for u in results %}<div class="row"><a href="/messages/{{ u['id'] }}">💬 {{ u['display_name'] }}</a></div>{% endfor %}{% else %}<p class="muted">{{ _("Pas de match réciproque cette fois. Continuez, de belles rencontres vous attendent !") }}</p>{% endif %}</div>{% endif %}</div>{% endblock %}
+{% block scripts %}<script src="/static/js/social.js" defer></script>{% endblock %}

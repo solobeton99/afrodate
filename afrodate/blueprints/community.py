@@ -113,9 +113,11 @@ def group_join(gid):
 def events():
     need_flag("feature.events")
     rows = q("""SELECT e.*, (SELECT COUNT(*) FROM event_rsvps WHERE event_id=e.id AND status='going') going,
-                (SELECT 1 FROM event_rsvps WHERE event_id=e.id AND user_id=?) mine FROM events e
-                WHERE e.status='approved' AND e.starts_at>=? AND (e.public=1 OR e.organizer_id=? OR e.id IN (SELECT event_id FROM event_rsvps WHERE user_id=?))
-                ORDER BY e.starts_at""", (g.user["id"], now(delta_days=-1), g.user["id"], g.user["id"]))
+                (SELECT 1 FROM event_rsvps WHERE event_id=e.id AND user_id=?) mine,
+                (SELECT 1 FROM tickets t WHERE t.event_id=e.id AND t.user_id=? AND t.status='valid') has_ticket FROM events e
+                WHERE e.status='approved' AND e.starts_at>=? AND ((e.public=1 AND e.invite_only=0) OR e.organizer_id=? OR e.id IN (SELECT event_id FROM event_rsvps WHERE user_id=?)
+                OR e.id IN (SELECT event_id FROM event_invites WHERE user_id=?))
+                ORDER BY e.starts_at""", (g.user["id"], g.user["id"], now(delta_days=-1), g.user["id"], g.user["id"], g.user["id"]))
     return render_template("community/events.html", rows=rows, mine=q("SELECT * FROM events WHERE organizer_id=? ORDER BY id DESC", (g.user["id"],)))
 
 

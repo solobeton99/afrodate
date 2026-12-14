@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
 {% block title %}{{ u['display_name'] }} — {{ site_name }}{% endblock %}
 {% block content %}<div class="wrap" style="padding:24px 16px">
-<div class="profile-head">
+{% set st = ustyle(u) %}<div class="profile-head {{ st[0] }}" {% if st[1] %}style="--pink:{{ st[1] }}"{% endif %}>
  <div><div class="main">{% if u['main_photo'] %}<img src="/media/p/{{ u['main_photo'] }}" alt="{{ u['display_name'] }}">{% endif %}</div>
  {% if photos|length > 1 %}<div class="gallery mt">{% for p in photos[:8] %}<img src="/media/p/{{ p['file'] }}" alt="" loading="lazy">{% endfor %}</div>{% endif %}</div>
  <div>
@@ -14,6 +14,7 @@
    <form method="post" action="/like/{{ u['id'] }}" data-ajax data-reload>{{ hidden() }}{% if liked %}<input type="hidden" name="undo" value="1">{% endif %}<button class="btn {{ '' if liked else 'alt' }}">{{ '♥ ' ~ _('Aimé') if liked else '♡ ' ~ _('Liker') }}</button></form>
    <form method="post" action="/like/{{ u['id'] }}" data-ajax data-done="⭐ ✓">{{ hidden() }}<input type="hidden" name="super" value="1"><button class="btn alt">⭐ Super Like</button></form>
    <a class="btn" href="/messages/{{ u['id'] }}">💬 {{ _("Écrire") }}</a>
+   <a class="btn alt" href="/cards/new/{{ u['id'] }}">💌 {{ _("Carte") }}</a>
    <a class="btn alt" href="/gifts?to={{ u['id'] }}">🎁 {{ _("Offrir un cadeau") }}</a>
    <form method="post" action="/favorite/{{ u['id'] }}" data-ajax data-done="★">{{ hidden() }}<button class="btn ghost">{{ '★' if fav else '☆' }}</button></form>
   </div>
@@ -23,6 +24,7 @@
    <table>{% for label, v in [(_('Profession'), u['profession']), (_('Religion'), u['religion']), (_('Taille'), (u['height'] ~ ' cm') if u['height'] else ''), (_('Langues'), u['languages']), (_('Pays d\'origine'), country_name(u['country_origin']))] %}{% if v %}<tr><th>{{ label }}</th><td>{{ v }}</td></tr>{% endif %}{% endfor %}</table>
    {% if u['interests'] %}<div class="mt">{% for i in u['interests']|csvlist %}<span class="tag">{{ i }}</span>{% endfor %}</div>{% endif %}
    {% if u['voice_file'] %}<audio controls preload="none" src="/media/p/{{ u['voice_file'] }}" class="mt"></audio>{% endif %}
+   {% if u['video_file'] %}<video controls preload="none" src="/media/p/{{ u['video_file'] }}" style="max-width:100%;border-radius:12px" class="mt"></video>{% endif %}
    {% if u['video_url'] %}<p><a href="{{ u['video_url'] }}" rel="noopener nofollow" target="_blank">▶ {{ _("Vidéo de présentation") }}</a></p>{% endif %}</div>
   {% if n_priv %}<div class="card mt"><h3>🔒 {{ _("Album privé") }} ({{ n_priv }})</h3>
    {% if priv %}<div class="gallery">{% for t in priv %}<img src="{{ t }}" alt="">{% endfor %}</div>

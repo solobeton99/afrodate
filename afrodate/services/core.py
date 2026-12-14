@@ -234,3 +234,18 @@ def ai_run(user, feature, prompt, lang_hint=""):
         except Exception as e:  # noqa
             last = e
     raise AIError(f"Service IA indisponible ({last}).")
+
+
+def user_style(u):
+    """Classes CSS et couleur issues des options premium actives (cadres, thèmes, animations, badge premium)."""
+    if not u:
+        return "", ""
+    cls, color = [], ""
+    for r in q("SELECT code, kind FROM user_items WHERE user_id=? AND expires_at>?", (u["id"], now())):
+        if r["kind"] in ("frame", "theme", "animation"):
+            cls.append(r["code"].replace("_", "-"))
+        elif r["kind"] == "color" and u["profile_color"]:
+            color = u["profile_color"]
+    if u["premium_tier"] and u["premium_until"] and u["premium_until"] > now():
+        cls.append("tier-" + u["premium_tier"].replace("_", "-"))
+    return " ".join(cls), color

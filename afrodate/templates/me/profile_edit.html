@@ -19,6 +19,7 @@
 <label>{{ _("Photo principale") }}</label><input type="file" name="photo" accept="image/*">
 <label>{{ _("Photos publiques supplémentaires (6 max)") }}</label><input type="file" name="gallery" accept="image/*" multiple>
 <label>{{ _("Album privé (visible seulement par les membres que vous autorisez)") }}</label><input type="file" name="private_album" accept="image/*" multiple>
+<label>{{ _("Vidéo de présentation (fichier MP4/WebM, 10 Mo max)") }}</label><input type="file" name="video" accept="video/mp4,video/webm">{% if me['video_file'] %}<video controls preload="none" src="/media/p/{{ me['video_file'] }}" style="max-width:260px;display:block;margin:6px 0"></video>{% endif %}
 <label>{{ _("Présentation vocale") }}</label><input type="file" name="voice" accept="audio/*">
 <button class="btn block mt" type="submit">{{ _("Enregistrer") }}</button></form>
 <h3 class="mt">{{ _("Mes photos") }}</h3><div class="gallery">{% for p in photos %}<div><img src="/media/p/{{ p['file'] }}" alt=""><form method="post" action="/me/photo/{{ p['id'] }}/delete" data-confirm="{{ _('Supprimer cette photo ?') }}">{{ hidden() }}<button class="btn sm danger block">✕</button></form></div>{% endfor %}

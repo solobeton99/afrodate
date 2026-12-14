@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block title %}{{ _("Carte romantique") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:620px;padding:24px 16px"><h1>💌 {{ _("Envoyer une carte à") }} {{ o['display_name'] }}</h1><p class="muted small">{{ _("Les cartes et cadeaux personnalisés sont symboliques : ils n'ont aucune valeur monétaire ni convertible.") }} · <b>{{ coins }}</b> AfroCoins</p>
+<form method="post" class="card">{{ hidden() }}
+<label>{{ _("Type") }}</label><select name="code">{% for c, p in prods.items() %}<option value="{{ c }}">{{ p['name'] }} — {{ p['price_coins'] }} AfroCoins</option>{% endfor %}</select>
+<label>{{ _("Style") }}</label><select name="style">{% for s in styles %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+<div class="row"><div class="grow"><label>{{ _("Titre (cadeau personnalisé)") }}</label><input name="title" maxlength="40"></div><div style="width:90px"><label>{{ _("Emoji") }}</label><input name="emoji" maxlength="4" value="💌"></div></div>
+<label>{{ _("Votre message") }}</label><textarea name="text" maxlength="300" required></textarea><button class="btn mt">{{ _("Envoyer") }}</button></form></div>{% endblock %}

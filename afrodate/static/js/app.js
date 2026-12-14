@@ -13,7 +13,7 @@ window.AFD={post:post};
 // thème + mobile
 var tb=$("#themebtn");
 if(tb)tb.addEventListener("click",function(){var n=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",n);try{localStorage.setItem("afd-theme",n)}catch(e){}});
-var ls=$("#langsel");if(ls)ls.addEventListener("change",function(){location.href="?lang="+ls.value});
+document.querySelectorAll(".langsel").forEach(function(ls){ls.addEventListener("change",function(){location.href="?lang="+ls.value})});
 
 // confirmation par data-confirm
 document.addEventListener("submit",function(e){var m=e.target.getAttribute&&e.target.getAttribute("data-confirm");if(m&&!confirm(m))e.preventDefault()});

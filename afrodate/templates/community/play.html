@@ -1,5 +1,5 @@
-{% extends "base.html" %}
-{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>🎲 {{ _("Jeux, quiz et inspiration") }}</h1><p class="small muted">{{ disclaimer }}</p>
+{% extends "base.html" %}{% from "partials/ctabs.html" import ctabs with context %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>🎲 {{ _("Jeux, quiz et inspiration") }}</h1>{{ ctabs('play') }}<p class="small muted">{{ disclaimer }}</p>
 {% if sg %}<div class="card mb"><h3>✨ {{ _("Horoscope du jour") }} — {{ sg[0] }}</h3><p>{{ horo }}</p></div>{% endif %}
 {% if lp %}<div class="card mb"><h3>🔢 {{ _("Chemin de vie") }} {{ lp }}</h3><p>{{ lp_text }}</p></div>{% endif %}
 <div class="card mb"><h3>💬 {{ _("Citation du jour") }}</h3><p>{{ citation }}</p></div>

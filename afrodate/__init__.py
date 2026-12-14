@@ -1,4 +1,5 @@
 import json
+import json
 import os
 import secrets
 from urllib.parse import urlparse
@@ -58,8 +59,9 @@ def ensure_schema(app):
     if key in _schema_ready:
         return
     init_db()
-    from .seed import seed_reference
+    from .seed import seed_reference, seed_social
     seed_reference()
+    seed_social()
     _schema_ready.add(key)
 
 
@@ -111,7 +113,7 @@ def _hooks(app):
         resp.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()")
         resp.headers.setdefault("Content-Security-Policy",
                                 "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
-                                "script-src 'self'; connect-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'")
+                                "script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.twitch.tv https://www.facebook.com; frame-ancestors 'self'; form-action 'self'; base-uri 'self'")
         try:
             p = request.path
             if request.method == "GET" and resp.status_code == 200 and resp.mimetype == "text/html" \
@@ -166,7 +168,7 @@ def _hooks(app):
         return dict(_=_, t=_, csrf_token=csrf_token, lang=g.get("lang", "fr"), dir=g.get("dir", "ltr"), LANGS=LANGS,
                     me=g.get("user"), unread_msg=unread_msg, unread_notif=unread_notif, setting=setting, flag=flag,
                     has_perm=has_perm, ad_slot=_ad_slot, money=money, age_of=_age, fmt=fmt_num, site_name=setting("site.name", "AfroDate"),
-                    base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, online=_online, boosted=_boosted,
+                    base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, online=_online, boosted=_boosted, ustyle=_ustyle,
                     countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
 
     @app.template_filter("dt")
@@ -177,6 +179,14 @@ def _hooks(app):
     def _nl2br(s):
         from markupsafe import escape
         return Markup("<br>".join(str(escape(s or "")).split("\n")))
+
+    @app.template_filter("fromjson")
+    def _fromjson(s):
+        try:
+            v = json.loads(s or "{}")
+            return v if isinstance(v, dict) else {}
+        except ValueError:
+            return {}
 
     @app.template_filter("csvlist")
     def _csvlist(s):
@@ -201,6 +211,11 @@ def _completion(u):
 def _badges_of(uid):
     from .services.core import user_badges
     return user_badges(uid)
+
+
+def _ustyle(u):
+    from .services.core import user_style
+    return user_style(u)
 
 
 def _online(u):

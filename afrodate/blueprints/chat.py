@@ -26,22 +26,38 @@ def _visible(me):
     return "(m.deleted_all=0 AND NOT (m.sender_id=? AND m.deleted_sender=1))", [me]
 
 
+def _is_request(me, other_id, fl):
+    """Demande de conversation : l'autre a écrit, hors match, sans réponse de ma part et sans acceptation."""
+    if fl and (fl["accepted"] or fl["declined"]):
+        return False
+    if _is_match(me, other_id):
+        return False
+    return bool(q1("SELECT 1 FROM messages WHERE sender_id=? AND recipient_id=? AND deleted_all=0", (other_id, me))) and not q1("SELECT 1 FROM messages WHERE sender_id=? AND recipient_id=?", (me, other_id))
+
+
 @bp.route("/messages")
 @login_required
 def index():
     me = g.user["id"]
     term = (request.args.get("q") or "").strip()
-    archived = request.args.get("archived") == "1"
+    tab = request.args.get("tab") or ("archives" if request.args.get("archived") == "1" else "inbox")
+    archived = tab == "archives"
     rows = q("""SELECT other, MAX(id) mid FROM (
                   SELECT recipient_id other, id FROM messages WHERE sender_id=? AND deleted_sender=0 AND deleted_all=0
                   UNION ALL SELECT sender_id other, id FROM messages WHERE recipient_id=? AND deleted_all=0) GROUP BY other ORDER BY mid DESC""", (me, me))
-    convs = []
+    convs, n_requests = [], 0
     for r in rows:
         u = q1("SELECT * FROM users WHERE id=?", (r["other"],))
         if not u or u["status"] == "deleted" or _blocked(me, u["id"]):
             continue
         fl = q1("SELECT * FROM conv_flags WHERE user_id=? AND other_id=?", (me, u["id"]))
-        if bool(fl and fl["archived"]) != archived:
+        if fl and fl["declined"]:
+            continue
+        req = _is_request(me, u["id"], fl)
+        n_requests += 1 if req else 0
+        if tab == "requests" and not req:
+            continue
+        if tab in ("inbox", "archives") and (req or bool(fl and fl["archived"]) != archived):
             continue
         last = q1("SELECT * FROM messages WHERE id=?", (r["mid"],))
         if term and term.lower() not in (u["display_name"] or "").lower() and not q1(
@@ -49,9 +65,19 @@ def index():
                 (me, u["id"], u["id"], me, f"%{term.lower()}%")):
             continue
         unread = val("SELECT COUNT(*) FROM messages WHERE sender_id=? AND recipient_id=? AND read_at IS NULL AND deleted_all=0", (u["id"], me))
-        convs.append(dict(u=u, last=last, unread=unread, fav=bool(fl and fl["favorite"]), online=is_online(u)))
+        convs.append(dict(u=u, last=last, unread=unread, fav=bool(fl and fl["favorite"]), online=is_online(u), req=req))
     convs.sort(key=lambda c: (not c["fav"], 0))
-    return render_template("chat/index.html", convs=convs, term=term, archived=archived)
+    return render_template("chat/index.html", convs=convs, term=term, archived=archived, tab=tab, n_requests=n_requests)
+
+
+@bp.route("/messages/<int:uid>/<act>", methods=["POST"])
+@login_required
+def request_act(uid, act):
+    if act not in ("accept", "decline") or uid == g.user["id"] or not q1("SELECT 1 FROM users WHERE id=?", (uid,)):
+        abort(404)
+    ex("INSERT INTO conv_flags(user_id,other_id) VALUES(?,?) ON CONFLICT(user_id,other_id) DO NOTHING", (g.user["id"], uid))
+    ex("UPDATE conv_flags SET accepted=?, declined=? WHERE user_id=? AND other_id=?", (1 if act == "accept" else 0, 1 if act == "decline" else 0, g.user["id"], uid))
+    return redirect(url_for("chat.thread", uid=uid) if act == "accept" else url_for("chat.index", tab="requests"))
 
 
 def _thread(me, uid, after=0):
@@ -75,7 +101,7 @@ def thread(uid):
     if q_:
         msgs = [m for m in msgs if q_ in (m["body"] or "").lower()]
     fl = q1("SELECT * FROM conv_flags WHERE user_id=? AND other_id=?", (me["id"], uid))
-    return render_template("chat/thread.html", other=other, msgs=msgs, stickers=STICKERS, reactions=REACTIONS, fl=fl, match=_is_match(me["id"], uid),
+    return render_template("chat/thread.html", other=other, msgs=msgs, stickers=STICKERS, reactions=REACTIONS, fl=fl, match=_is_match(me["id"], uid), is_req=_is_request(me["id"], uid, fl),
                            online=is_online(other), q=q_, last_id=msgs[-1]["id"] if msgs else 0, render_msg=True)
 
 

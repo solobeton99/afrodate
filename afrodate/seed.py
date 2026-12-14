@@ -57,7 +57,12 @@ BOOSTS = [("boost_1h", "Boost 1 heure", 20, 1, "global", "boost"), ("boost_24h",
           ("country_24h", "Mise en avant dans mon pays (24 h)", 300, 24, "country", "boost"), ("diaspora_24h", "Mise en avant diaspora (24 h)", 300, 24, "diaspora", "boost"),
           ("superlike", "Super Like", 20, 0, "", "superlike"), ("frame_gold", "Cadre photo doré (30 j)", 80, 720, "", "frame"),
           ("theme_rose", "Thème de profil Rose Royal (30 j)", 60, 720, "", "theme"), ("featured_post", "Publication mise en avant (24 h)", 100, 24, "", "post"),
-          ("promo_video", "Vidéo promotionnelle de profil (7 j)", 200, 168, "", "video")]
+          ("promo_video", "Vidéo promotionnelle de profil (7 j)", 200, 168, "", "video"),
+          ("frame_rose", "Cadre photo rose (30 j)", 60, 720, "", "frame"), ("frame_diamond", "Cadre photo diamant (30 j)", 150, 720, "", "frame"),
+          ("theme_night", "Thème de profil Nuit étoilée (30 j)", 60, 720, "", "theme"), ("theme_gold", "Thème de profil Or africain (30 j)", 80, 720, "", "theme"),
+          ("anim_hearts", "Animation de profil : cœurs (30 j)", 70, 720, "", "animation"), ("anim_glow", "Animation de profil : halo lumineux (30 j)", 70, 720, "", "animation"),
+          ("color_custom", "Couleur de profil personnalisée (30 j)", 40, 720, "", "color"),
+          ("card_romantic", "Carte romantique (envoi)", 30, 0, "", "card"), ("gift_custom", "Cadeau personnalisé (envoi)", 150, 0, "", "card")]
 
 COUNTRY_SEO = {
  "cameroun": ("Rencontres au Cameroun", "Rencontrez des célibataires à Douala, Yaoundé et partout au Cameroun, gratuitement.", "Que vous soyez à Douala, Yaoundé, Bafoussam ou Garoua, AfroDate vous permet de discuter gratuitement avec des célibataires camerounais et de la diaspora."),
@@ -88,6 +93,14 @@ PAGES = {
  "credits": ("Politique des crédits et cadeaux", "Les AfroCoins sont une monnaie virtuelle interne. Les cadeaux virtuels ne sont pas des objets physiques livrés. Les AfroCoins promotionnels ne sont jamais convertibles en argent. Le paiement n'accorde aucun droit à une relation, à une réponse ou à une rencontre."),
  "withdrawals": ("Politique des retraits", "Document de travail soumis à validation réglementaire. Les retraits d'AfroCash exigent une identité vérifiée et un compte Mobile Money vérifié. Une commission de 10 % est prélevée sur chaque retrait ; les frais éventuels du prestataire sont affichés séparément. Les retraits peuvent être désactivés par pays."),
  "legal": ("Mentions légales", "Éditeur : NexaServe Ltd, société enregistrée au Royaume-Uni (n° 16706560), 66 Bastable Avenue, IG11 0LF, Londres. Site : nexaserve.io. Hébergeur, directeur de la publication et contact : à compléter par l'éditeur avant la mise en production."),
+ "contact": ("Contact", "Pour nous écrire : utilisez la page Assistance de votre compte, ou l'adresse e-mail officielle indiquée dans les mentions légales. Les coordonnées légales sont renseignées par l'administration."),
+ "data": ("Protection des données et consentement", "Document de travail à faire valider juridiquement.\n\nAfroDate traite vos données pour fournir le service de rencontres (profil, messages, vérifications), sur la base de votre consentement et de l'exécution du contrat. Vous pouvez à tout moment : consulter, télécharger (Paramètres > Télécharger mes données), rectifier, restreindre la visibilité de vos données, retirer votre consentement ou supprimer votre compte. Les données privées (numéro WhatsApp, album privé, documents) ne sont jamais publiées sans votre accord. Aucune donnée de rencontre ni conversation n'est transmise à Afroly ou à des annonceurs."),
+ "biometrics": ("Données biométriques et vérification du visage", "Document de travail à faire valider juridiquement.\n\nLa vérification de photo et d'identité est facultative et gratuite. Votre selfie et votre document sont chiffrés, accessibles uniquement à un modérateur habilité (chaque consultation est journalisée) ou à un service de vérification que vous avez accepté, et supprimés après examen dans le délai de conservation configuré. Un profil vérifié n'est pas une garantie absolue de sécurité ou d'honnêteté. Une alternative manuelle est toujours proposée."),
+ "vulnerable": ("Protection des adultes vulnérables", "Document de travail.\n\nAfroDate est réservé aux adultes. Nous protégeons les personnes vulnérables contre l'exploitation : détection des demandes d'argent suspectes, signalement immédiat, blocage, et examen humain des cas sensibles. Si vous pensez qu'une personne est en danger ou victime d'escroquerie, signalez le profil depuis la conversation et contactez les autorités locales."),
+ "age": ("Vérification de l'âge", "Les comptes de mineurs sont interdits. L'âge est déclaré à l'inscription (18 ans minimum) et fait l'objet de contrôles proportionnés au risque : signalements, vérification de l'identité obligatoire avant toute fonction financière sensible. Tout compte mineur détecté est suspendu."),
+ "antifraud": ("Lutte contre la fraude et les escroqueries", "Aucune demande d'argent n'est autorisée entre membres. Nous surveillons les signaux d'escroquerie sentimentale, les comptes multiples, les transferts circulaires de cadeaux et les retraits suspects. Les retraits sont soumis à une identité vérifiée, un compte Mobile Money vérifié, un délai de disponibilité et une analyse antifraude, avec validation humaine possible."),
+ "tax": ("Obligations financières et fiscales", "Document de travail à faire valider avec un conseil comptable et juridique pays par pays.\n\nLe traitement comptable des recharges, cadeaux monétisables, commissions et retraits dépend de chaque pays. Les fonctionnalités financières peuvent être désactivées par pays. Les utilisateurs restent responsables de leurs obligations fiscales sur d'éventuels gains."),
+ "providers": ("Conditions des prestataires de paiement", "Les paiements Mobile Money sont traités par des prestataires tiers (par exemple SaaSPay) selon leurs propres conditions. L'intégration technique d'un paiement ne constitue pas une validation réglementaire : les paiements réels ne sont activés qu'après accord explicite du prestataire sur les rencontres, les cadeaux virtuels monétisables et les retraits."),
  "delete": ("Suppression du compte", "Vous pouvez supprimer votre compte à tout moment depuis Paramètres > Supprimer mon compte. Vos données personnelles sont effacées ou anonymisées, sauf obligations légales de conservation (transactions)."),
 }
 
@@ -152,10 +165,26 @@ def seed_reference():
     for k, d in (("feature.withdrawals", "Retraits AfroCash (désactivés jusqu'à validation réglementaire)"), ("feature.wa_paid", "Déblocage WhatsApp payant"),
                  ("feature.social", "Réseau social communautaire"), ("feature.events", "Événements"), ("feature.stories", "Stories 24 h"),
                  ("feature.ai", "Fonctionnalités IA"), ("feature.merchant_ads", "Régie publicitaire commerçants"), ("feature.quizzes", "Quiz et compatibilité"),
-                 ("feature.announcements", "Annonces sociales"), ("feature.calls", "Appels audio/vidéo")):
+                 ("feature.announcements", "Annonces sociales"), ("feature.calls", "Appels audio/vidéo"),
+                 ("feature.forums", "Forums et discussions thématiques"), ("feature.polls", "Sondages"), ("feature.rooms", "Salons de discussion"), ("feature.lives", "Lives"),
+                 ("feature.speed_dating", "Speed dating virtuel"), ("feature.testimonials", "Témoignages de couples"), ("feature.follow", "Abonnements")):
         ex("INSERT OR IGNORE INTO feature_flags(k,enabled,descr) VALUES(?,?,?)", (k, 0 if k in ("feature.withdrawals", "feature.calls") else 1, d))
 
 
 def q_countries():
     from .db import q
     return [(r["code"], r["name"]) for r in q("SELECT code,name FROM countries WHERE active=1 AND diaspora=0")]
+
+
+def seed_social():
+    """Structure vide (catégories et salons) — aucun faux contenu ni faux utilisateur."""
+    for i, (n, d) in enumerate([("Présentations", "Dites bonjour à la communauté."), ("Conseils de rencontres", "Premiers messages, premiers rendez-vous, confiance."),
+                                ("Culture et traditions", "Mariage, familles, coutumes, gastronomie."), ("Vie en diaspora", "Vivre loin de chez soi, rester connecté à ses racines."),
+                                ("Sécurité et arnaques", "Reconnaître et signaler les arnaques sentimentales."), ("Relations à distance", "Garder le lien malgré les kilomètres."),
+                                ("Idées de sorties", "Où se retrouver, que faire ensemble.")]):
+        if not q1("SELECT 1 FROM forum_cats WHERE name=?", (n,)):
+            ex("INSERT INTO forum_cats(name,descr,sort) VALUES(?,?,?)", (n, d, i))
+    for n, t in [("Salon général", "Discussions libres, dans le respect de tous."), ("Salon diaspora", "Africains d'ailleurs, retrouvons-nous."), ("Salon culture et cuisine", "Recettes, musique, traditions."),
+                 ("Salon voyages", "Découvrir le continent et le monde.")]:
+        if not q1("SELECT 1 FROM rooms WHERE name=?", (n,)):
+            ex("INSERT INTO rooms(name,topic) VALUES(?,?)", (n, t))

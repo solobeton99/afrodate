@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block title %}{{ r['name'] }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><p class="small"><a href="/rooms">← {{ _("Salons") }}</a></p><h1>{{ r['name'] }}</h1><p class="muted small">{{ r['topic'] }} · {{ _("Pas de liens, pas de demandes d'argent. Respect de tous.") }}</p>
+<div id="feed" class="card" style="height:380px;overflow:auto" data-poll="/rooms/{{ r['id'] }}/poll" data-after="{{ last }}">{% for m in msgs %}<div class="small" data-id="{{ m['id'] }}"><b>{{ m['display_name'] }}</b> <span class="muted">{{ m['created_at'][11:16] }}</span><br>{{ m['body'] }}</div>{% endfor %}</div>
+<form id="sendform" method="post" action="/rooms/{{ r['id'] }}" class="row mt" data-livepost>{{ hidden() }}<input name="body" class="grow" maxlength="400" autocomplete="off" required><button class="btn">{{ _("Envoyer") }}</button></form></div>{% endblock %}
+{% block scripts %}<script src="/static/js/social.js" defer></script>{% endblock %}

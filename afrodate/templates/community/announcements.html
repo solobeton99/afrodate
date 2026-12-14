@@ -1,5 +1,5 @@
-{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
-{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>📣 {{ _("Annonces sociales") }}</h1><p class="muted small">{{ _("Une annonce n'est publiée qu'avec votre consentement explicite, après modération. N'indiquez jamais de numéro de téléphone.") }}</p>
+{% extends "base.html" %}{% from "partials/ctabs.html" import ctabs with context %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>📣 {{ _("Annonces sociales") }}</h1>{{ ctabs('ann') }}<p class="muted small">{{ _("Une annonce n'est publiée qu'avec votre consentement explicite, après modération. N'indiquez jamais de numéro de téléphone.") }}</p>
 <form method="post" class="card mb">{{ hidden() }}<label>{{ _("Titre") }}</label><input name="title" required maxlength="80"><label>{{ _("Texte") }}</label><textarea name="body" required maxlength="500"></textarea>
 <label>{{ _("Modèle") }}</label><select name="template">{% for t in templates %}<option>{{ t }}</option>{% endfor %}</select><button class="btn mt">{{ _("Créer") }}</button></form>
 {% for a in rows %}<div class="card mb"><div class="row between"><strong>{{ a['title'] }}</strong><span class="pill">{{ a['status'] }}</span></div><p>{{ a['body'] }}</p>

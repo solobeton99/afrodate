@@ -1,10 +1,11 @@
 import math
+import re
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 from ..db import audit, ex, flag, now, q, q1, setting, setting_int, tx, val
 from ..i18n import _
-from ..security import login_required, throttle, norm_phone
+from ..security import login_required, norm_phone, scam_signal, throttle
 from ..services import notify, payments, wallet
 from ..services.core import grant_badge, refresh_badges, user_badges
 
@@ -173,9 +174,13 @@ def badge_buy(code):
     return redirect(url_for("me.badges"))
 
 
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
 @bp.route("/boost", methods=["GET", "POST"])
 @login_required
 def boost():
+    me = g.user
     if request.method == "POST":
         p = q1("SELECT * FROM boost_products WHERE code=? AND active=1", (request.form.get("code"),))
         if not p:
@@ -183,22 +188,81 @@ def boost():
         if p["kind"] == "superlike":
             flash(_("Les Super Likes s'envoient depuis un profil (bouton ⭐)."), "ok")
             return redirect(url_for("shop.boost"))
+        if p["kind"] == "card":
+            flash(_("Les cartes et cadeaux personnalisés s'envoient depuis un profil ou une conversation (bouton 💌)."), "info")
+            return redirect(url_for("shop.boost"))
+        # contrôles préalables (avant tout débit)
+        color = (request.form.get("color") or "").strip()
+        post_id = request.form.get("post", type=int)
+        if p["kind"] == "color" and not HEX_RE.match(color):
+            flash(_("Choisissez une couleur valide."), "error")
+            return redirect(url_for("shop.boost"))
+        if p["kind"] == "post" and not q1("SELECT 1 FROM posts WHERE id=? AND user_id=? AND kind='post' AND status='ok'", (post_id, me["id"])):
+            flash(_("Choisissez l'une de vos publications."), "error")
+            return redirect(url_for("shop.boost"))
+        if p["kind"] == "video" and not me["video_url"] and not me["video_file"]:
+            flash(_("Ajoutez d'abord une vidéo de présentation à votre profil."), "error")
+            return redirect(url_for("me.profile_edit"))
         try:
-            wallet.spend_coins(g.user["id"], p["price_coins"], "boost", p["id"], f"boost:{g.user['id']}:{p['code']}:{now()}", p["name"])
+            wallet.spend_coins(me["id"], p["price_coins"], "boost", p["id"], f"boost:{me['id']}:{p['code']}:{now()}", p["name"])
         except wallet.InsufficientFunds:
             flash(_("AfroCoins insuffisants."), "error")
             return redirect(url_for("shop.wallet_page"))
         from datetime import datetime, timedelta
-        cur = g.user["boost_until"] if p["kind"] == "boost" and g.user["boost_until"] and g.user["boost_until"] > now() else now()
+        cur = me["boost_until"] if p["kind"] == "boost" and me["boost_until"] and me["boost_until"] > now() else now()
         end = (datetime.strptime(cur if p["kind"] == "boost" else now(), "%Y-%m-%d %H:%M:%S") + timedelta(hours=p["hours"])).strftime("%Y-%m-%d %H:%M:%S")
         if p["kind"] == "boost":
-            ex("UPDATE users SET boost_until=?, boost_scope=? WHERE id=?", (end, p["scope"] or "global", g.user["id"]))
+            ex("UPDATE users SET boost_until=?, boost_scope=? WHERE id=?", (end, p["scope"] or "global", me["id"]))
         else:
-            ex("INSERT INTO user_items(user_id,code,kind,expires_at) VALUES(?,?,?,?) ON CONFLICT(user_id,code) DO UPDATE SET expires_at=excluded.expires_at", (g.user["id"], p["code"], p["kind"], end))
+            ex("INSERT INTO user_items(user_id,code,kind,expires_at) VALUES(?,?,?,?) ON CONFLICT(user_id,code) DO UPDATE SET expires_at=excluded.expires_at", (me["id"], p["code"], p["kind"], end))
+            if p["kind"] == "color":
+                ex("UPDATE users SET profile_color=? WHERE id=?", (color, me["id"]))
+            elif p["kind"] == "post":
+                ex("UPDATE posts SET featured_until=? WHERE id=?", (end, post_id))
         flash(_("{n} activé.", n=p["name"]), "ok")
         return redirect(url_for("shop.boost"))
-    return render_template("shop/boost.html", rows=q("SELECT * FROM boost_products WHERE active=1 ORDER BY kind!='boost', price_coins"), coins=wallet.coins(g.user["id"]),
-                           items=q("SELECT * FROM user_items WHERE user_id=? AND expires_at>?", (g.user["id"], now())))
+    return render_template("shop/boost.html", rows=q("SELECT * FROM boost_products WHERE active=1 ORDER BY kind!='boost', price_coins"), coins=wallet.coins(me["id"]),
+                           items=q("SELECT i.*, b.name FROM user_items i LEFT JOIN boost_products b ON b.code=i.code WHERE i.user_id=? AND i.expires_at>?", (me["id"], now())),
+                           my_posts=q("SELECT id, substr(body,1,50) b FROM posts WHERE user_id=? AND kind='post' AND status='ok' ORDER BY id DESC LIMIT 10", (me["id"],)),
+                           boost_until=me["boost_until"] if me["boost_until"] and me["boost_until"] > now() else None)
+
+
+# ------------------------------------------------- cartes romantiques / cadeaux personnalisés
+CARD_STYLES = ("rose", "gold", "night", "sunset")
+
+
+@bp.route("/cards/new/<int:uid>", methods=["GET", "POST"])
+@login_required
+def card_new(uid):
+    o = q1("SELECT * FROM users WHERE id=? AND status='active'", (uid,))
+    if not o or uid == g.user["id"] or _blocked(g.user["id"], uid):
+        abort(404)
+    prods = {p["code"]: p for p in q("SELECT * FROM boost_products WHERE kind='card' AND active=1")}
+    if request.method == "POST":
+        throttle("card", 10, 3600, per="user")
+        f = request.form
+        code = f.get("code")
+        p = prods.get(code) or abort(404)
+        text = (f.get("text") or "").strip()[:300]
+        title = (f.get("title") or "").strip()[:40]
+        emoji = (f.get("emoji") or "💌").strip()[:4]
+        style = f.get("style") if f.get("style") in CARD_STYLES else "rose"
+        if len(text) < 2 or scam_signal(text) or re.search(r"https?://|www\.", text + title):
+            flash(_("Message invalide (pas de lien ni de demande d'argent)."), "error")
+            return redirect(url_for("shop.card_new", uid=uid))
+        try:
+            wallet.spend_coins(g.user["id"], p["price_coins"], "card", uid, f"card:{g.user['id']}:{uid}:{now()}", p["name"])
+        except wallet.InsufficientFunds:
+            flash(_("AfroCoins insuffisants."), "error")
+            return redirect(url_for("shop.wallet_page"))
+        import json as _json
+        payload = {"style": style, "title": title or (_("Carte romantique") if code == "card_romantic" else _("Cadeau personnalisé")), "emoji": emoji, "text": text, "custom": code == "gift_custom"}
+        ex("INSERT INTO user_cards(from_id,to_id,kind,body,style,created_at) VALUES(?,?,?,?,?,?)", (g.user["id"], uid, code, text, style, now()))
+        ex("INSERT INTO messages(sender_id,recipient_id,body,kind,created_at) VALUES(?,?,?,'card',?)", (g.user["id"], uid, _json.dumps(payload, ensure_ascii=False), now()))
+        notify.send(uid, "message", name=g.user["display_name"], link=f"/messages/{g.user['id']}")
+        flash(_("Carte envoyée."), "ok")
+        return redirect(url_for("chat.thread", uid=uid))
+    return render_template("shop/card_new.html", o=o, prods=prods, styles=CARD_STYLES, coins=wallet.coins(g.user["id"]))
 
 
 # ---------------------------------------------------------------- WhatsApp

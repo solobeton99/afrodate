@@ -92,6 +92,24 @@ CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY, name TEXT, key_hash 
 CREATE TABLE IF NOT EXISTS error_log(id INTEGER PRIMARY KEY, path TEXT, error TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS user_items(user_id INTEGER, code TEXT, kind TEXT, expires_at TEXT, PRIMARY KEY(user_id, code));
 CREATE TABLE IF NOT EXISTS feature_flags(k TEXT PRIMARY KEY, enabled INTEGER DEFAULT 1, descr TEXT);
+CREATE TABLE IF NOT EXISTS forum_cats(id INTEGER PRIMARY KEY, name TEXT, descr TEXT, sort INTEGER DEFAULT 0, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS forum_topics(id INTEGER PRIMARY KEY, cat_id INTEGER, user_id INTEGER, title TEXT, body TEXT, status TEXT DEFAULT 'ok', pinned INTEGER DEFAULT 0, locked INTEGER DEFAULT 0, created_at TEXT, last_at TEXT);
+CREATE TABLE IF NOT EXISTS forum_replies(id INTEGER PRIMARY KEY, topic_id INTEGER, user_id INTEGER, body TEXT, status TEXT DEFAULT 'ok', created_at TEXT);
+CREATE TABLE IF NOT EXISTS polls(id INTEGER PRIMARY KEY, user_id INTEGER, group_id INTEGER, question TEXT, closes_at TEXT, status TEXT DEFAULT 'ok', created_at TEXT);
+CREATE TABLE IF NOT EXISTS poll_options(id INTEGER PRIMARY KEY, poll_id INTEGER, label TEXT);
+CREATE TABLE IF NOT EXISTS poll_votes(poll_id INTEGER, user_id INTEGER, option_id INTEGER, PRIMARY KEY(poll_id, user_id));
+CREATE TABLE IF NOT EXISTS rooms(id INTEGER PRIMARY KEY, name TEXT, topic TEXT, country TEXT, group_id INTEGER, slow_seconds INTEGER DEFAULT 3, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS room_messages(id INTEGER PRIMARY KEY, room_id INTEGER, user_id INTEGER, body TEXT, status TEXT DEFAULT 'ok', created_at TEXT);
+CREATE TABLE IF NOT EXISTS lives(id INTEGER PRIMARY KEY, host_id INTEGER, title TEXT, descr TEXT, starts_at TEXT, stream_url TEXT, status TEXT DEFAULT 'pending', created_at TEXT);
+CREATE TABLE IF NOT EXISTS live_messages(id INTEGER PRIMARY KEY, live_id INTEGER, user_id INTEGER, body TEXT, status TEXT DEFAULT 'ok', created_at TEXT);
+CREATE TABLE IF NOT EXISTS speed_sessions(id INTEGER PRIMARY KEY, title TEXT, descr TEXT, starts_at TEXT, round_seconds INTEGER DEFAULT 180, rounds INTEGER DEFAULT 6, capacity INTEGER DEFAULT 24, city TEXT, country TEXT, status TEXT DEFAULT 'open', created_by INTEGER, created_at TEXT);
+CREATE TABLE IF NOT EXISTS speed_entries(session_id INTEGER, user_id INTEGER, joined_at TEXT, PRIMARY KEY(session_id, user_id));
+CREATE TABLE IF NOT EXISTS speed_choices(session_id INTEGER, from_id INTEGER, to_id INTEGER, interested INTEGER, PRIMARY KEY(session_id, from_id, to_id));
+CREATE TABLE IF NOT EXISTS speed_msgs(id INTEGER PRIMARY KEY, session_id INTEGER, round INTEGER, from_id INTEGER, to_id INTEGER, body TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS testimonials(id INTEGER PRIMARY KEY, user_id INTEGER, partner_name TEXT, body TEXT, since TEXT, status TEXT DEFAULT 'pending', created_at TEXT);
+CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY, event_id INTEGER, user_id INTEGER, qty INTEGER DEFAULT 1, price_xaf INTEGER DEFAULT 0, code TEXT UNIQUE, status TEXT DEFAULT 'valid', paid_coins INTEGER DEFAULT 0, checked_in_at TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS event_invites(event_id INTEGER, user_id INTEGER, invited_by INTEGER, status TEXT DEFAULT 'sent', created_at TEXT, PRIMARY KEY(event_id, user_id));
+CREATE TABLE IF NOT EXISTS user_cards(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, kind TEXT, body TEXT, style TEXT, created_at TEXT);
 """
 
 
@@ -152,8 +170,23 @@ def tx():
         raise
 
 
+MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "accepted", "INTEGER DEFAULT 0"), ("events", "invite_only", "INTEGER DEFAULT 0"),
+              ("users", "photo_hash", "TEXT"), ("users", "profile_color", "TEXT"), ("users", "last_login_ip", "TEXT"), ("verifications", "challenge", "TEXT"), ("verifications", "auto_note", "TEXT"),
+              ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT")]
+
+
+def migrate(db):
+    """Ajoute les colonnes manquantes aux bases créées par une version précédente."""
+    for table, col, decl in MIGRATIONS:
+        cols = [r[1] for r in db.execute(f"PRAGMA table_info({table})").fetchall()]
+        if cols and col not in cols:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+
+
 def init_db():
-    get_db().executescript(SCHEMA)
+    db = get_db()
+    db.executescript(SCHEMA)
+    migrate(db)
 
 
 # ---- paramètres -------------------------------------------------------------

@@ -121,3 +121,21 @@ html,body{overflow-x:hidden}
  .top .wrap{gap:6px}.top .btn.sm{padding:6px 10px;font-size:.78rem}
  .top .btn.alt.sm{display:none}
 }
+/* options premium appliquées aux profils */
+.frame-gold .ph,.frame-gold .main,.tier-gold .ph,.tier-gold .main{box-shadow:0 0 0 4px #d4a017,0 0 18px #d4a01766}
+.frame-rose .ph,.frame-rose .main{box-shadow:0 0 0 4px #F51B68,0 0 18px #F51B6866}
+.frame-diamond .ph,.frame-diamond .main,.tier-diamond-vip .ph,.tier-diamond-vip .main{box-shadow:0 0 0 4px #00acc1,0 0 22px #00e5ff88}
+.tier-silver .ph,.tier-silver .main{box-shadow:0 0 0 3px #9aa0a6}.tier-vip .ph,.tier-vip .main{box-shadow:0 0 0 4px #8e24aa,0 0 16px #8e24aa66}
+.theme-rose.profile-head,.theme-rose .profile-head{background:linear-gradient(135deg,#FFD8E2,#FF5C8D33);border-radius:var(--r);padding:14px}
+.theme-night.profile-head,.theme-night .profile-head{background:linear-gradient(135deg,#1b1038,#43091F);color:#fff;border-radius:var(--r);padding:14px}
+.theme-gold.profile-head,.theme-gold .profile-head{background:linear-gradient(135deg,#E8B49F,#d4a01744);border-radius:var(--r);padding:14px}
+.theme-night .muted,.theme-night .small{color:#e6cdd8}
+.anim-glow .main,.anim-glow .ph{animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12) saturate(1.15)}}
+.anim-hearts.profile-head,.anim-hearts .profile-head{position:relative;overflow:hidden}
+.anim-hearts .profile-head::after,.anim-hearts.profile-head::after{content:"♥ ♥ ♥";position:absolute;right:10px;top:-20px;color:#F51B68;font-size:1.4rem;letter-spacing:12px;animation:fall 5s linear infinite;opacity:.7}
+@keyframes fall{0%{transform:translateY(-10px)}100%{transform:translateY(240px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.anim-glow .main,.anim-glow .ph,.anim-hearts .profile-head::after,.anim-hearts.profile-head::after{animation:none}}
+.rcard{border-radius:16px;padding:16px;color:#fff;text-align:center;min-width:220px}
+.rcard.rose{background:linear-gradient(135deg,#F51B68,#FF5C8D)}.rcard.gold{background:linear-gradient(135deg,#b8860b,#E8B49F)}.rcard.night{background:linear-gradient(135deg,#43091F,#1b1038)}.rcard.sunset{background:linear-gradient(135deg,#FF5C8D,#ffa05a)}
+.featured{border:2px solid var(--pink)}

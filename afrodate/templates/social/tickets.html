@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Mes billets") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="max-width:760px;padding:24px 16px"><h1>🎟️ {{ _("Mes billets") }}</h1>
+{% for t in rows %}<div class="card mb row between"><div><strong>{{ t['title'] }}</strong><div class="small muted">{{ t['starts_at']|dt }} · {{ t['city'] }}</div><div><code>{{ t['code'] }}</code> {% if t['checked_in_at'] %}<span class="pill">{{ _("utilisé") }}</span>{% endif %}</div></div><img src="/me/tickets/{{ t['code'] }}/qr.svg" alt="QR" width="110" height="110"></div>{% else %}<div class="empty">{{ _("Aucun billet.") }}</div>{% endfor %}</div>{% endblock %}
