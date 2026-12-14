@@ -24,6 +24,7 @@ KINDS = {
     "withdraw_ko": ("Retrait refusé", "Votre retrait de {name} FCFA a été refusé.", True),
     "badge": ("Badge obtenu", "Vous avez obtenu le badge « {name} ».", False),
     "invite": ("Invitation", "{name} vous invite sur AfroDate.", False),
+    "announce": ("Annonce", "{name}", False),
     "security": ("Alerte de sécurité", "{name}", True),
 }
 
@@ -74,13 +75,58 @@ def send_email(to, subject, body):
 
 
 def send_sms(phone, text):
-    """Fournisseur SMS : SMS_PROVIDER=log (défaut) écrit dans la boîte d'envoi. Brancher un vrai fournisseur ici."""
-    return ex("INSERT INTO outbox(channel,target,subject,body,status,created_at) VALUES('sms',?,?,?,?,?)",
-              (phone, "", text, "queued" if current_app.config["SMS_PROVIDER"] == "log" else "pending-provider", now()))
+    """SMS_PROVIDER=log (défaut : boîte d'envoi) | twilio | http.
+    twilio : TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM. http : SMS_HTTP_URL (+ SMS_HTTP_KEY, POST JSON {to,text}).
+    Aucun envoi réel sans clés ; l'état (queued/sent/error) est visible dans la boîte d'envoi admin."""
+    cfg = current_app.config
+    prov = cfg["SMS_PROVIDER"]
+    oid = ex("INSERT INTO outbox(channel,target,subject,body,status,created_at) VALUES('sms',?,?,?,?,?)",
+             (phone, "", text, "queued" if prov == "log" else "pending", now()))
+    if prov == "log":
+        return oid
+    import os
+    import requests
+    try:
+        if prov == "twilio":
+            sid, tok, frm = os.environ.get("TWILIO_SID"), os.environ.get("TWILIO_TOKEN"), os.environ.get("TWILIO_FROM")
+            if not (sid and tok and frm):
+                raise RuntimeError("clés Twilio manquantes")
+            r = requests.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json", data={"To": phone, "From": frm, "Body": text}, auth=(sid, tok), timeout=15)
+        elif prov == "http":
+            url = os.environ.get("SMS_HTTP_URL")
+            if not url:
+                raise RuntimeError("SMS_HTTP_URL manquant")
+            r = requests.post(url, json={"to": phone, "text": text}, headers={"Authorization": "Bearer " + os.environ.get("SMS_HTTP_KEY", "")}, timeout=15)
+        else:
+            raise RuntimeError("fournisseur SMS inconnu")
+        r.raise_for_status()
+        ex("UPDATE outbox SET status='sent' WHERE id=?", (oid,))
+    except Exception as e:  # noqa
+        ex("UPDATE outbox SET status='error', error=? WHERE id=?", (str(e)[:300], oid))
+    return oid
+
+
 
 
 def queue_push(uid, title, body, link):
-    # Les abonnements sont stockés ; l'envoi réel nécessite les clés VAPID + pywebpush (voir docs).
-    if not current_app.config.get("VAPID_PRIVATE_KEY"):
+    """Web push (VAPID). Sans clé VAPID_PRIVATE_KEY, sans abonnement ou sans pywebpush : rien n'est envoyé (aucun faux succès)."""
+    key = current_app.config.get("VAPID_PRIVATE_KEY")
+    if not key:
         return
-    ex("INSERT INTO outbox(channel,target,subject,body,status,created_at) VALUES('push',?,?,?,'queued',?)", (str(uid), title, body, now()))
+    subs = q("SELECT * FROM push_subs WHERE user_id=?", (uid,))
+    if not subs:
+        return
+    try:
+        from pywebpush import webpush
+    except ImportError:
+        ex("INSERT INTO outbox(channel,target,subject,body,status,error,created_at) VALUES('push',?,?,?,'error','pywebpush non installé',?)", (str(uid), title, body, now()))
+        return
+    for sub in subs:
+        try:
+            webpush(subscription_info=json.loads(sub["data"]), data=json.dumps({"title": title, "body": body, "url": link or "/"}),
+                    vapid_private_key=key, vapid_claims={"sub": "mailto:" + (current_app.config.get("SMTP_FROM") or "contact@afrodate.org")})
+            ex("INSERT INTO outbox(channel,target,subject,body,status,created_at) VALUES('push',?,?,?,'sent',?)", (str(uid), title, body, now()))
+        except Exception as e:  # noqa
+            ex("INSERT INTO outbox(channel,target,subject,body,status,error,created_at) VALUES('push',?,?,?,'error',?,?)", (str(uid), title, body, str(e)[:200], now()))
+            if "410" in str(e) or "404" in str(e):
+                ex("DELETE FROM push_subs WHERE id=?", (sub["id"],))

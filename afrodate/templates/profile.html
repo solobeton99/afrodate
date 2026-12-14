@@ -14,6 +14,7 @@
    <form method="post" action="/like/{{ u['id'] }}" data-ajax data-reload>{{ hidden() }}{% if liked %}<input type="hidden" name="undo" value="1">{% endif %}<button class="btn {{ '' if liked else 'alt' }}">{{ '♥ ' ~ _('Aimé') if liked else '♡ ' ~ _('Liker') }}</button></form>
    <form method="post" action="/like/{{ u['id'] }}" data-ajax data-done="⭐ ✓">{{ hidden() }}<input type="hidden" name="super" value="1"><button class="btn alt">⭐ Super Like</button></form>
    <a class="btn" href="/messages/{{ u['id'] }}">💬 {{ _("Écrire") }}</a>
+   {% if flag('feature.follow') %}<form method="post" action="/follow/{{ u['id'] }}" data-ajax data-reload>{{ hidden() }}<button class="btn alt">{{ _("Ne plus suivre") if following else _("Suivre") }}</button></form>{% endif %}
    <a class="btn alt" href="/cards/new/{{ u['id'] }}">💌 {{ _("Carte") }}</a>
    <a class="btn alt" href="/gifts?to={{ u['id'] }}">🎁 {{ _("Offrir un cadeau") }}</a>
    <form method="post" action="/favorite/{{ u['id'] }}" data-ajax data-done="★">{{ hidden() }}<button class="btn ghost">{{ '★' if fav else '☆' }}</button></form>

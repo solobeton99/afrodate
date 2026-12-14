@@ -171,6 +171,14 @@ def users():
     if request.args.get("status"):
         sql += " AND status=?"
         a.append(request.args["status"])
+    vf = request.args.get("v")
+    vmap = {"phone": "phone_verified=1", "photo": "photo_verified=1", "identity": "identity_verified=1", "none": "phone_verified=0 AND photo_verified=0 AND identity_verified=0",
+            "suspended": "status='suspended'", "premium": "premium_tier IS NOT NULL", "staff": "role!='user'"}
+    if vf in vmap:
+        sql += " AND " + vmap[vf]
+    if request.args.get("country"):
+        sql += " AND country_res=?"
+        a.append(request.args["country"])
     rows = q(sql + " ORDER BY id DESC LIMIT 200", a)
     if request.args.get("format") == "csv":
         return _csv("users", [{k: r[k] for k in ("id", "display_name", "email", "country_res", "status", "role", "created_at")} for r in rows]) if False else _csv("users", rows)
@@ -518,6 +526,8 @@ def analytics():
         camps.append((c, s))
     af = {k: sum(s[k] for _c, s in camps) for k in ("imp", "click", "signup", "shop", "sale")}
     af_country = q("SELECT COALESCE(country,'inconnu') k, kind, COUNT(*) n FROM ad_events WHERE kind IN ('click','signup','shop','sale') GROUP BY k, kind ORDER BY n DESC LIMIT 30")
+    if request.args.get("format") == "csv":
+        return _csv("analytics-journalier", [{"jour": d["d"], "pages_vues": d["n"], "visiteurs_uniques": d["u"]} for d in daily])
     return render_template("admin/analytics.html", aud=aud, countries=top("country"), devices=top("device"), browsers=top("browser"), sources=top("source"), utms=top("utm"),
                            daily=daily, eng=eng, ret=ret, camps=camps, af=af, af_country=af_country,
                            online=val("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_minutes=-5),)))
@@ -682,7 +692,47 @@ def run_jobs():
         publish_announcement(a["id"])
     ex("UPDATE campaigns SET status='expired', active=0 WHERE ends_at<? AND ends_at!='' AND status='approved' AND owner_type='merchant'", (now(),))
     out.append("nettoyage terminé")
+    # sauvegarde automatique quotidienne (la restauration est décrite et testée : docs/DEPLOY.md, tests/test_ops.py)
+    try:
+        last = sorted(os.listdir(_backup_dir()))[-1:]
+        stale = not last or (datetime.utcnow() - datetime.utcfromtimestamp(os.path.getmtime(os.path.join(_backup_dir(), last[0])))).total_seconds() > 86400
+        if stale and setting("backup.auto", "1") == "1":
+            make_backup()
+            out.append("sauvegarde créée")
+    except OSError as e:
+        out.append(f"sauvegarde impossible : {e}")
+    # alertes admin : erreurs récentes, retraits en attente
+    errs = val("SELECT COUNT(*) FROM error_log WHERE created_at>?", (now(delta_hours=-1),))
+    if errs >= setting_int("alert.errors_per_hour", 20):
+        for ad in q("SELECT id FROM users WHERE role='admin' AND status='active'"):
+            notify.send(ad["id"], "security", f"{errs} erreurs serveur dans la dernière heure", "/admin/system")
+        out.append("alerte erreurs envoyée")
     return "; ".join(out)
+
+
+@bp.route("/broadcast", methods=["GET", "POST"])
+@needs("*")
+def broadcast():
+    """Newsletter / annonce : notification interne (+ e-mail si l'option est cochée) aux membres actifs, filtrables par pays."""
+    if request.method == "POST":
+        subj, body = (request.form.get("subject") or "").strip()[:120], (request.form.get("body") or "").strip()[:2000]
+        if not subj or not body:
+            flash("Objet et message requis.", "error")
+            return redirect(url_for("admin.broadcast"))
+        sql, a = "SELECT id, email FROM users WHERE status='active' AND newsletter=1", []
+        if request.form.get("country"):
+            sql += " AND country_res=?"
+            a.append(request.form["country"])
+        n = 0
+        for u in q(sql, a):
+            ex("INSERT INTO notifications(user_id,kind,title,body,link,created_at) VALUES(?,?,?,?,?,?)", (u["id"], "announce", subj, body, "/notifications", now()))
+            if request.form.get("email") and u["email"]:
+                notify.send_email(u["email"], subj, body)
+            n += 1
+        audit(g.user["id"], "broadcast", f"{n} destinataires", subj)
+        flash(f"Message diffusé à {n} membre(s) (ceux qui ont accepté les actualités).", "ok")
+        return redirect(url_for("admin.broadcast"))
+    return render_template("admin/broadcast.html", countries=q("SELECT DISTINCT country_res c FROM users WHERE country_res IS NOT NULL ORDER BY c"))
 
 
 @bp.route("/campaigns/<int:cid>/<act>", methods=["POST"])

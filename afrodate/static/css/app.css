@@ -139,3 +139,4 @@ html,body{overflow-x:hidden}
 .rcard{border-radius:16px;padding:16px;color:#fff;text-align:center;min-width:220px}
 .rcard.rose{background:linear-gradient(135deg,#F51B68,#FF5C8D)}.rcard.gold{background:linear-gradient(135deg,#b8860b,#E8B49F)}.rcard.night{background:linear-gradient(135deg,#43091F,#1b1038)}.rcard.sunset{background:linear-gradient(135deg,#FF5C8D,#ffa05a)}
 .featured{border:2px solid var(--pink)}
+.grid.g1{grid-template-columns:1fr}

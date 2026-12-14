@@ -202,11 +202,12 @@ def profile(uid):
     liked = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (me_id, uid)))
     liked_me = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (uid, me_id)))
     fav = bool(q1("SELECT 1 FROM favorites WHERE user_id=? AND fav_id=?", (me_id, uid)))
+    following = bool(q1("SELECT 1 FROM follows WHERE follower_id=? AND followed_id=?", (me_id, uid)))
     wa = q1("SELECT * FROM wa_requests WHERE requester_id=? AND owner_id=? ORDER BY id DESC LIMIT 1", (me_id, uid))
     wa_number = None
     if wa and wa["status"] == "unlocked" and u["wa_enc"]:
         wa_number = decrypt(u["wa_enc"])  # jamais exposé sans déblocage explicite
-    return render_template("profile.html", u=u, photos=photos, priv=priv, n_priv=n_priv, acc=acc, liked=liked, liked_me=liked_me, fav=fav,
+    return render_template("profile.html", u=u, photos=photos, priv=priv, n_priv=n_priv, acc=acc, liked=liked, liked_me=liked_me, fav=fav, following=following,
                            score=compatibility(g.user, u), wa=wa, wa_number=wa_number, badges=user_badges(uid), online=is_online(u), age=age_of(u["birthdate"]))
 
 
@@ -338,6 +339,8 @@ def settings():
                 for ch in ("in", "mail", "push"):
                     prefs[f"{ch}_{k}"] = bool(f.get(f"{ch}_{k}"))
             ex("UPDATE users SET notif_prefs=? WHERE id=?", (json.dumps(prefs), u["id"]))
+        elif sec == "news":
+            ex("UPDATE users SET newsletter=? WHERE id=?", (1 if f.get("newsletter") else 0, u["id"]))
         elif sec == "display":
             ex("UPDATE users SET theme=?, lang=? WHERE id=?", (f.get("theme", "light"), f.get("lang", "fr"), u["id"]))
             session["lang"] = f.get("lang", "fr")

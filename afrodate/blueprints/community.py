@@ -38,17 +38,21 @@ def feed():
     if gid:
         where += " AND p.group_id=?"
         args.append(gid)
-    posts = q(f"""SELECT p.*, u.display_name, u.main_photo, u.id uid,
+    only_follow = request.args.get("f") == "follow"
+    if only_follow:
+        where += " AND p.user_id IN (SELECT followed_id FROM follows WHERE follower_id=?)"
+        args.append(me)
+    posts = q(f"""SELECT p.*, (p.featured_until > '{now()}') featured, u.display_name, u.main_photo, u.id uid,
                   (SELECT COUNT(*) FROM post_likes WHERE post_id=p.id) likes, (SELECT COUNT(*) FROM comments WHERE post_id=p.id) ncom,
                   (SELECT 1 FROM post_likes WHERE post_id=p.id AND user_id=?) liked
                   FROM posts p JOIN users u ON u.id=p.user_id WHERE {where}
-                  AND p.user_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY p.id DESC LIMIT 40""", [me] + args + [me])
+                  AND p.user_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY (p.featured_until > '{now()}') DESC, p.id DESC LIMIT 40""", [me] + args + [me])
     stories = q("SELECT p.*, u.display_name, u.main_photo FROM posts p JOIN users u ON u.id=p.user_id WHERE p.kind='story' AND p.status='ok' AND p.expires_at>? ORDER BY p.id DESC LIMIT 30", (now(),)) if flag("feature.stories") else []
     comments = {}
     for p in posts:
         comments[p["id"]] = q("SELECT c.*, u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.id LIMIT 5", (p["id"],))
     groups = q("SELECT gr.*, (SELECT COUNT(*) FROM group_members WHERE group_id=gr.id) n, (SELECT 1 FROM group_members WHERE group_id=gr.id AND user_id=?) joined FROM groups gr WHERE active=1 ORDER BY kind, name LIMIT 60", (me,))
-    return render_template("community/feed.html", posts=posts, stories=stories, comments=comments, groups=groups, gid=gid)
+    return render_template("community/feed.html", posts=posts, stories=stories, comments=comments, groups=groups, gid=gid, only_follow=only_follow)
 
 
 @bp.route("/community/post", methods=["POST"])

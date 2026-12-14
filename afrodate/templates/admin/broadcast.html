@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}
+<form method="post" class="card" style="max-width:640px">{{ hidden() }}<h2>📣 Diffusion aux membres</h2><p class="small muted">Seuls les membres ayant accepté les actualités la reçoivent. Aucune fausse statistique : le nombre de destinataires réel est affiché après envoi.</p>
+<label>Objet</label><input name="subject" maxlength="120" required><label>Message</label><textarea name="body" maxlength="2000" required></textarea>
+<label>Pays (optionnel)</label><select name="country"><option value="">Tous</option>{% for c in countries %}<option>{{ c['c'] }}</option>{% endfor %}</select>
+<label><input type="checkbox" name="email"> Envoyer aussi par e-mail</label><button class="btn mt">Diffuser</button></form>{% endblock %}

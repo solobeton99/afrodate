@@ -15,6 +15,12 @@
 <link rel="stylesheet" href="/static/css/app.css">
 <meta property="og:title" content="{{ self.title() }}">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ site_name }}">
+<meta property="og:description" content="{{ self.meta() }}">
+<meta property="og:url" content="{{ base_url }}{{ request.path }}">
+<link rel="canonical" href="{{ base_url }}{{ request.path }}">
+<meta name="twitter:card" content="summary_large_image">
+{% block jsonld %}<script type="application/ld+json">{{ {"@context":"https://schema.org","@graph":[{"@type":"Organization","name":site_name,"url":base_url,"logo":base_url+"/static/img/icon-192.png","parentOrganization":{"@type":"Organization","name":"NexaServe Ltd","url":"https://nexaserve.io"}},{"@type":"WebSite","name":site_name,"url":base_url,"inLanguage":["fr","en"]}]}|tojson }}</script>{% endblock %}
 <meta property="og:image" content="{{ base_url }}/static/img/hero-couple.jpg">
 </head>
 <body>

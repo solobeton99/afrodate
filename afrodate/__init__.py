@@ -168,7 +168,7 @@ def _hooks(app):
         return dict(_=_, t=_, csrf_token=csrf_token, lang=g.get("lang", "fr"), dir=g.get("dir", "ltr"), LANGS=LANGS,
                     me=g.get("user"), unread_msg=unread_msg, unread_notif=unread_notif, setting=setting, flag=flag,
                     has_perm=has_perm, ad_slot=_ad_slot, money=money, age_of=_age, fmt=fmt_num, site_name=setting("site.name", "AfroDate"),
-                    base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, online=_online, boosted=_boosted, ustyle=_ustyle,
+                    base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, qs_with=_qs_with, online=_online, boosted=_boosted, ustyle=_ustyle,
                     countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
 
     @app.template_filter("dt")
@@ -211,6 +211,14 @@ def _completion(u):
 def _badges_of(uid):
     from .services.core import user_badges
     return user_badges(uid)
+
+
+def _qs_with(**kw):
+    from urllib.parse import urlencode
+    from flask import request as _r
+    d = _r.args.to_dict()
+    d.update(kw)
+    return urlencode(d)
 
 
 def _ustyle(u):
