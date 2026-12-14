@@ -140,3 +140,7 @@ html,body{overflow-x:hidden}
 .rcard.rose{background:linear-gradient(135deg,#F51B68,#FF5C8D)}.rcard.gold{background:linear-gradient(135deg,#b8860b,#E8B49F)}.rcard.night{background:linear-gradient(135deg,#43091F,#1b1038)}.rcard.sunset{background:linear-gradient(135deg,#FF5C8D,#ffa05a)}
 .featured{border:2px solid var(--pink)}
 .grid.g1{grid-template-columns:1fr}
+input:not([type]),input[type=text]{width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit}
+.top .wrap{overflow:visible}.top .nav{gap:2px}.top .nav a{padding:8px 9px;font-size:.92rem}
+@media(max-width:1500px){.langsel.hide-sm{display:none}}
+input[type=file]{font:inherit;max-width:100%}

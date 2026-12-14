@@ -41,7 +41,7 @@
   {% endif %}
  </nav>
  <span class="sp"></span>
- <select id="langsel" class="langsel" aria-label="Langue">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>{% endfor %}</select>
+ <select id="langsel" class="langsel {{ 'hide-sm' if me }}" aria-label="Langue">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>{% endfor %}</select>
  <button id="themebtn" class="themebtn" type="button" aria-label="{{ _('Mode sombre') }}">◐</button>
  {% if me %}
   <a href="/notifications" class="themebtn" style="text-decoration:none">🔔{% if unread_notif %}<span class="badge-n">{{ unread_notif }}</span>{% endif %}</a>
