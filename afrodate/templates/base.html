@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="/static/img/icon-192.png">
 {% block head %}{% endblock %}
 <script src="/static/js/theme.js"></script>
-<link rel="stylesheet" href="/static/css/app.css">
+<link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
 <meta property="og:title" content="{{ self.title() }}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{ site_name }}">
@@ -28,7 +28,7 @@
 {% if me %}
 <div class="shell" id="shell">
 <aside class="side" id="side" aria-label="{{ _('Navigation') }}">
- <div class="side-top"><a class="logo" href="/me"><svg class="logoheart" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F51B68" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.6 4.8 6.1 4.8c2 0 3.4 1.1 3.9 2.3.5-1.2 1.9-2.3 3.9-2.3 3.5 0 5.2 3.6 3.7 7C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg><span>Afro<b>Date</b></span></a>
+ <div class="side-top"><a class="logo" href="/me"><svg class="logoheart" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F51B68" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.6 4.8 6.1 4.8c2 0 3.4 1.1 3.9 2.3.5-1.2 1.9-2.3 3.9-2.3 3.5 0 5.2 3.6 3.7 7C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg><span>Afro<b>Date</b></span></a>
   <button type="button" class="side-collapse" id="sidecollapse" aria-label="{{ _('Réduire le menu') }}">{{ ic('left') }}</button></div>
  <a class="side-user" href="/me/profile">
   <span class="avatar xl">{% if me['main_photo'] %}<img src="/media/p/{{ me['main_photo'] }}" alt="">{% else %}<b>{{ me['display_name'][:1] }}</b>{% endif %}{% if is_vip %}<i class="crown" title="VIP">👑</i>{% endif %}</span>
@@ -127,7 +127,7 @@
  <p class="small center" style="margin-top:22px">© AfroDate — {{ _("Tous droits réservés") }}<br>Developed by <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a> — nexaserve.io</p>
 </div></footer>
 {% endif %}
-<script src="/static/js/app.js" defer></script>
+<script src="/static/js/app.js?v={{ asset_v }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
