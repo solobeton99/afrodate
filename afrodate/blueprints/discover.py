@@ -144,7 +144,7 @@ def like(uid):
     me = g.user
     throttle("like", 120, 3600, per="user")
     t = q1("SELECT * FROM users WHERE id=? AND status='active'", (uid,))
-    if not t or uid == me["id"] or q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (me["id"], uid, uid, me["id"])):
+    if not t or uid == me["id"] or q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (me["id"], uid, uid, me["id"])) or (t["is_synthetic"] or 0) != (me["is_synthetic"] or 0):
         abort(404)
     kind = "super" if request.form.get("super") else "like"
     if request.form.get("undo"):
@@ -238,6 +238,6 @@ def report():
        (g.user["id"], tt, tid, (request.form.get("reason") or "autre")[:60], (request.form.get("detail") or "")[:2000], now()))
     if tt == "user":
         n = val("SELECT COUNT(DISTINCT reporter_id) FROM reports WHERE target_type='user' AND target_id=? AND status='open'", (tid,))
-        ex("UPDATE users SET risk_score=MAX(risk_score, ?) WHERE id=?", (n * 10, tid))
+        ex("UPDATE users SET risk_score=CASE WHEN COALESCE(risk_score,0) > ? THEN risk_score ELSE ? END WHERE id=?", (n * 10, n * 10, tid))  # portable SQLite/MySQL (MAX(a,b) n'existe pas en MySQL)
     flash(_("Signalement transmis à la modération. Merci."), "ok")
     return redirect(request.referrer or url_for("me.dashboard"))

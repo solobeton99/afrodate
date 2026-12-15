@@ -12,6 +12,12 @@ from ..db import ex, now, parse_dt, q, q1, setting, setting_int, val
 from . import wallet
 
 # ------------------------------------------------------------------- profils
+def sim_wall(a_id, b_id):
+    """Isolation du laboratoire : un compte synthétique et un vrai membre ne peuvent jamais interagir."""
+    r = q("SELECT id, COALESCE(is_synthetic,0) s FROM users WHERE id IN (?,?)", (a_id, b_id))
+    return len(r) == 2 and r[0]["s"] != r[1]["s"]
+
+
 def age_of(birthdate):
     try:
         b = datetime.strptime(birthdate, "%Y-%m-%d").date()
@@ -236,7 +242,7 @@ def with_utm(url, c, placement, click_id):
 
 
 def ad_stats(cid=None):
-    where, a = ("WHERE campaign_id=?", (cid,)) if cid else ("", ())
+    where, a = ("WHERE campaign_id=? AND COALESCE(click_id,'') NOT LIKE 'sim-%'", (cid,)) if cid else ("WHERE COALESCE(click_id,'') NOT LIKE 'sim-%'", ())
     rows = q(f"SELECT campaign_id, kind, COUNT(*) n, COALESCE(SUM(value_xaf),0) v FROM ad_events {where} GROUP BY campaign_id, kind", a)
     out = {}
     for r in rows:

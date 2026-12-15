@@ -1,0 +1,3 @@
+{% extends "admin/base.html" %}{% block admin %}<h2>Conversation fictive #{{ c['id'] }}</h2><p class="small muted">Profils synthétiques uniquement — aucune conversation de vrais membres n'est accessible ici. <a href="/admin/simlab/?c={{ cid }}">← retour</a></p>
+<div class="card mb small">Résumé évolutif : {{ c['summary'] or '—' }} · état : {{ c['state'] }}</div>
+<div class="card">{% for m in msgs %}<div class="mb"><b>{{ m['display_name'] }}</b> <span class="small muted">{{ m['created_at'] }}{% if m['flagged'] %} · 🚩 signalé automatiquement{% endif %}</span><div>{{ m['body'] }}</div></div>{% endfor %}</div>{% endblock %}

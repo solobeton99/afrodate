@@ -110,6 +110,15 @@ CREATE TABLE IF NOT EXISTS testimonials(id INTEGER PRIMARY KEY, user_id INTEGER,
 CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY, event_id INTEGER, user_id INTEGER, qty INTEGER DEFAULT 1, price_xaf INTEGER DEFAULT 0, code TEXT UNIQUE, status TEXT DEFAULT 'valid', paid_coins INTEGER DEFAULT 0, checked_in_at TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS event_invites(event_id INTEGER, user_id INTEGER, invited_by INTEGER, status TEXT DEFAULT 'sent', created_at TEXT, PRIMARY KEY(event_id, user_id));
 CREATE TABLE IF NOT EXISTS user_cards(id INTEGER PRIMARY KEY, from_id INTEGER, to_id INTEGER, kind TEXT, body TEXT, style TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS sim_campaigns(id INTEGER PRIMARY KEY, name TEXT, status TEXT DEFAULT 'draft', seed INTEGER DEFAULT 1, config TEXT, sim_clock TEXT, created_at TEXT, started_at TEXT, ended_at TEXT, cost_usd REAL DEFAULT 0, note TEXT, report TEXT);
+CREATE TABLE IF NOT EXISTS sim_personas(id INTEGER PRIMARY KEY, campaign_id INTEGER, user_id INTEGER UNIQUE, idx INTEGER, archetype TEXT, region TEXT, lang TEXT, tz INTEGER DEFAULT 0, traits TEXT, UNIQUE(campaign_id, idx));
+CREATE TABLE IF NOT EXISTS sim_tasks(id INTEGER PRIMARY KEY, campaign_id INTEGER, persona_id INTEGER, agent TEXT, action TEXT, run_at TEXT, status TEXT DEFAULT 'pending', idem TEXT UNIQUE, payload TEXT, result TEXT, attempts INTEGER DEFAULT 0, latency_ms INTEGER DEFAULT 0, created_at TEXT, done_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_sim_tasks_due ON sim_tasks(campaign_id, status, run_at);
+CREATE TABLE IF NOT EXISTS sim_log(id INTEGER PRIMARY KEY, campaign_id INTEGER, persona_id INTEGER, agent TEXT, action TEXT, ok INTEGER DEFAULT 1, status_code INTEGER DEFAULT 0, latency_ms INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0, sim_at TEXT, detail TEXT, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_sim_log_c ON sim_log(campaign_id, created_at);
+CREATE TABLE IF NOT EXISTS sim_conv(id INTEGER PRIMARY KEY, campaign_id INTEGER, a_id INTEGER, b_id INTEGER, summary TEXT, state TEXT DEFAULT 'new', msgs INTEGER DEFAULT 0, last_at TEXT, UNIQUE(campaign_id, a_id, b_id));
+CREATE TABLE IF NOT EXISTS sim_anomalies(id INTEGER PRIMARY KEY, campaign_id INTEGER, scenario TEXT, kind TEXT DEFAULT 'investigate', severity TEXT DEFAULT 'medium', expected TEXT, observed TEXT, steps TEXT, seed INTEGER, code_version TEXT, logs TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS sim_results(id INTEGER PRIMARY KEY, campaign_id INTEGER, scenario TEXT, status TEXT, detail TEXT, duration_ms INTEGER DEFAULT 0, code_version TEXT, created_at TEXT);
 """
 
 
@@ -188,7 +197,8 @@ MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "a
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0"),
               ("users", "community", "TEXT"), ("users", "distance_ok", "INTEGER DEFAULT 0"), ("users", "travel_country", "TEXT"),
               ("events", "lang", "TEXT"), ("speed_sessions", "lang", "TEXT"),
-              ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER"), ("users", "extra", "LONGTEXT"), ("photos", "is_main", "INTEGER DEFAULT 0"), ("photos", "reason", "TEXT"), ("photos", "decided_at", "TEXT")]
+              ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER"), ("users", "extra", "LONGTEXT"), ("photos", "is_main", "INTEGER DEFAULT 0"), ("photos", "reason", "TEXT"), ("photos", "decided_at", "TEXT"),
+              ("users", "is_synthetic", "INTEGER DEFAULT 0"), ("users", "sim_campaign", "INTEGER")]
 
 
 def _decl(d):

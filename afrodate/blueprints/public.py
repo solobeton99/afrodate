@@ -55,7 +55,7 @@ def seo_page(slug):
         abort(404)
     c = q1("SELECT * FROM countries WHERE slug=?", (slug,))
     # Chiffres réels uniquement ; masqués si zéro (pas de faux compteurs).
-    n = val("SELECT COUNT(*) FROM users WHERE status='active' AND country_res=?", (c["code"],)) if c else 0
+    n = val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND status='active' AND country_res=?", (c["code"],)) if c else 0
     return render_template("seo_page.html", p=p, n=n, others=q("SELECT slug,title FROM seo_pages WHERE active=1 AND slug!=? LIMIT 8", (slug,)))
 
 

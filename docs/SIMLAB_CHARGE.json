@@ -1,0 +1,51 @@
+[
+  {
+    "sessions": 10,
+    "requetes": 141,
+    "erreurs_http": 0,
+    "taux_erreur": 0.0,
+    "debit_req_s": 4.7,
+    "p50_ms": 31.0,
+    "p95_ms": 63.0,
+    "p99_ms": 140.0,
+    "cpu_max_pct": 41.2,
+    "ram_max_pct": 8.8
+  },
+  {
+    "sessions": 50,
+    "requetes": 767,
+    "erreurs_http": 1,
+    "taux_erreur": 0.0013,
+    "debit_req_s": 25.6,
+    "p50_ms": 32.0,
+    "p95_ms": 86.0,
+    "p99_ms": 200.0,
+    "cpu_max_pct": 45.1,
+    "ram_max_pct": 9.1
+  },
+  {
+    "sessions": 100,
+    "requetes": 1515,
+    "erreurs_http": 3,
+    "taux_erreur": 0.002,
+    "debit_req_s": 50.5,
+    "p50_ms": 50.0,
+    "p95_ms": 180.0,
+    "p99_ms": 270.0,
+    "cpu_max_pct": 78.9,
+    "ram_max_pct": 9.3
+  },
+  {
+    "sessions": 250,
+    "requetes": 2490,
+    "erreurs_http": 16,
+    "taux_erreur": 0.0064,
+    "debit_req_s": 81.4,
+    "p50_ms": 970.0,
+    "p95_ms": 1600.0,
+    "p99_ms": 1800.0,
+    "cpu_max_pct": 100.0,
+    "ram_max_pct": 9.7,
+    "saturation": true
+  }
+]

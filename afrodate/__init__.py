@@ -55,6 +55,7 @@ def create_app(test_config=None):
         OPENROUTER_API_KEY=os.environ.get("OPENROUTER_API_KEY", ""), SMS_PROVIDER=os.environ.get("SMS_PROVIDER", "log"),
         VAPID_PUBLIC_KEY=os.environ.get("VAPID_PUBLIC_KEY", ""), VAPID_PRIVATE_KEY=os.environ.get("VAPID_PRIVATE_KEY", ""),
         FACE_PROVIDER=os.environ.get("FACE_PROVIDER", "manual"),
+        APP_ENV=os.environ.get("APP_ENV", ""), SIMLAB_ENABLED=os.environ.get("SIMLAB_ENABLED", "0") == "1", SIMLAB_KEY=os.environ.get("SIMLAB_KEY", ""),
         MAX_CONTENT_LENGTH=12 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30,
@@ -70,6 +71,8 @@ def create_app(test_config=None):
     app.teardown_appcontext(close_db)
 
     from .blueprints import register_all
+    from .simlab.guard import startup_check
+    startup_check(app)
     register_all(app)
     _hooks(app)
     _cli(app)
@@ -295,6 +298,9 @@ def _ad_slot(placement):
 
 
 def _cli(app):
+    from .simlab.cli import register as _simlab_cli
+    _simlab_cli(app)
+
     @app.cli.command("db-check")
     def db_check():
         """Affiche le moteur utilisé et vérifie la connexion."""

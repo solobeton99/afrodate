@@ -48,9 +48,9 @@ def api_auth(scope="read"):
 # ----------------------------------------------------------------- données (partagées)
 def d_stats(_=None):
     return dict(
-        users=val("SELECT COUNT(*) FROM users WHERE status!='deleted'"), new_24h=val("SELECT COUNT(*) FROM users WHERE created_at>?", (now(delta_days=-1),)),
-        active_7d=val("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_days=-7),)), online_now=val("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_minutes=-5),)),
-        verified=val("SELECT COUNT(*) FROM users WHERE photo_verified=1 OR identity_verified=1"), messages_24h=val("SELECT COUNT(*) FROM messages WHERE created_at>?", (now(delta_days=-1),)),
+        users=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND status!='deleted'"), new_24h=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND created_at>?", (now(delta_days=-1),)),
+        active_7d=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_days=-7),)), online_now=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_minutes=-5),)),
+        verified=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND (photo_verified=1 OR identity_verified=1)"), messages_24h=val("SELECT COUNT(*) FROM messages WHERE created_at>?", (now(delta_days=-1),)),
         gifts_24h=val("SELECT COUNT(*) FROM gift_sends WHERE created_at>?", (now(delta_days=-1),)),
         recharges_30d_xaf=val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE status='success' AND purpose='coins' AND created_at>?", (now(delta_days=-30),)),
         pending=dict(photos=val("SELECT COUNT(*) FROM photos WHERE status='pending'"), verifications=val("SELECT COUNT(*) FROM verifications WHERE status='pending'"), reports=val("SELECT COUNT(*) FROM reports WHERE status='open'"), withdrawals=val("SELECT COUNT(*) FROM withdrawals WHERE status='pending'")),
@@ -59,7 +59,7 @@ def d_stats(_=None):
 
 def d_new_users(a):
     return [dict(id=r["id"], name=r["display_name"], country=r["country_res"], status=r["status"], created_at=r["created_at"], phone_verified=bool(r["phone_verified"]), photo_verified=bool(r["photo_verified"]), identity_verified=bool(r["identity_verified"]))
-            for r in q("SELECT * FROM users WHERE status!='deleted' ORDER BY id DESC LIMIT ?", (min(int((a or {}).get("limit", 20)), 100),))]
+            for r in q("SELECT * FROM users WHERE COALESCE(is_synthetic,0)=0 AND status!='deleted' ORDER BY id DESC LIMIT ?", (min(int((a or {}).get("limit", 20)), 100),))]
 
 
 def d_reports(a):

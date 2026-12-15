@@ -18,7 +18,8 @@ def coins_for_xaf(xaf):
 
 
 def _blocked(a, b):
-    return bool(q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (a, b, b, a)))
+    from ..services.core import sim_wall
+    return bool(q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (a, b, b, a))) or sim_wall(a, b)
 
 
 # ------------------------------------------------------------------- portefeuille

@@ -49,7 +49,8 @@ def visible_filter(viewer):
     """Clause SQL commune : profils découvrables par `viewer`."""
     return ("u.status='active' AND u.invisible=0 AND u.id!=? AND u.birthdate IS NOT NULL "
             "AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) AND u.id NOT IN (SELECT user_id FROM blocks WHERE blocked_id=?) "
-            "AND (u.email IS NULL OR u.email NOT LIKE '%@demo.afrodate.org' OR ? LIKE '%@demo.afrodate.org')", [viewer["id"]] * 3 + [viewer["email"] or ""])
+            "AND (u.email IS NULL OR u.email NOT LIKE '%@demo.afrodate.org' OR ? LIKE '%@demo.afrodate.org') "
+            "AND COALESCE(u.is_synthetic,0)=?", [viewer["id"]] * 3 + [viewer["email"] or "", viewer["is_synthetic"] or 0])
 
 
 def gender_clause(viewer):
@@ -189,7 +190,7 @@ def photo_delete(pid):
 @login_required
 def profile(uid):
     u = q1("SELECT * FROM users WHERE id=? AND status IN ('active','paused')", (uid,))
-    if not u or q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (g.user["id"], uid, uid, g.user["id"])):
+    if not u or q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (g.user["id"], uid, uid, g.user["id"])) or (u["is_synthetic"] or 0) != (g.user["is_synthetic"] or 0):
         abort(404)
     me_id = g.user["id"]
     if uid != me_id:

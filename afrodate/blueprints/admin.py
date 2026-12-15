@@ -96,13 +96,13 @@ def _gate():
 def dashboard():
     c = lambda s, a=(): val(s, a)
     d = dict(
-        users=c("SELECT COUNT(*) FROM users WHERE status!='deleted'"), new24=c("SELECT COUNT(*) FROM users WHERE created_at>?", (now(delta_days=-1),)),
-        active7=c("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_days=-7),)), verified=c("SELECT COUNT(*) FROM users WHERE photo_verified=1 OR identity_verified=1"),
+        users=c("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND status!='deleted'"), new24=c("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND created_at>?", (now(delta_days=-1),)),
+        active7=c("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_days=-7),)), verified=c("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND (photo_verified=1 OR identity_verified=1)"),
         verif_pending=c("SELECT COUNT(*) FROM verifications WHERE status='pending'"), reports=c("SELECT COUNT(*) FROM reports WHERE status='open'"), appeals=c("SELECT COUNT(*) FROM appeals WHERE status='open'"),
         wd_pending=c("SELECT COUNT(*) FROM withdrawals WHERE status='pending'"), posts_pending=c("SELECT COUNT(*) FROM posts WHERE status='pending'"),
         events_pending=c("SELECT COUNT(*) FROM events WHERE status='pending'"), ann_pending=c("SELECT COUNT(*) FROM announcements WHERE status='pending'"),
         camp_pending=c("SELECT COUNT(*) FROM campaigns WHERE status IN ('paid','pending')"), payout_pending=c("SELECT COUNT(*) FROM payout_accounts WHERE verified=0"),
-        errors=c("SELECT COUNT(*) FROM error_log WHERE created_at>?", (now(delta_days=-1),)), online=c("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_minutes=-5),)),
+        errors=c("SELECT COUNT(*) FROM error_log WHERE created_at>?", (now(delta_days=-1),)), online=c("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_minutes=-5),)),
     )
     return render_template("admin/dashboard.html", d=d, mode=payments.mode(), live=payments.live_allowed())
 
@@ -165,6 +165,8 @@ def _csv(name, rows):
 def users():
     term = (request.args.get("q") or "").strip()
     sql, a = "SELECT * FROM users WHERE 1=1", []
+    if request.args.get("synthetic") != "1":  # comptes du laboratoire masqués par défaut
+        sql += " AND COALESCE(is_synthetic,0)=0"
     if term:
         sql += " AND (display_name LIKE ? OR email LIKE ? OR phone LIKE ? OR id=?)"
         a += [f"%{term}%", f"%{term}%", f"%{term}%", term if term.isdigit() else -1]
@@ -527,19 +529,19 @@ def analytics():
     aud = {k: vis(v) for k, v in periods.items()}
     top = lambda col: q(f"SELECT COALESCE({col},'inconnu') k, COUNT(*) n FROM pageviews WHERE created_at>? GROUP BY k ORDER BY n DESC LIMIT 8", (now(delta_days=-30),))
     daily = q("SELECT substr(created_at,1,10) d, COUNT(*) n, COUNT(DISTINCT vid) u FROM pageviews WHERE created_at>? GROUP BY d ORDER BY d", (now(delta_days=-14),))
-    signups30 = val("SELECT COUNT(*) FROM users WHERE created_at>?", (d30 := now(delta_days=-30),))
+    signups30 = val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND created_at>?", (d30 := now(delta_days=-30),))
     uniq30 = aud["30 jours"][1]
     eng = dict(
-        signups=signups30, completed=val("SELECT COUNT(*) FROM users WHERE main_photo IS NOT NULL AND bio IS NOT NULL AND bio!='' AND status='active'"),
-        active=val("SELECT COUNT(*) FROM users WHERE last_seen>? AND status='active'", (now(delta_days=-7),)), verified=val("SELECT COUNT(*) FROM users WHERE phone_verified=1 OR photo_verified=1 OR identity_verified=1"),
+        signups=signups30, completed=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND main_photo IS NOT NULL AND bio IS NOT NULL AND bio!='' AND status='active'"),
+        active=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>? AND status='active'", (now(delta_days=-7),)), verified=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND (phone_verified=1 OR photo_verified=1 OR identity_verified=1)"),
         messages=val("SELECT COUNT(*) FROM messages WHERE created_at>?", (d30,)), matches=val("SELECT COUNT(*) FROM likes a JOIN likes b ON a.from_id=b.to_id AND a.to_id=b.from_id WHERE a.from_id<a.to_id"),
         gifts=val("SELECT COUNT(*) FROM gift_sends WHERE created_at>?", (d30,)), conv_visit=round(100 * signups30 / uniq30, 1) if uniq30 else 0,
         conv_active=round(100 * val("SELECT COUNT(DISTINCT u.id) FROM users u WHERE u.created_at>? AND (EXISTS(SELECT 1 FROM messages WHERE sender_id=u.id) OR EXISTS(SELECT 1 FROM likes WHERE from_id=u.id))", (d30,)) / signups30, 1) if signups30 else 0,
         feedback=val("SELECT COUNT(*) FROM reports WHERE target_type='support' AND created_at>?", (d30,)),
     )
     def retention(days):
-        cohort = val("SELECT COUNT(*) FROM users WHERE created_at<=?", (now(delta_days=-days),))
-        back = val("SELECT COUNT(*) FROM users WHERE created_at<=? AND last_seen>=DATE_ADD(created_at, INTERVAL ? DAY)", (now(delta_days=-days), days)) if is_mysql() else val("SELECT COUNT(*) FROM users WHERE created_at<=? AND last_seen>=datetime(created_at, ?)", (now(delta_days=-days), f"+{days} days"))
+        cohort = val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND created_at<=?", (now(delta_days=-days),))
+        back = val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND created_at<=? AND last_seen>=DATE_ADD(created_at, INTERVAL ? DAY)", (now(delta_days=-days), days)) if is_mysql() else val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND created_at<=? AND last_seen>=datetime(created_at, ?)", (now(delta_days=-days), f"+{days} days"))
         return (round(100 * back / cohort, 1) if cohort else None), cohort
     ret = {f"J{d}": retention(d) for d in (1, 7, 30)}
     st = ad_stats()
@@ -553,7 +555,7 @@ def analytics():
         return _csv("analytics-journalier", [{"jour": d["d"], "pages_vues": d["n"], "visiteurs_uniques": d["u"]} for d in daily])
     return render_template("admin/analytics.html", aud=aud, countries=top("country"), devices=top("device"), browsers=top("browser"), sources=top("source"), utms=top("utm"),
                            daily=daily, eng=eng, ret=ret, camps=camps, af=af, af_country=af_country,
-                           online=val("SELECT COUNT(*) FROM users WHERE last_seen>?", (now(delta_minutes=-5),)))
+                           online=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_minutes=-5),)))
 
 
 # ------------------------------------------------------------------- réglages
