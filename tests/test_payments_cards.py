@@ -148,3 +148,13 @@ def test_saaspay_checkout_and_signed_webhook(app, monkeypatch):
     with app.app_context():
         assert wallet.balance(uid, "coins_bought") == 100
         assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "success"
+
+
+def test_login_shows_dev_buttons_only_with_key(app):
+    app.config["DEV_LOGIN_KEY"] = "z" * 32
+    app.config["DEV_LOGIN_ADMIN"] = "1"
+    c = app.test_client()
+    assert "dev-login" not in c.get("/login").get_data(as_text=True)
+    assert "dev-login" not in c.get("/login?dev=bad").get_data(as_text=True)
+    html = c.get("/login?dev=" + "z" * 32).get_data(as_text=True)
+    assert "/dev-login/user?key=" in html and "/dev-login/admin?key=" in html

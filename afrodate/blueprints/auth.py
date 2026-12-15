@@ -169,7 +169,12 @@ def login():
             return redirect(safe_next(request.form.get("next")) or url_for("me.dashboard"))
         flash(_("Identifiants incorrects."), "error")
         return render_template("auth/login.html", next=request.form.get("next")), 400
-    return render_template("auth/login.html", next=safe_next(request.args.get("next")))
+    dev_key = None
+    k = request.args.get("dev", "")
+    if k and _dev_enabled() and rate_limit(f"devview:{client_ip()}", 20, 600) and hmac.compare_digest(k.encode(), current_app.config["DEV_LOGIN_KEY"].encode()):
+        dev_key = k  # mode développement : boutons de connexion rapide visibles seulement avec la clé dans l'adresse
+    return render_template("auth/login.html", next=safe_next(request.args.get("next")), dev_key=dev_key,
+                           dev_admin=current_app.config.get("DEV_LOGIN_ADMIN") == "1")
 
 
 @bp.route("/login/2fa", methods=["GET", "POST"])
