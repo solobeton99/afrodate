@@ -16,14 +16,7 @@ def best_lang():
         return g.user["lang"]
     if session.get("lang") in CODES:
         return session["lang"]
-    al = request.headers.get("Accept-Language", "")
-    for part in al.split(","):
-        c = part.split(";")[0].strip()
-        if c in CODES:
-            return c
-        base = c.split("-")[0]
-        if base in CODES:
-            return base
+    # Français par défaut : la langue du navigateur n'est plus utilisée, seul le choix explicite compte.
     return "fr"
 
 
