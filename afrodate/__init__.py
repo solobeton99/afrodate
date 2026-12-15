@@ -16,9 +16,25 @@ from .security import check_csrf, csrf_token, has_perm, sha
 _schema_ready = set()
 
 
+def _load_dotenv(path):
+    """Charge .env (CLE=valeur) sans dépendance ; les variables déjà définies par l'hébergeur restent prioritaires."""
+    try:
+        for line in open(path, encoding="utf8"):
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                    v = v[1:-1]
+                os.environ.setdefault(k.strip(), v)
+    except OSError:
+        pass
+
+
 def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _load_dotenv(os.path.join(root, ".env"))
     inst = os.path.join(root, "instance")
     os.makedirs(inst, exist_ok=True)
     app.config.update(
@@ -39,6 +55,8 @@ def create_app(test_config=None):
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30,
     )
+    from .dbmysql import settings_from_env
+    app.config["MYSQL"] = settings_from_env(os.environ)
     if test_config:
         app.config.update(test_config)
     app.config["SESSION_COOKIE_SECURE"] = app.config["BASE_URL"].startswith("https")
@@ -271,6 +289,14 @@ def _ad_slot(placement):
 
 
 def _cli(app):
+    @app.cli.command("db-check")
+    def db_check():
+        """Affiche le moteur utilisé et vérifie la connexion."""
+        from .db import q, is_mysql
+        with app.app_context():
+            n = len(q("SHOW TABLES")) if is_mysql() else len(q("SELECT name FROM sqlite_master WHERE type='table'"))
+            click.echo(f"Moteur : {'MySQL/MariaDB' if is_mysql() else 'SQLite'} — {n} tables")
+
     @app.cli.command("init-db")
     def _init():
         ensure_schema(app)

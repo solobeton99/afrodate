@@ -11,7 +11,7 @@ from datetime import datetime
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, url_for)
 
-from ..db import audit, ex, flag, get_db, now, q, q1, set_setting, setting, setting_int, val, tx
+from ..db import audit, ex, flag, get_db, is_mysql, now, q, q1, set_setting, setting, setting_int, val, tx
 from ..security import _fernet, decrypt, has_perm, needs, sha
 from ..services import notify, payments, wallet
 from ..services.core import ad_stats, grant_badge, refresh_badges, revoke_badge, user_badges
@@ -516,7 +516,7 @@ def analytics():
     )
     def retention(days):
         cohort = val("SELECT COUNT(*) FROM users WHERE created_at<=?", (now(delta_days=-days),))
-        back = val("SELECT COUNT(*) FROM users WHERE created_at<=? AND last_seen>=datetime(created_at, ?)", (now(delta_days=-days), f"+{days} days"))
+        back = val("SELECT COUNT(*) FROM users WHERE created_at<=? AND last_seen>=DATE_ADD(created_at, INTERVAL ? DAY)", (now(delta_days=-days), days)) if is_mysql() else val("SELECT COUNT(*) FROM users WHERE created_at<=? AND last_seen>=datetime(created_at, ?)", (now(delta_days=-days), f"+{days} days"))
         return (round(100 * back / cohort, 1) if cohort else None), cohort
     ret = {f"J{d}": retention(d) for d in (1, 7, 30)}
     st = ad_stats()
@@ -635,16 +635,51 @@ def _backup_dir():
 
 
 def make_backup():
-    name = f"afrodate-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.sqlite3"
+    ext = "sql" if is_mysql() else "sqlite3"
+    name = f"afrodate-{datetime.utcnow().strftime('%Y%m%d-%H%M%S')}.{ext}"
     dst = os.path.join(_backup_dir(), name)
-    src = sqlite3.connect(current_app.config["DATABASE"])
-    out = sqlite3.connect(dst)
-    src.backup(out)
-    out.close()
-    src.close()
+    if is_mysql():
+        _dump_mysql(dst)
+    else:
+        src = sqlite3.connect(current_app.config["DATABASE"])
+        out = sqlite3.connect(dst)
+        src.backup(out)
+        out.close()
+        src.close()
     for old in sorted(os.listdir(_backup_dir()))[:-14]:
         os.remove(os.path.join(_backup_dir(), old))
     return dst
+
+
+def _dump_mysql(dst):
+    """Sauvegarde logique (INSERT) sans dépendre de mysqldump, restaurable avec : mysql base < fichier.sql"""
+    db = get_db()
+    with open(dst, "w", encoding="utf8") as f:
+        f.write("SET FOREIGN_KEY_CHECKS=0;\nSET NAMES utf8mb4;\n")
+        for t in [r[0] for r in db.execute("SHOW TABLES").fetchall()]:
+            create = db.execute(f"SHOW CREATE TABLE `{t}`").fetchone()[1]
+            f.write(f"DROP TABLE IF EXISTS `{t}`;\n{create};\n")
+            cur = db.execute(f"SELECT * FROM `{t}`")
+            while True:
+                rows = cur._c.fetchmany(500)
+                if not rows:
+                    break
+                cols = ",".join(f"`{c}`" for c in rows[0].keys())
+                vals = []
+                for r in rows:
+                    vals.append("(" + ",".join(_sqlval(db, v) for v in r.values()) + ")")
+                f.write(f"INSERT INTO `{t}`({cols}) VALUES\n" + ",\n".join(vals) + ";\n")
+        f.write("SET FOREIGN_KEY_CHECKS=1;\n")
+
+
+def _sqlval(db, v):
+    if v is None:
+        return "NULL"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, bytes):
+        return "0x" + v.hex()
+    return db.conn.escape(str(v))
 
 
 @bp.route("/backup", methods=["POST"])

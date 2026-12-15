@@ -34,10 +34,26 @@ def test_admin_filters_broadcast_backup_restore(app, make_user):
     with app.app_context():
         dst = make_backup()
         n = val("SELECT COUNT(*) FROM users")
-    con = sqlite3.connect(dst)
-    assert con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == n
-    assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-    con.close()
+    if dst.endswith(".sql"):  # MySQL : restauration réelle dans une base vierge puis comparaison
+        import pymysql
+        from afrodate.dbmysql import settings_from_env
+        c = settings_from_env(os.environ)
+        con = pymysql.connect(host=c["host"], port=c["port"], user=c["user"], password=c["password"], autocommit=True)
+        cur = con.cursor()
+        cur.execute("DROP DATABASE IF EXISTS restore_check")
+        cur.execute("CREATE DATABASE restore_check CHARACTER SET utf8mb4")
+        cur.execute("USE restore_check")
+        for stmt in [x for x in open(dst, encoding="utf8").read().split(";\n") if x.strip()]:
+            cur.execute(stmt)
+        cur.execute("SELECT COUNT(*) FROM users")
+        assert cur.fetchone()[0] == n
+        cur.execute("DROP DATABASE restore_check")
+        con.close()
+    else:
+        con = sqlite3.connect(dst)
+        assert con.execute("SELECT COUNT(*) FROM users").fetchone()[0] == n
+        assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        con.close()
     # tâche planifiée : ne plante pas et la sauvegarde reste récente
     from afrodate.blueprints.admin import run_jobs
     with app.app_context():

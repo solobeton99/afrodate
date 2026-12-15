@@ -3,7 +3,7 @@
 Buckets : coins_bought, coins_promo, cash_pending, cash_available, cash_blocked, cash_withdrawn.
 Le solde est toujours SUM(ledger.amount) ; aucune colonne de solde modifiable à la main.
 """
-from ..db import now, q, q1, val, ex, tx, setting_int, setting, get_db
+from ..db import now, q, q1, val, ex, tx, setting_int, setting, get_db, lock_user
 
 COIN_BUCKETS = ("coins_bought", "coins_promo")
 CASH_BUCKETS = ("cash_pending", "cash_available", "cash_blocked", "cash_withdrawn")
@@ -40,6 +40,7 @@ def spend_coins(uid, amount, ref_type, ref_id, idem, note=""):
     if amount <= 0:
         raise ValueError("amount")
     with tx() as db:
+        lock_user(db, uid)
         if db.execute("SELECT 1 FROM ledger WHERE idem=?", (idem + ":b",)).fetchone() or db.execute("SELECT 1 FROM ledger WHERE idem=?", (idem + ":p",)).fetchone():
             # rejeu : retrouver la répartition d'origine
             p = db.execute("SELECT COALESCE(-amount,0) FROM ledger WHERE idem=?", (idem + ":p",)).fetchone()

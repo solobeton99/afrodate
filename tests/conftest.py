@@ -8,8 +8,24 @@ from afrodate import create_app
 from afrodate.db import ex, q1, now
 
 
+def _reset_mysql():
+    """Tests sur MySQL/MariaDB (TEST_MYSQL=1 + variables MYSQL_*) : base vidée avant chaque test."""
+    import pymysql
+    from afrodate.dbmysql import settings_from_env
+    c = settings_from_env(os.environ)
+    con = pymysql.connect(host=c["host"], port=c["port"], user=c["user"], password=c["password"], database=c["database"], autocommit=True)
+    cur = con.cursor()
+    cur.execute("SET FOREIGN_KEY_CHECKS=0")
+    cur.execute("SHOW TABLES")
+    for (t,) in cur.fetchall():
+        cur.execute(f"DROP TABLE `{t}`")
+    con.close()
+
+
 @pytest.fixture()
 def app(tmp_path):
+    if os.environ.get("TEST_MYSQL"):
+        _reset_mysql()
     a = create_app({"TESTING": True, "DATABASE": str(tmp_path / "t.sqlite3"), "UPLOAD_DIR": str(tmp_path / "up"), "SECRET_KEY": "test-secret", "OTP_ECHO": True})
     os.makedirs(a.config["UPLOAD_DIR"], exist_ok=True)
     return a

@@ -11,7 +11,7 @@ import urllib.request
 
 from flask import current_app, url_for
 
-from ..db import ex, now, q, q1, setting, tx, val, audit, get_db
+from ..db import is_mysql, ex, now, q, q1, setting, tx, val, audit, get_db
 from . import wallet
 
 
@@ -84,7 +84,7 @@ def settle(pid, status, provider_ref=None, raw=None):
     """Transition idempotente. 'success' crédite exactement une fois (clé d'idempotence pay:<id>)."""
     assert status in ("success", "failed", "cancelled", "refunded")
     with tx() as db:
-        p = db.execute("SELECT * FROM payments WHERE id=?", (pid,)).fetchone()
+        p = db.execute("SELECT * FROM payments WHERE id=?" + (" FOR UPDATE" if is_mysql() else ""), (pid,)).fetchone()
         if not p:
             return None
         if p["status"] in ("success", "refunded") and status != "refunded":

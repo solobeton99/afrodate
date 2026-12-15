@@ -124,7 +124,14 @@ def parse_dt(s):
         return None
 
 
+def is_mysql():
+    return bool(current_app.config.get("MYSQL"))
+
+
 def get_db():
+    if "db" not in g and current_app.config.get("MYSQL"):
+        from .dbmysql import MyConn
+        g.db = MyConn(current_app.config["MYSQL"])
     if "db" not in g:
         g.db = sqlite3.connect(current_app.config["DATABASE"], timeout=20, isolation_level=None)
         g.db.row_factory = sqlite3.Row
@@ -164,10 +171,16 @@ def tx():
     db.execute("BEGIN IMMEDIATE")
     try:
         yield db
-        db.execute("COMMIT")
+        db.execute("COMMIT") if not is_mysql() else db.commit()
     except BaseException:
-        db.execute("ROLLBACK")
+        db.execute("ROLLBACK") if not is_mysql() else db.rollback()
         raise
+
+
+def lock_user(db, uid):
+    """MySQL : verrou de ligne sur le membre (équivalent du verrou d'écriture global de SQLite) pour les opérations d'argent."""
+    if is_mysql():
+        db.execute("SELECT id FROM users WHERE id=? FOR UPDATE", (uid,))
 
 
 MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "accepted", "INTEGER DEFAULT 0"), ("events", "invite_only", "INTEGER DEFAULT 0"),
@@ -175,12 +188,16 @@ MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "a
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0")]
 
 
+def _decl(d):
+    return d.replace("INTEGER", "BIGINT").replace("TEXT", "VARCHAR(255)") if is_mysql() else d
+
+
 def migrate(db):
     """Ajoute les colonnes manquantes aux bases créées par une version précédente."""
     for table, col, decl in MIGRATIONS:
-        cols = [r[1] for r in db.execute(f"PRAGMA table_info({table})").fetchall()]
+        cols = db.columns(table) if is_mysql() else [r[1] for r in db.execute(f"PRAGMA table_info({table})").fetchall()]
         if cols and col not in cols:
-            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {_decl(decl)}")
 
 
 def init_db():

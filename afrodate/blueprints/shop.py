@@ -3,7 +3,7 @@ import re
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
-from ..db import audit, ex, flag, now, q, q1, setting, setting_int, tx, val
+from ..db import lock_user, audit, ex, flag, now, q, q1, setting, setting_int, tx, val
 from ..i18n import _
 from ..security import login_required, norm_phone, scam_signal, throttle
 from ..services import notify, payments, wallet
@@ -362,6 +362,7 @@ def withdraw():
     comm, net = wallet.commission(gross)
     wallet.release_due(u["id"])
     with tx() as db:
+        lock_user(db, u["id"])
         avail = db.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE user_id=? AND bucket='cash_available'", (u["id"],)).fetchone()[0]
         if avail < gross:
             db.execute("SELECT 1")
