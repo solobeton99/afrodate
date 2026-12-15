@@ -12,7 +12,7 @@ from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, re
 from PIL import Image, ImageDraw, ImageFont
 
 from ..db import audit, ex, flag, now, q, q1, setting, setting_int, val
-from ..i18n import _
+from ..i18n import CODES, _
 from ..security import login_required, save_image, scam_signal, throttle
 from ..services import notify, payments, wallet
 from ..services.core import AIError, ad_stats, ai_run, age_of
@@ -121,7 +121,11 @@ def events():
                 (SELECT 1 FROM tickets t WHERE t.event_id=e.id AND t.user_id=? AND t.status='valid') has_ticket FROM events e
                 WHERE e.status='approved' AND e.starts_at>=? AND ((e.public=1 AND e.invite_only=0) OR e.organizer_id=? OR e.id IN (SELECT event_id FROM event_rsvps WHERE user_id=?)
                 OR e.id IN (SELECT event_id FROM event_invites WHERE user_id=?))
-                ORDER BY e.starts_at""", (g.user["id"], g.user["id"], now(delta_days=-1), g.user["id"], g.user["id"], g.user["id"]))
+                """ + (" AND e.country=?" if request.args.get("country") else "") + (" AND LOWER(e.city) LIKE ?" if request.args.get("city") else "")
+             + (" AND e.lang=?" if request.args.get("lang") else "") + " ORDER BY e.starts_at",
+             [g.user["id"], g.user["id"], now(delta_days=-1), g.user["id"], g.user["id"], g.user["id"]]
+             + ([request.args["country"]] if request.args.get("country") else []) + ([f"%{request.args['city'].lower()}%"] if request.args.get("city") else [])
+             + ([request.args["lang"]] if request.args.get("lang") else []))
     return render_template("community/events.html", rows=rows, mine=q("SELECT * FROM events WHERE organizer_id=? ORDER BY id DESC", (g.user["id"],)))
 
 
@@ -134,9 +138,9 @@ def event_new():
         flash(_("Titre et date requis."), "error")
         return redirect(url_for("community.events"))
     link = f.get("pay_link") or ""
-    ex("INSERT INTO events(organizer_id,title,descr,kind,city,country,starts_at,price_xaf,capacity,public,pay_link,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?, 'pending', ?)",
+    ex("INSERT INTO events(organizer_id,title,descr,kind,city,country,starts_at,price_xaf,capacity,public,pay_link,lang,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'pending', ?)",
        (g.user["id"], f["title"][:100], (f.get("descr") or "")[:1500], f.get("kind", "meetup"), (f.get("city") or "")[:60], f.get("country"), f["starts_at"].replace("T", " ") + ":00" if len(f["starts_at"]) == 16 else f["starts_at"],
-        f.get("price_xaf", type=int) or 0, f.get("capacity", type=int) or 0, 0 if f.get("private") else 1, link if link.startswith("https://") else None, now()))
+        f.get("price_xaf", type=int) or 0, f.get("capacity", type=int) or 0, 0 if f.get("private") else 1, link if link.startswith("https://") else None, f.get("lang") if f.get("lang") in CODES else None, now()))
     flash(_("Événement soumis : il sera publié après validation."), "ok")
     return redirect(url_for("community.events"))
 

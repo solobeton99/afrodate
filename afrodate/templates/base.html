@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>{% block title %}{{ site_name }} — {{ _("L'amour n'a pas de prix. Les rencontres non plus.") }}{% endblock %}</title>
+<title>{% block title %}{{ site_name }} — {{ _("L'amour sans frontières.") }}{% endblock %}</title>
 <meta name="description" content="{% block meta %}{{ _("Rencontrez l'amour en Afrique et dans la diaspora. Inscription, recherche et messagerie 100 % gratuites.") }}{% endblock %}">
 <meta name="csrf" content="{{ csrf_token() }}">
 <meta name="theme-color" content="#43091F">
@@ -58,7 +58,7 @@
 </main>
 <footer class="foot"><div class="wrap">
  <div class="cols">
-  <div><div class="logo">Afro<b>Date</b></div><p>{{ _("L'amour n'a pas de prix. Les rencontres non plus.") }}</p>
+  <div><div class="logo">Afro<b>Date</b></div><p>{{ _("L'amour sans frontières.") }}</p>
    <div class="row" style="gap:10px">{% for k, n in [('facebook','Facebook'),('instagram','Instagram'),('x','X'),('telegram','Telegram'),('tiktok','TikTok')] %}{% set u = setting('social.' ~ k) %}{% if u and u.startswith('https://') %}<a href="{{ u }}" rel="noopener me" target="_blank">{{ n }}</a>{% endif %}{% endfor %}</div>
    <select class="langsel" aria-label="Langue" style="margin-top:10px">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>{% endfor %}</select></div>
   <div><strong>{{ _("AfroDate") }}</strong><ul><li><a href="/page/about">{{ _("À propos d'AfroDate") }}</a></li><li><a href="/how">{{ _("Comment ça marche") }}</a></li><li><a href="/rencontres">{{ _("Rencontres par pays") }}</a></li><li><a href="/blog">{{ _("Blog") }}</a></li><li><a href="/testimonials">{{ _("Témoignages") }}</a></li><li><a href="{{ setting('afroly.url', 'https://afroly.org') }}?utm_source=afrodate&utm_medium=footer&utm_campaign=decouvrir" rel="noopener" target="_blank">{{ _("Découvrir Afroly.org") }}</a></li></ul></div>

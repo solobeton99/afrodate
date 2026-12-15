@@ -121,8 +121,8 @@ def convert_schema(schema):
 class Cur:
     def __init__(self, cur):
         self._c = cur
-        self.lastrowid = cur.lastrowid
-        self.rowcount = cur.rowcount
+        self.lastrowid = getattr(cur, "lastrowid", None)  # absent sur un curseur neuf (PyMySQL >= 1.2)
+        self.rowcount = getattr(cur, "rowcount", -1)
 
     def fetchone(self):
         r = self._c.fetchone()

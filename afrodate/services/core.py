@@ -21,6 +21,9 @@ def age_of(birthdate):
     return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
 
 
+COMMUNITIES = [("african", "Africain(e) du continent"), ("afro_american", "Afro-américain(e)"), ("afro_brazilian", "Afro-brésilien(ne)"),
+               ("afro_caribbean", "Afro-caribéen(ne)"), ("afro_latino", "Afro-latino(a)"), ("afro_european", "Afro-européen(ne)"), ("other", "Autre")]
+COMMUNITY_LABEL = dict(COMMUNITIES)
 PROFILE_FIELDS = ["display_name", "birthdate", "gender", "seeking", "country_origin", "country_res", "city", "profession",
                   "education", "marital", "languages", "height", "interests", "bio", "goal", "main_photo"]
 

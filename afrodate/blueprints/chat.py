@@ -44,7 +44,7 @@ def index():
     archived = tab == "archives"
     rows = q("""SELECT other, MAX(id) mid FROM (
                   SELECT recipient_id other, id FROM messages WHERE sender_id=? AND deleted_sender=0 AND deleted_all=0
-                  UNION ALL SELECT sender_id other, id FROM messages WHERE recipient_id=? AND deleted_all=0) GROUP BY other ORDER BY mid DESC""", (me, me))
+                  UNION ALL SELECT sender_id other, id FROM messages WHERE recipient_id=? AND deleted_all=0) t GROUP BY other ORDER BY mid DESC""", (me, me))
     convs, n_requests = [], 0
     for r in rows:
         u = q1("SELECT * FROM users WHERE id=?", (r["other"],))
@@ -154,7 +154,7 @@ def _send(me, other):
     if flagged:
         ex("INSERT INTO reports(reporter_id,target_type,target_id,reason,detail,created_at) VALUES(0,'message',?,?,?,?)", (mid, "scam_signal", "Signal automatique : demande d'argent suspecte", now()))
     # notification (une seule en attente par conversation, pour ne pas spammer)
-    if not q1("SELECT 1 FROM notifications WHERE user_id=? AND kind='message' AND read=0 AND link=?", (uid, f"/messages/{me['id']}")):
+    if not q1("SELECT 1 FROM notifications WHERE user_id=? AND kind='message' AND `read`=0 AND link=?", (uid, f"/messages/{me['id']}")):
         notify.send(uid, "message", name=me["display_name"], link=f"/messages/{me['id']}")
     return _resp({"ok": True, "id": mid}, 200, redirect_to=url_for("chat.thread", uid=uid))
 

@@ -27,6 +27,12 @@ def search_users(viewer, a, page=1):
 
     if a.get("country"):
         add("u.country_res=?", a["country"])
+    if a.get("travel"):  # mode voyage : résidents du pays visité + membres qui prévoient d'y aller
+        add("(u.country_res=? OR u.travel_country=?)", a["travel"], a["travel"])
+    if a.get("community"):
+        add("u.community=?", a["community"])
+    if a.get("distance") == "1":
+        add("u.distance_ok=1")
     if a.get("city"):
         add("LOWER(u.city) LIKE ?", f"%{a['city'].lower()}%")
     for key, lo in (("age_min", True), ("age_max", False)):

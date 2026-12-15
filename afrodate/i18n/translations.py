@@ -806,3 +806,46 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     TR.setdefault(_l, {})
     for _k, _v in _NEW.items():
         TR[_l].setdefault(_k, _v[_i])
+
+
+# --- Positionnement mondial : slogans par langue, communautés, mode voyage (ordre : en, pt, es, ar, sw) ---
+_GLOBAL = {
+    "L'amour sans frontières.": ("Black Love. No Borders.", "Amor sem fronteiras.", "El amor afro no tiene fronteras.", "الحب بلا حدود", "Mapenzi bila mipaka."),
+    "Rencontrez des célibataires africains et afrodescendants partout dans le monde. Inscription, recherche et messagerie gratuites.": (
+        "Meet Black singles worldwide. Connect, chat and find love for free.",
+        "Conheça solteiros africanos e afrodescendentes em todo o mundo. Inscrição, busca e mensagens grátis.",
+        "Conoce a personas afrodescendientes de todo el mundo. Registro, búsqueda y mensajes gratis.",
+        "تعرّف على عزّاب أفارقة ومن أصول أفريقية في كل أنحاء العالم. التسجيل والبحث والمراسلة مجانًا.",
+        "Kutana na wasio na wapenzi Waafrika na wenye asili ya Kiafrika kote duniani. Usajili, utafutaji na ujumbe ni bure."),
+    "Afrique • Amériques • Europe • Caraïbes • Partout dans le monde": (
+        "Africa • Americas • Europe • Caribbean • Worldwide", "África • Américas • Europa • Caribe • Em todo o mundo",
+        "África • Américas • Europa • Caribe • En todo el mundo", "أفريقيا • الأمريكتان • أوروبا • الكاريبي • حول العالم",
+        "Afrika • Amerika • Ulaya • Karibea • Duniani kote"),
+    "Une communauté. Plusieurs cultures. Des connexions infinies.": (
+        "One community. Many cultures. Endless connections.", "Uma comunidade. Várias culturas. Conexões infinitas.",
+        "Una comunidad. Muchas culturas. Conexiones infinitas.", "مجتمع واحد. ثقافات متعددة. روابط لا حدود لها.",
+        "Jamii moja. Tamaduni nyingi. Miunganisho isiyo na mwisho."),
+    "Communauté culturelle (facultatif)": ("Cultural community (optional)", "Comunidade cultural (opcional)", "Comunidad cultural (opcional)", "المجتمع الثقافي (اختياري)", "Jamii ya kitamaduni (hiari)"),
+    "Communauté": ("Community", "Comunidade", "Comunidad", "المجتمع", "Jamii"),
+    "Africain(e) du continent": ("African (from the continent)", "Africano(a) do continente", "Africano(a) del continente", "أفريقي/ة من القارة", "Mwafrika wa bara"),
+    "Afro-américain(e)": ("African American", "Afro-americano(a)", "Afroestadounidense", "أمريكي/ة من أصل أفريقي", "Mwafrika-Mmarekani"),
+    "Afro-brésilien(ne)": ("Afro-Brazilian", "Afro-brasileiro(a)", "Afrobrasileño(a)", "برازيلي/ة من أصل أفريقي", "Mwafrika-Mbrazili"),
+    "Afro-caribéen(ne)": ("Afro-Caribbean", "Afro-caribenho(a)", "Afrocaribeño(a)", "كاريبي/ة من أصل أفريقي", "Mwafrika-Mkaribea"),
+    "Afro-latino(a)": ("Afro-Latino", "Afro-latino(a)", "Afrolatino(a)", "لاتيني/ة من أصل أفريقي", "Mwafrika-Mlatino"),
+    "Afro-européen(ne)": ("Afro-European", "Afro-europeu(eia)", "Afroeuropeo(a)", "أوروبي/ة من أصل أفريقي", "Mwafrika-Mwulaya"),
+    "Autre": ("Other", "Outra", "Otra", "أخرى", "Nyingine"),
+    "Je prévois de voyager vers (facultatif)": ("I plan to travel to (optional)", "Planeio viajar para (opcional)", "Planeo viajar a (opcional)", "أخطط للسفر إلى (اختياري)", "Ninapanga kusafiri kwenda (hiari)"),
+    "Ouvert(e) aux relations à distance et internationales": ("Open to long-distance and international relationships", "Aberto(a) a relações à distância e internacionais", "Abierto(a) a relaciones a distancia e internacionales", "منفتح/ة على العلاقات عن بُعد والدولية", "Niko wazi kwa mahusiano ya umbali na ya kimataifa"),
+    "Mode voyage (pays)": ("Travel mode (country)", "Modo viagem (país)", "Modo viaje (país)", "وضع السفر (البلد)", "Hali ya safari (nchi)"),
+    "Relations à distance": ("Long distance", "À distância", "A distancia", "عن بُعد", "Umbali"),
+    "Voyage prévu": ("Planned trip", "Viagem prevista", "Viaje previsto", "رحلة مخطَّطة", "Safari iliyopangwa"),
+    "Langue de l'événement": ("Event language", "Idioma do evento", "Idioma del evento", "لغة الفعالية", "Lugha ya tukio"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _GLOBAL.items():
+        TR[_l][_k] = _v[_i]
+TR["pt-BR"].update({
+    "L'amour sans frontières.": "O amor negro não tem fronteiras.",
+    "Rencontrez des célibataires africains et afrodescendants partout dans le monde. Inscription, recherche et messagerie gratuites.": "Conheça pessoas negras de todo o mundo. Encontre o amor gratuitamente.",
+    "Afro-brésilien(ne)": "Afro-brasileiro(a)", "Afro-américain(e)": "Afro-americano(a)", "Afrique • Amériques • Europe • Caraïbes • Partout dans le monde": "África • Américas • Europa • Caribe • Mundo todo",
+})

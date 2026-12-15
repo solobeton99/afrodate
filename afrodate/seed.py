@@ -21,6 +21,13 @@ COUNTRIES = [  # code, nom, slug, devise, indicatif, diaspora
     ("IT", "Italie", "italie", "EUR", "+39", 1), ("CH", "Suisse", "suisse", "CHF", "+41", 1),
     ("BR", "Brésil", "bresil", "BRL", "+55", 1), ("AO", "Angola", "angola", "AOA", "+244", 0),
     ("MZ", "Mozambique", "mozambique", "MZN", "+258", 0),
+    # Diaspora et marchés internationaux (devise d'affichage USD/EUR : à ajuster dans Admin > Devises)
+    ("JM", "Jamaïque", "jamaique", "USD", "+1876", 1), ("HT", "Haïti", "haiti", "USD", "+509", 1),
+    ("MQ", "Martinique", "martinique", "EUR", "+596", 1), ("GP", "Guadeloupe", "guadeloupe", "EUR", "+590", 1),
+    ("DO", "République dominicaine", "republique-dominicaine", "USD", "+1809", 1), ("TT", "Trinité-et-Tobago", "trinite-et-tobago", "USD", "+1868", 1),
+    ("CO", "Colombie", "colombie", "USD", "+57", 1), ("EC", "Équateur", "equateur", "USD", "+593", 1), ("VE", "Venezuela", "venezuela", "USD", "+58", 1),
+    ("NL", "Pays-Bas", "pays-bas", "EUR", "+31", 1), ("AU", "Australie", "australie", "USD", "+61", 1),
+    ("AE", "Émirats arabes unis", "emirats-arabes-unis", "USD", "+971", 1), ("QA", "Qatar", "qatar", "USD", "+974", 1),
 ]
 # Taux INDICATIFS (1 XAF = n unités) — à mettre à jour depuis Admin > Devises.
 CURRENCIES = [("XAF", "FCFA", 1, 0), ("XOF", "FCFA", 1, 0), ("EUR", "€", 0.00152, 2), ("USD", "$", 0.0017, 2), ("GBP", "£", 0.0013, 2),
@@ -65,6 +72,15 @@ BOOSTS = [("boost_1h", "Boost 1 heure", 20, 1, "global", "boost"), ("boost_24h",
           ("card_romantic", "Carte romantique (envoi)", 30, 0, "", "card"), ("gift_custom", "Cadeau personnalisé (envoi)", 150, 0, "", "card")]
 
 COUNTRY_SEO = {
+ "monde": ("Black dating worldwide", "Meet Black and African-descent singles worldwide. Free to join, free to search, free to chat.", "AfroDate connects Black singles across Africa, the Americas, Europe and the Caribbean. Joining, searching and messaging are free. Choose your country and city, then meet people who share your culture, your values and your language."),
+ "etats-unis": ("Black dating in the USA", "Free Black dating site for African American, African and Caribbean singles in the United States. Meet Black singles near you.", "Looking for Black love in the USA? Meet African American, African and Caribbean singles in New York, Atlanta, Houston, Chicago and beyond. Free to join, free to search, free messaging."),
+ "royaume-uni": ("Black dating in the UK", "Black dating UK: meet Black singles in London, Manchester, Birmingham and across the United Kingdom. Free messaging.", "Black singles in London, Manchester, Birmingham or Leeds: create your free profile and meet African, Caribbean and Black British members near you."),
+ "canada": ("Black singles in Canada", "Meet Black singles in Toronto, Montréal, Ottawa and across Canada. Free to join and to chat.", "From Toronto to Montréal, Ottawa to Calgary, meet Black and African-descent singles in Canada. Joining and messaging are free."),
+ "bresil": ("Namoro negro gratuito no Brasil", "Aplicativo de namoro negro: conheça pessoas negras e afrodescendentes em todo o Brasil. Cadastro, busca e mensagens grátis.", "Em São Paulo, Rio de Janeiro, Salvador ou Belo Horizonte: encontre o amor negro. Crie seu perfil grátis e converse com pessoas afrodescendentes do Brasil e do mundo."),
+ "colombie": ("Citas afrodescendientes en Colombia", "Conoce a personas afrodescendientes en Colombia: Cali, Cartagena, Medellín y Bogotá. Registro y mensajes gratis.", "Si buscas el amor afro, conoce a solteros afrocolombianos y de toda la diáspora en Cali, Cartagena, Quibdó, Medellín o Bogotá. Es gratis registrarse, buscar y escribir."),
+ "jamaique": ("Jamaican singles", "Meet Jamaican and Caribbean singles in Kingston, Montego Bay and around the world. Free messaging.", "Kingston, Montego Bay, Spanish Town or the Jamaican diaspora in London, Toronto and New York: meet Jamaican and Caribbean singles for free."),
+ "caraibes": ("Caribbean dating", "Caribbean dating without borders: Jamaica, Haiti, Martinique, Guadeloupe, Dominican Republic, Trinidad. Free to join.", "Meet Caribbean singles from Jamaica, Haiti, Martinique, Guadeloupe, the Dominican Republic and Trinidad, at home or abroad. Joining and messaging are free."),
+ "france": ("Site de rencontre afro gratuit en France", "Rencontres afro et afrodescendantes en France : Paris, Lyon, Marseille, Lille. Inscription et messagerie gratuites.", "Paris, Lyon, Marseille, Lille, Bordeaux : rencontrez des célibataires africains, antillais et afrodescendants en France. Inscription, recherche et messagerie gratuites."),
  "cameroun": ("Rencontres au Cameroun", "Rencontrez des célibataires à Douala, Yaoundé et partout au Cameroun, gratuitement.", "Que vous soyez à Douala, Yaoundé, Bafoussam ou Garoua, AfroDate vous permet de discuter gratuitement avec des célibataires camerounais et de la diaspora."),
  "senegal": ("Rencontres au Sénégal", "Rencontres sérieuses au Sénégal : Dakar, Thiès, Saint-Louis. Messagerie gratuite.", "Dakar, Thiès, Saint-Louis ou Ziguinchor : découvrez des profils sénégalais vérifiés et échangez sans limite."),
  "cote-d-ivoire": ("Rencontres en Côte d'Ivoire", "Célibataires ivoiriens à Abidjan, Bouaké, Yamoussoukro. Inscription gratuite.", "Abidjan, Yamoussoukro, Bouaké ou San-Pédro : créez votre profil et rencontrez des célibataires ivoiriens près de chez vous."),
@@ -151,7 +167,7 @@ def seed_reference():
             ex("""INSERT INTO campaigns(name,owner_type,title,body,url,placements,countries,langs,freq_cap,weight,active,status,utm_campaign,created_at)
                   VALUES(?,'admin',?,?,'https://afroly.org',?,'','',3,1,1,'approved',?,?)""", (name, title, body, PLACEMENTS, utm, now()))
     defaults = {
-        "site.name": "AfroDate", "site.slogan": "L'amour n'a pas de prix. Les rencontres non plus.",
+        "site.name": "AfroDate", "site.slogan": "L'amour sans frontières.",
         "legal.company": "NexaServe Ltd", "legal.company_no": "16706560", "legal.address": "66 Bastable Avenue, IG11 0LF, Londres",
         "legal.contact_email": "", "payments.mode": "sandbox", "payments.live_enabled": "0",
         "cash.coin_value_xaf": "5", "cash.creator_share": "0.5", "cash.hold_days": "7",
@@ -162,6 +178,9 @@ def seed_reference():
     }
     for k, v in defaults.items():
         ex("INSERT OR IGNORE INTO settings(k,v) VALUES(?,?)", (k, v))
+    ex("UPDATE settings SET v=? WHERE k='site.slogan' AND v=?", ("L'amour sans frontières.", "L'amour n'a pas de prix. Les rencontres non plus."))
+    for gname in ("Communauté afro-américaine", "Communauté afro-brésilienne", "Communauté afro-caribéenne", "Communauté afro-latine", "Communauté afro-européenne", "Africains du continent"):
+        ex("INSERT INTO groups(name,kind) SELECT ?, 'culture' WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='culture' AND name=?)", (gname, gname))
     for k, d in (("feature.withdrawals", "Retraits AfroCash (désactivés jusqu'à validation réglementaire)"), ("feature.wa_paid", "Déblocage WhatsApp payant"),
                  ("feature.social", "Réseau social communautaire"), ("feature.events", "Événements"), ("feature.stories", "Stories 24 h"),
                  ("feature.ai", "Fonctionnalités IA"), ("feature.merchant_ads", "Régie publicitaire commerçants"), ("feature.quizzes", "Quiz et compatibilité"),

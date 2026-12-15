@@ -10,7 +10,7 @@ from ..db import audit, ex, now, q, q1, setting, setting_int, val
 from ..i18n import _
 from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
 from ..services import notify, wallet
-from ..services.core import age_of, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
+from ..services.core import COMMUNITY_LABEL, age_of, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
 
 bp = Blueprint("me", __name__)
 
@@ -133,11 +133,13 @@ def profile_edit():
         height = int(h) if (h or "").isdigit() and 120 <= int(h) <= 230 else None
         langs = ",".join(f.getlist("languages"))
         ex("""UPDATE users SET display_name=?, gender=?, seeking=?, country_origin=?, country_res=?, city=?, profession=?, education=?, marital=?, languages=?,
-              religion=?, height=?, interests=?, bio=?, goal=?, diaspora=?, video_url=? WHERE id=?""",
+              religion=?, height=?, interests=?, bio=?, goal=?, diaspora=?, video_url=?, community=?, distance_ok=?, travel_country=? WHERE id=?""",
            ((f.get("display_name") or u["display_name"]).strip()[:40], f.get("gender") or u["gender"], f.get("seeking") or u["seeking"],
             f.get("country_origin"), f.get("country_res"), (f.get("city") or "").strip()[:60], (f.get("profession") or "")[:80], f.get("education"),
             f.get("marital"), langs, (f.get("religion") or "")[:40], height, (f.get("interests") or "")[:300], (f.get("bio") or "")[:800], f.get("goal"),
-            1 if f.get("diaspora") else 0, (f.get("video_url") or "")[:200] if (f.get("video_url") or "").startswith("https://") else None, u["id"]))
+            1 if f.get("diaspora") else 0, (f.get("video_url") or "")[:200] if (f.get("video_url") or "").startswith("https://") else None,
+            f.get("community") if f.get("community") in COMMUNITY_LABEL else None, 1 if f.get("distance_ok") else 0,
+            (f.get("travel_country") or None) if q1("SELECT 1 FROM countries WHERE code=?", (f.get("travel_country"),)) else None, u["id"]))
         p = save_image(request.files.get("photo"))
         if p:
             set_main_photo(u["id"], p)
@@ -407,7 +409,7 @@ def delete_account():
 @login_required
 def notifications():
     rows = q("SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 60", (g.user["id"],))
-    ex("UPDATE notifications SET read=1 WHERE user_id=?", (g.user["id"],))
+    ex("UPDATE notifications SET `read`=1 WHERE user_id=?", (g.user["id"],))
     return render_template("me/notifications.html", rows=rows)
 
 

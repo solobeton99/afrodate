@@ -350,7 +350,11 @@ def _speed_partner(sid, rnd, uid):
 def speed():
     need("feature.speed_dating")
     rows = q("""SELECT s.*, (SELECT COUNT(*) FROM speed_entries e WHERE e.session_id=s.id) n, (SELECT 1 FROM speed_entries e WHERE e.session_id=s.id AND e.user_id=?) joined
-                FROM speed_sessions s WHERE s.status!='cancelled' AND s.starts_at>? ORDER BY s.starts_at""", (g.user["id"], now(delta_days=-1)))
+                FROM speed_sessions s WHERE s.status!='cancelled' AND s.starts_at>?"""
+             + (" AND s.country=?" if request.args.get("country") else "") + (" AND LOWER(s.city) LIKE ?" if request.args.get("city") else "")
+             + (" AND s.lang=?" if request.args.get("lang") else "") + " ORDER BY s.starts_at",
+             [g.user["id"], now(delta_days=-1)] + ([request.args["country"]] if request.args.get("country") else [])
+             + ([f"%{request.args['city'].lower()}%"] if request.args.get("city") else []) + ([request.args["lang"]] if request.args.get("lang") else []))
     return render_template("social/speed.html", rows=[dict(s=s, state=_speed_state(s)[0]) for s in rows])
 
 

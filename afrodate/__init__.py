@@ -182,8 +182,9 @@ def _hooks(app):
         unread_msg = unread_notif = 0
         if g.get("user"):
             unread_msg = q1("SELECT COUNT(*) c FROM messages WHERE recipient_id=? AND read_at IS NULL AND deleted_all=0", (g.user["id"],))["c"]
-            unread_notif = q1("SELECT COUNT(*) c FROM notifications WHERE user_id=? AND read=0", (g.user["id"],))["c"]
-        return dict(_=_, t=_, csrf_token=csrf_token, lang=g.get("lang", "fr"), dir=g.get("dir", "ltr"), LANGS=LANGS,
+            unread_notif = q1("SELECT COUNT(*) c FROM notifications WHERE user_id=? AND `read`=0", (g.user["id"],))["c"]
+        from .services.core import COMMUNITIES, COMMUNITY_LABEL
+        return dict(COMMUNITIES=COMMUNITIES, COMMUNITY_LABEL=COMMUNITY_LABEL, _=_, t=_, csrf_token=csrf_token, lang=g.get("lang", "fr"), dir=g.get("dir", "ltr"), LANGS=LANGS,
                     me=g.get("user"), unread_msg=unread_msg, unread_notif=unread_notif, setting=setting, flag=flag,
                     has_perm=has_perm, ad_slot=_ad_slot, money=money, age_of=_age, fmt=fmt_num, site_name=setting("site.name", "AfroDate"),
                     base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, qs_with=_qs_with, online=_online, boosted=_boosted, ustyle=_ustyle,
