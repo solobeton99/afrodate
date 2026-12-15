@@ -12,7 +12,7 @@
  </div>
 </section>
 {% set c = completion(me) %}
-{% if c < 100 %}<section class="complete"><div class="ring" style="--p:{{ c }}"><b>{{ c }} %</b></div><div class="grow"><strong>{{ _("Complétez votre profil") }}</strong><p>{{ _("Un profil complet reçoit beaucoup plus de réponses.") }}</p><div class="progress"><i style="width:{{ c }}%"></i></div></div><a class="btn" href="/me/profile">{{ _("Compléter mon profil") }} {{ ic('arrow') }}</a><span class="clip">📋</span></section>{% endif %}
+{% if c < 100 %}<section class="complete"><div class="ring" style="--p:{{ c }}"><b>{{ c }} %</b></div><div class="grow"><strong>{{ _("Votre profil est complété à") }} {{ c }} %</strong><p>{{ _("Améliorez vos suggestions et gagnez jusqu'à 100 AfroCoins offerts.") }}</p><div class="progress"><i style="width:{{ c }}%"></i></div></div><a class="btn" href="/me/complete">{{ _("Compléter mon profil") }} {{ ic('arrow') }}</a><span class="clip">📋</span></section>{% endif %}
 {% if not me['phone_verified'] or not me['photo_verified'] %}<div class="card mb"><strong>🛡️ {{ _("Renforcez la confiance") }}</strong><p class="muted">{{ _("Vérifiez votre téléphone, votre photo ou votre identité : gratuit.") }}</p><a class="btn sm" href="/me/verify">{{ _("Vérifier mon profil") }}</a></div>{% endif %}
 {% if pend_gifts %}<div class="card mb"><h3>🎁 {{ _("Cadeaux reçus") }}</h3>{% for g in pend_gifts %}<div class="row between"><span>{{ g['emoji'] }} {{ g['gname'] }} — {{ g['display_name'] }}</span>
  <form method="post" action="/gifts/{{ g['id'] }}/respond" class="row">{{ hidden() }}<button name="act" value="accept" class="btn sm">{{ _("Accepter") }}</button><button name="act" value="refuse" class="btn sm ghost">{{ _("Refuser") }}</button></form></div>{% endfor %}</div>{% endif %}

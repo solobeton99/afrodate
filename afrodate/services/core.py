@@ -29,8 +29,9 @@ PROFILE_FIELDS = ["display_name", "birthdate", "gender", "seeking", "country_ori
 
 
 def completion(u):
-    done = sum(1 for f in PROFILE_FIELDS if u[f] not in (None, "", 0))
-    return int(100 * done / len(PROFILE_FIELDS))
+    """Progression globale « Compléter mon profil » (moyenne des 8 catégories)."""
+    from .profilecomplete import overall
+    return overall(u)
 
 
 def is_online(u):
@@ -48,30 +49,100 @@ def csv_set(s):
     return {x.strip().lower() for x in (s or "").split(",") if x.strip()}
 
 
-def compatibility(a, b):
-    """Score 0-100 : centres d'intérêt, objectif, langues, âge, pays. Pure transparence, aucune donnée sensible."""
-    score, wsum = 0, 0
+def _xget(u):
+    from .profilecomplete import get_x
+    return get_x(u)
+
+
+def _lst(v):
+    return set(v) if isinstance(v, list) else {t for t in (v or "").split(",") if t}
+
+
+def _eq(a, b):
+    return None if not a or not b else (1.0 if a == b else 0.0)
+
+
+def _near(a, b, order):
+    if a not in order or b not in order:
+        return None
+    return max(0.0, 1 - abs(order.index(a) - order.index(b)) / max(1, len(order) - 1))
+
+
+def _avg(vals):
+    vals = [v for v in vals if v is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _kids(a, b):
+    """Souhait d'enfants compatible ? yes/no/maybe."""
+    if not a or not b:
+        return None
+    if "maybe" in (a, b):
+        return 0.6
+    return 1.0 if a == b else 0.0
+
+
+def _in_range(u, other):
+    a = age_of(other["birthdate"])
+    lo, hi = u["pref_age_min"], u["pref_age_max"]
+    if not a or not lo or not hi:
+        return None
+    return 1.0 if lo <= a <= hi else max(0.0, 1 - min(abs(a - lo), abs(a - hi)) / 10)
+
+
+def compat_breakdown(a, b):
+    """Critères de compatibilité (0-100 ou None si non évaluables) + score global.
+    Uniquement les réponses que les DEUX personnes ont renseignées ; estimation, pas une garantie."""
+    xa, xb = _xget(a), _xget(b)
+    ra, rb = _lst(xa.get("relation_types")), _lst(xb.get("relation_types"))
+    intent = None
+    if ra and rb:
+        intent = len(ra & rb) / max(1, min(len(ra), len(rb)))
+    elif a["goal"] and b["goal"]:
+        intent = 1.0 if a["goal"] == b["goal"] else 0.0
+    kids_a = None if xa.get("accept_kids") != "no" or xb.get("has_kids") != "yes" else 0.0
+    kids_b = None if xb.get("accept_kids") != "no" or xa.get("has_kids") != "yes" else 0.0
+    values = _avg([_near(xa.get("religion_importance"), xb.get("religion_importance"), ["very", "little", "none"]),
+                   _kids(xa.get("want_kids"), xb.get("want_kids")), _kids(xa.get("ready_marry"), xb.get("ready_marry")), kids_a, kids_b,
+                   _avg([_eq(a["religion"].strip().lower(), b["religion"].strip().lower()) if a["religion"] and b["religion"] else None])])
     ia, ib = csv_set(a["interests"]), csv_set(b["interests"])
-    if ia and ib:
-        score += 35 * len(ia & ib) / max(1, min(len(ia), len(ib)))
-    wsum += 35
-    if a["goal"] and a["goal"] == b["goal"]:
-        score += 25
-    wsum += 25
-    la, lb = csv_set(a["languages"]), csv_set(b["languages"])
-    if la and lb and la & lb:
-        score += 15
-    wsum += 15
-    aa, ab = age_of(a["birthdate"]), age_of(b["birthdate"])
-    if aa and ab:
-        score += max(0, 15 - abs(aa - ab) * 1.5)
-    wsum += 15
-    if a["country_res"] and a["country_res"] == b["country_res"]:
-        score += 10
-    elif a["diaspora"] and b["diaspora"]:
-        score += 6
-    wsum += 10
-    return int(100 * score / wsum)
+    interests = min(1.0, 1.4 * len(ia & ib) / max(1, min(len(ia), len(ib)))) if ia and ib else None
+    life = _avg([_near(xa.get("smoke"), xb.get("smoke"), ["never", "sometimes", "regular"]), _near(xa.get("alcohol"), xb.get("alcohol"), ["never", "sometimes", "regular"]),
+                 _near(xa.get("sport"), xb.get("sport"), ["often", "sometimes", "never"]), _eq(xa.get("outing"), xb.get("outing")) if "both" not in (xa.get("outing"), xb.get("outing")) else 0.8 if xa.get("outing") and xb.get("outing") else None,
+                 _eq(xa.get("personality"), xb.get("personality"))])
+    mutual = [_in_range(a, b), _in_range(b, a)]
+    for me_, ot in ((a, b), (b, a)):
+        xm = _xget(me_)
+        pc = xm.get("pref_countries") or []
+        if pc and "WORLD" not in pc and ot["country_res"]:
+            mutual.append(1.0 if ot["country_res"] in pc else 0.0)
+        pd = xm.get("pref_distance")
+        if pd == "city" and me_["city"] and ot["city"]:
+            mutual.append(1.0 if me_["city"].lower() == ot["city"].lower() else 0.0)
+        elif pd == "country" and me_["country_res"] and ot["country_res"]:
+            mutual.append(1.0 if me_["country_res"] == ot["country_res"] else 0.0)
+    prefs = _avg(mutual)
+    crit = dict(intent=intent, values=values, interests=interests, life=life, prefs=prefs)
+    W = dict(intent=25, values=20, interests=20, life=15, prefs=20)
+    have = {k: v for k, v in crit.items() if v is not None}
+    if have:
+        score = int(100 * sum(W[k] * v for k, v in have.items()) / sum(W[k] for k in have))
+    else:  # anciens profils : objectif, langues, âge, pays
+        sc, ws = 0, 0
+        la, lb = csv_set(a["languages"]), csv_set(b["languages"])
+        sc += 15 if la and lb and la & lb else 0
+        ws += 15
+        aa, ab = age_of(a["birthdate"]), age_of(b["birthdate"])
+        sc += max(0, 15 - abs(aa - ab) * 1.5) if aa and ab else 0
+        ws += 15
+        sc += 10 if a["country_res"] and a["country_res"] == b["country_res"] else (6 if a["diaspora"] and b["diaspora"] else 0)
+        ws += 10
+        score = int(100 * sc / ws)
+    return dict(score=score, parts={k: (None if v is None else int(round(100 * v))) for k, v in crit.items()})
+
+
+def compatibility(a, b):
+    return compat_breakdown(a, b)["score"]
 
 
 # ------------------------------------------------------------------- badges
@@ -107,8 +178,8 @@ def refresh_badges(uid):
         return
     for flagname, code in (("phone_verified", "phone_verified"), ("photo_verified", "photo_verified"), ("identity_verified", "identity_verified")):
         (grant_badge if u[flagname] else revoke_badge)(uid, code)
-    if completion(u) >= 90:
-        grant_badge(uid, "profile_complete")
+    from .profilecomplete import claim_rewards
+    claim_rewards(uid)
     if u["diaspora"]:
         grant_badge(uid, "diaspora")
     if u["goal"] == "serious":

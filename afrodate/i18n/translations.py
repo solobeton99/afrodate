@@ -922,3 +922,42 @@ _REG = {
 for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _REG.items():
         TR[_l].setdefault(_k, _v[_i])
+
+_CP = {
+    "Améliorez vos suggestions et augmentez vos chances de rencontres compatibles.": ("Improve your suggestions and increase your chances of compatible matches.", "Melhore suas sugestões e aumente suas chances de encontros compatíveis.", "Mejora tus sugerencias y aumenta tus posibilidades de encuentros compatibles.", "حسّن اقتراحاتك وزد فرصك في لقاءات متوافقة.", "Boresha mapendekezo yako na ongeza nafasi za kukutana na watu wanaokufaa."),
+    "Améliorez vos suggestions et gagnez jusqu'à 100 AfroCoins offerts.": ("Improve your suggestions and earn up to 100 free AfroCoins.", "Melhore suas sugestões e ganhe até 100 AfroCoins grátis.", "Mejora tus sugerencias y gana hasta 100 AfroCoins gratis.", "حسّن اقتراحاتك واربح حتى 100 AfroCoins مجانًا.", "Boresha mapendekezo yako na upate hadi AfroCoins 100 bure."),
+    "Besoin d'aide pour écrire ?": ("Need help writing?", "Precisa de ajuda para escrever?", "¿Necesitas ayuda para escribir?", "هل تحتاج مساعدة في الكتابة؟", "Unahitaji msaada wa kuandika?"),
+    "Brouillon proposé dans « Décrivez-vous » (non enregistré tant que vous ne validez pas).": ("Draft proposed in “Describe yourself” (not saved until you confirm).", "Rascunho sugerido em «Descreva-se» (não salvo até você confirmar).", "Borrador propuesto en «Descríbete» (no se guarda hasta que confirmes).", "مسودة مقترحة في «صف نفسك» (لا تُحفظ حتى تؤكد).", "Rasimu imependekezwa katika «Jielezee» (haihifadhiwi hadi uthibitishe)."),
+    "Confidentialité de mon WhatsApp": ("My WhatsApp privacy", "Privacidade do meu WhatsApp", "Privacidad de mi WhatsApp", "خصوصية واتساب الخاص بي", "Faragha ya WhatsApp yangu"),
+    "Déjà ajoutée": ("Already added", "Já adicionada", "Ya añadida", "تمت الإضافة", "Imeshaongezwa"),
+    "Détail de la compatibilité": ("Compatibility details", "Detalhes da compatibilidade", "Detalle de la compatibilidad", "تفاصيل التوافق", "Maelezo ya ulinganifu"),
+    "Enregistrer et continuer": ("Save and continue", "Salvar e continuar", "Guardar y continuar", "حفظ ومتابعة", "Hifadhi na endelea"),
+    "Enregistré.": ("Saved.", "Salvo.", "Guardado.", "تم الحفظ.", "Imehifadhiwa."),
+    "Estimation basée sur les réponses des deux profils, pas une garantie.": ("Estimate based on both profiles' answers, not a guarantee.", "Estimativa baseada nas respostas dos dois perfis, não é uma garantia.", "Estimación basada en las respuestas de ambos perfiles, no una garantía.", "تقدير مبني على إجابات الملفين، وليس ضمانًا.", "Makadirio kulingana na majibu ya wasifu wote wawili, si dhamana."),
+    "L'assistant compose un brouillon à partir de VOS réponses uniquement. Il n'invente rien et vous pouvez tout modifier avant d'enregistrer.": ("The assistant writes a draft from YOUR answers only. It invents nothing and you can edit everything before saving.", "O assistente escreve um rascunho apenas com SUAS respostas. Não inventa nada e você pode editar tudo antes de salvar.", "El asistente redacta un borrador solo con TUS respuestas. No inventa nada y puedes editarlo todo antes de guardar.", "يكتب المساعد مسودة من إجاباتك أنت فقط. لا يخترع شيئًا ويمكنك تعديل كل شيء قبل الحفظ.", "Msaidizi anaandika rasimu kutokana na majibu YAKO tu. Habuni chochote na unaweza kubadilisha kila kitu kabla ya kuhifadhi."),
+    "La vérification d'identité est facultative et n'est jamais nécessaire pour atteindre 100 %. Votre numéro WhatsApp reste privé.": ("Identity verification is optional and never needed to reach 100%. Your WhatsApp number stays private.", "A verificação de identidade é opcional e nunca necessária para chegar a 100%. Seu número de WhatsApp permanece privado.", "La verificación de identidad es opcional y nunca necesaria para llegar al 100 %. Tu número de WhatsApp sigue siendo privado.", "التحقق من الهوية اختياري ولا يلزم أبدًا للوصول إلى 100%. يبقى رقم واتساب خاصًا.", "Uthibitisho wa utambulisho ni hiari na hauhitajiki kufikia 100%. Namba yako ya WhatsApp inabaki siri."),
+    "Les AfroCoins offerts servent uniquement dans l'application et ne sont jamais convertibles en argent. La vérification d'identité n'est jamais exigée pour atteindre 100 %.": ("Free AfroCoins can only be used in the app and are never convertible into cash. Identity verification is never required to reach 100%.", "Os AfroCoins gratuitos só servem no aplicativo e nunca são convertíveis em dinheiro. A verificação de identidade nunca é exigida para chegar a 100%.", "Los AfroCoins gratuitos solo sirven en la aplicación y nunca son convertibles en dinero. Nunca se exige verificar la identidad para llegar al 100 %.", "تُستخدم AfroCoins المجانية داخل التطبيق فقط ولا تُحوَّل إلى نقود أبدًا. لا يُطلب التحقق من الهوية للوصول إلى 100%.", "AfroCoins za bure hutumika ndani ya programu pekee na haziwezi kubadilishwa kuwa pesa. Uthibitisho wa utambulisho haulazimishwi kufikia 100%."),
+    "Mes catégories": ("My categories", "Minhas categorias", "Mis categorías", "فئاتي", "Makundi yangu"),
+    "Photos supplémentaires (10 max)": ("Extra photos (10 max)", "Fotos adicionais (máx. 10)", "Fotos adicionales (máx. 10)", "صور إضافية (10 كحد أقصى)", "Picha za ziada (hadi 10)"),
+    "Plus tard": ("Later", "Mais tarde", "Más tarde", "لاحقًا", "Baadaye"),
+    "Profil complet": ("Complete profile", "Perfil completo", "Perfil completo", "ملف مكتمل", "Wasifu kamili"),
+    "Proposer une présentation": ("Suggest an introduction", "Sugerir uma apresentação", "Proponer una presentación", "اقتراح تقديم", "Pendekeza utambulisho"),
+    "Présentation vidéo (30 à 60 secondes, MP4/WebM, 10 Mo max)": ("Video introduction (30–60 seconds, MP4/WebM, 10 MB max)", "Apresentação em vídeo (30 a 60 segundos, MP4/WebM, máx. 10 MB)", "Presentación en vídeo (30 a 60 segundos, MP4/WebM, máx. 10 MB)", "تقديم بالفيديو (30 إلى 60 ثانية، MP4/WebM، 10 ميغابايت كحد أقصى)", "Utambulisho wa video (sekunde 30 hadi 60, MP4/WebM, MB 10 juu)"),
+    "Présentation vocale (30 secondes)": ("Voice introduction (30 seconds)", "Apresentação por voz (30 segundos)", "Presentación de voz (30 segundos)", "تقديم صوتي (30 ثانية)", "Utambulisho kwa sauti (sekunde 30)"),
+    "Quelques minutes suffisent. Aucune obligation : vous pouvez discuter dès maintenant.": ("A few minutes are enough. No obligation: you can chat right now.", "Poucos minutos bastam. Sem obrigação: você pode conversar agora mesmo.", "Bastan unos minutos. Sin obligación: puedes chatear ahora mismo.", "بضع دقائق تكفي. لا إلزام: يمكنك الدردشة الآن.", "Dakika chache zinatosha. Hakuna lazima: unaweza kuzungumza sasa."),
+    "Vos récompenses": ("Your rewards", "Suas recompensas", "Tus recompensas", "مكافآتك", "Zawadi zako"),
+    "Votre profil est complété à": ("Your profile is completed at", "Seu perfil está completo em", "Tu perfil está completado al", "اكتمل ملفك بنسبة", "Wasifu wako umekamilika kwa"),
+    "Vérifier mon téléphone / mon selfie": ("Verify my phone / my selfie", "Verificar meu telefone / minha selfie", "Verificar mi teléfono / mi selfie", "التحقق من هاتفي / صورتي الشخصية", "Thibitisha simu / selfie yangu"),
+    "facultatif": ("optional", "opcional", "opcional", "اختياري", "hiari"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _CP.items():
+        TR[_l].setdefault(_k, _v[_i])
+
+# libellés du catalogue « Compléter mon profil » : anglais seulement (autres langues : repli sur le français)
+from ..profilespec import EN as _PEN  # noqa: E402
+for _k, _v in _PEN.items():
+    TR["en"].setdefault(_k, _v)
+for _k, _v in (("Photo principale", "Main photo"), ("Au moins une photo supplémentaire", "At least one extra photo"),
+               ("Présentation vocale ou vidéo, ou téléphone / selfie vérifié", "Voice or video introduction, or verified phone / selfie")):
+    TR["en"].setdefault(_k, _v)

@@ -10,7 +10,7 @@ from ..db import audit, ex, now, q, q1, setting, setting_int, val
 from ..i18n import _
 from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
 from ..services import notify, wallet
-from ..services.core import COMMUNITY_LABEL, age_of, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
+from ..services.core import COMMUNITY_LABEL, age_of, compat_breakdown, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
 
 bp = Blueprint("me", __name__)
 
@@ -211,7 +211,7 @@ def profile(uid):
     if wa and wa["status"] == "unlocked" and u["wa_enc"]:
         wa_number = decrypt(u["wa_enc"])  # jamais exposé sans déblocage explicite
     return render_template("profile.html", u=u, photos=photos, priv=priv, n_priv=n_priv, acc=acc, liked=liked, liked_me=liked_me, fav=fav, following=following,
-                           score=compatibility(g.user, u), wa=wa, wa_number=wa_number, badges=user_badges(uid), online=is_online(u), age=age_of(u["birthdate"]))
+                           score=compatibility(g.user, u), cb=(compat_breakdown(g.user, u) if uid != me_id else None), wa=wa, wa_number=wa_number, badges=user_badges(uid), online=is_online(u), age=age_of(u["birthdate"]))
 
 
 @bp.route("/profile/<int:uid>/album", methods=["POST"])

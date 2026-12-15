@@ -188,10 +188,12 @@ MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "a
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0"),
               ("users", "community", "TEXT"), ("users", "distance_ok", "INTEGER DEFAULT 0"), ("users", "travel_country", "TEXT"),
               ("events", "lang", "TEXT"), ("speed_sessions", "lang", "TEXT"),
-              ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER")]
+              ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER"), ("users", "extra", "LONGTEXT")]
 
 
 def _decl(d):
+    if d == "LONGTEXT":  # vrai TEXT sur MySQL (les autres TEXT migrés restent en VARCHAR(255))
+        return "TEXT"
     return d.replace("INTEGER", "BIGINT").replace("TEXT", "VARCHAR(255)") if is_mysql() else d
 
 

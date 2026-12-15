@@ -128,7 +128,7 @@ def register():
             set_main_photo(uid, photo)
         _post_register(uid, email)
         start_session(uid)
-        return redirect(url_for("me.onboarding"))
+        return redirect(url_for("me.dashboard"))
     return render_template("auth/register.html", f={}, start=1)
 
 

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "partials/icons.html" import ic %}
+{% block content %}<div class="cp"><div class="row between wrap"><div><h1>{{ _("Compléter mon profil") }}</h1><p class="muted">{{ _("Quelques minutes suffisent. Aucune obligation : vous pouvez discuter dès maintenant.") }}</p></div><a class="btn ghost" href="/me">{{ _("Plus tard") }}</a></div>
+<section class="cp-top"><div class="ring big" style="--p:{{ total }}"><b>{{ total }} %</b></div>
+<div class="grow"><strong>{{ _("Votre profil est complété à") }} {{ total }} %</strong><p class="muted">{{ _("Améliorez vos suggestions et augmentez vos chances de rencontres compatibles.") }}</p>
+{% if nxt %}<a class="btn" href="/me/complete/{{ nxt }}">{{ _("Continuer") }} →</a>{% else %}<span class="pill ok">🏅 {{ _("Profil complet") }}</span>{% endif %}</div></section>
+<h2 class="sec">🎁 {{ _("Vos récompenses") }}</h2>
+<div class="ladder">{% for r in ladder %}<div class="step {{ 'done' if r.reached }}"><b>{{ r.pct }} %</b><span>+{{ r.amt }} AfroCoins</span>{% if r.reached %}<i>✓</i>{% endif %}</div>{% endfor %}</div>
+<p class="muted small">{{ _("Les AfroCoins offerts servent uniquement dans l'application et ne sont jamais convertibles en argent. La vérification d'identité n'est jamais exigée pour atteindre 100 %.") }}</p>
+<h2 class="sec">{{ _("Mes catégories") }}</h2>
+<div class="cats">{% for s in sections %}{% set p = prog[s.key] %}<a class="cat" href="/me/complete/{{ s.key }}"><span class="ci">{{ s.icon }}</span><div class="grow"><strong>{{ _(s.title) }}</strong><div class="bar"><i style="width:{{ p }}%"></i></div></div><b>{{ p }} %</b></a>{% endfor %}</div>
+</div>{% endblock %}

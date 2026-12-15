@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% macro chip(name, value, label, on, icon='') %}<label class="chip"><input type="checkbox" name="{{ name }}" value="{{ value }}" {{ 'checked' if on }}><span>{{ icon }} {{ _(label) }}</span></label>{% endmacro %}
+{% block content %}<div class="cp narrow"><a class="muted" href="/me/complete">← {{ _("Compléter mon profil") }}</a>
+<div class="row between"><h1>{{ s.icon }} {{ _(s.title) }}</h1><b class="pctb">{{ pct }} %</b></div><p class="muted">{{ _(s.sub) }}</p>
+<form method="post" {% if s.key == 'media' %}enctype="multipart/form-data"{% endif %} class="card">{{ hidden() }}
+{% for f in s.fields %}{% set v = vals[f.name] %}<div class="fld"><label>{{ _(f.label) }}{% if f.opt %} <small class="muted">({{ _("facultatif") }})</small>{% endif %}</label>
+{% if f.kind == 'num' %}<input type="number" name="{{ f.name }}" min="{{ f.min }}" max="{{ f.max }}" value="{{ v or '' }}">
+{% elif f.kind == 'text' %}<input name="{{ f.name }}" maxlength="{{ f.max }}" value="{{ v or '' }}">
+{% elif f.kind == 'area' %}<textarea name="{{ f.name }}" maxlength="{{ f.max }}" rows="3" placeholder="{{ _(f.ph) }}">{% if f.name == 'bio' and suggestion and not v %}{{ suggestion }}{% else %}{{ v or '' }}{% endif %}</textarea>
+{% elif f.kind == 'select' %}<select name="{{ f.name }}"><option value="">—</option>{% for k, l in f.opts %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ _(l) }}</option>{% endfor %}</select>
+{% elif f.kind == 'pills' %}<div class="pills2">{% for k, l in f.opts %}<label><input type="radio" name="{{ f.name }}" value="{{ k }}" {{ 'checked' if v == k }}><span>{{ _(l) }}</span></label>{% endfor %}</div>
+{% elif f.kind in ('multi', 'chips-text') %}<div class="chips">{% for k, l in f.opts %}{{ chip(f.name, k, l, k in v) }}{% endfor %}</div>
+{% elif f.kind == 'chips' %}<div class="chips">{% for k, ico, l in interests %}{{ chip(f.name, k, l, k in v, ico) }}{% endfor %}</div>
+{% elif f.kind == 'langs' %}<div class="chips">{% for l in ['Français','Anglais','Portugais','Espagnol','Arabe','Swahili','Lingala','Wolof','Bambara','Yoruba','Igbo','Hausa','Zoulou','Pidgin','Ewondo','Douala','Bassa'] %}{{ chip(f.name, l, l, l in v) }}{% endfor %}</div>
+{% elif f.kind == 'community' %}<select name="{{ f.name }}"><option value="">—</option>{% for k, l in COMMUNITIES %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ _(l) }}</option>{% endfor %}</select>
+{% elif f.kind == 'agerange' %}<div class="row"><input type="number" name="age_min" min="18" max="99" value="{{ v[0] or 18 }}" style="max-width:90px"> <span>—</span> <input type="number" name="age_max" min="18" max="99" value="{{ v[1] or 99 }}" style="max-width:90px"> <span class="muted">{{ _("ans") }}</span></div>
+{% elif f.kind == 'countries' %}<div class="chips scroll">{{ chip(f.name, 'WORLD', 'Monde entier', 'WORLD' in v, '🌍') }}{% for c in countries() %}{{ chip(f.name, c['code'], c['name'], c['code'] in v) }}{% endfor %}</div>
+{% endif %}</div>{% endfor %}
+{% if s.key == 'presentation' %}<div class="ai"><strong>✨ {{ _("Besoin d'aide pour écrire ?") }}</strong><p class="muted small">{{ _("L'assistant compose un brouillon à partir de VOS réponses uniquement. Il n'invente rien et vous pouvez tout modifier avant d'enregistrer.") }}</p><a class="btn ghost sm" href="/me/complete/presentation?suggest=1">{{ _("Proposer une présentation") }}</a>{% if suggestion %}<p class="muted small">{{ _("Brouillon proposé dans « Décrivez-vous » (non enregistré tant que vous ne validez pas).") }}</p>{% endif %}</div>{% endif %}
+{% if s.key == 'media' %}
+<ul class="checks">{% for i in items %}<li class="{{ 'ok' if i.done }}">{{ '✓' if i.done else '○' }} {{ _(i.label) }}</li>{% endfor %}</ul>
+<div class="fld"><label>{{ _("Photo principale") }}</label><input type="file" name="photo" accept="image/*"></div>
+<div class="fld"><label>{{ _("Photos supplémentaires (10 max)") }}</label><input type="file" name="gallery" accept="image/*" multiple></div>
+<div class="fld"><label>🔒 {{ _("Album privé (visible seulement par les membres que vous autorisez)") }}</label><input type="file" name="private_album" accept="image/*" multiple></div>
+<div class="fld"><label>🎙️ {{ _("Présentation vocale (30 secondes)") }}</label><input type="file" name="voice" accept="audio/*">{% if me['voice_file'] %}<small class="muted">✓ {{ _("Déjà ajoutée") }}</small>{% endif %}</div>
+<div class="fld"><label>🎬 {{ _("Présentation vidéo (30 à 60 secondes, MP4/WebM, 10 Mo max)") }}</label><input type="file" name="video" accept="video/mp4,video/webm">{% if me['video_file'] %}<small class="muted">✓ {{ _("Déjà ajoutée") }}</small>{% endif %}</div>
+<div class="gallery">{% for p in photos %}<div><img src="/media/p/{{ p['file'] }}" alt=""></div>{% endfor %}{% for p, tok in priv %}<div><img src="{{ tok }}" alt="🔒"></div>{% endfor %}</div>
+<div class="trust"><a class="btn ghost sm" href="/me/verify">🛡️ {{ _("Vérifier mon téléphone / mon selfie") }}</a> <a class="btn ghost sm" href="/me/settings">📲 {{ _("Confidentialité de mon WhatsApp") }}</a><p class="muted small">{{ _("La vérification d'identité est facultative et n'est jamais nécessaire pour atteindre 100 %. Votre numéro WhatsApp reste privé.") }}</p></div>
+{% endif %}
+<div class="row mt"><button class="btn" type="submit" name="go" value="stay">{{ _("Enregistrer") }}</button>{% if nxt %}<button class="btn ghost" type="submit" name="go" value="next">{{ _("Enregistrer et continuer") }} →</button>{% endif %}</div></form></div>{% endblock %}

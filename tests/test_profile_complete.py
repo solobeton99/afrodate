@@ -1,0 +1,135 @@
+from afrodate.db import q, q1, val
+from afrodate.services import profilecomplete as pc
+from afrodate.services.core import compat_breakdown, compatibility
+from conftest import csrf_of
+
+
+def _post(c, path, data):
+    tok = csrf_of(c, "/me")
+    return c.post(path, data=dict(csrf_token=tok, **data), follow_redirects=False)
+
+
+def _user(app, uid):
+    with app.app_context():
+        return q1("SELECT * FROM users WHERE id=?", (uid,))
+
+
+def _sp(app, uid, key):
+    with app.app_context():
+        return pc.section_progress(q1("SELECT * FROM users WHERE id=?", (uid,)), key)
+
+
+def _ov(app, uid):
+    with app.app_context():
+        return pc.overall(q1("SELECT * FROM users WHERE id=?", (uid,)))
+
+
+def _coins(app, uid):
+    with app.app_context():
+        return val("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE user_id=? AND bucket='coins_promo' AND ref_type='profile'", (uid,))
+
+
+def test_pages_render_and_start_low(app, make_user):
+    c, uid = make_user("pc1@x.org", "Awa", gender="woman", seeking="man")
+    assert c.get("/me/complete").status_code == 200
+    for k in ("about", "intentions", "family", "lifestyle", "interests", "partner", "presentation", "media"):
+        assert c.get(f"/me/complete/{k}").status_code == 200, k
+    assert c.get("/me/complete/nope").status_code == 404
+    assert c.get("/me").status_code == 200
+
+
+def test_section_save_progress_and_prefill(app, make_user):
+    c, uid = make_user("pc2@x.org", "Kofi")
+    r = _post(c, "/me/complete/family", dict(marital="single", has_kids="no", want_kids="yes", accept_kids="any", ready_marry="maybe"))
+    assert r.status_code == 302
+    u = _user(app, uid)
+    assert u["marital"] == "single"
+    assert _sp(app, uid, "family") == 100
+    assert 'value="single" selected' in c.get("/me/complete/family").get_data(as_text=True)  # prérempli
+    # valeur invalide ignorée
+    _post(c, "/me/complete/lifestyle", dict(smoke="bogus", sport="often"))
+    x = pc.get_x(_user(app, uid))
+    assert "smoke" not in x and x["sport"] == "often"
+
+
+def test_optional_fields_not_required_and_interest_min(app, make_user):
+    c, uid = make_user("pc3@x.org")
+    _post(c, "/me/complete/about", dict(height="175", body="athletic", profession="Ingénieur", education="master", employment="employee", languages=["Français", "Anglais"]))
+    assert _sp(app, uid, "about") == 100  # origines + nationalité facultatives
+    _post(c, "/me/complete/interests", dict(interests=["voyages"]))
+    assert _sp(app, uid, "interests") == 33
+    _post(c, "/me/complete/interests", dict(interests=["voyages", "musique", "danse", "x-evil"]))
+    u = _user(app, uid)
+    assert _sp(app, uid, "interests") == 100 and "x-evil" not in u["interests"]
+
+
+def test_rewards_idempotent_and_cumulative(app, make_user):
+    c, uid = make_user("pc4@x.org")
+    with app.app_context():
+        base = pc.overall(q1("SELECT * FROM users WHERE id=?", (uid,)))
+    # remplir 3 catégories complètes -> au moins le palier 25 %
+    _post(c, "/me/complete/family", dict(marital="single", has_kids="no", want_kids="yes", accept_kids="any", ready_marry="yes"))
+    _post(c, "/me/complete/lifestyle", dict(smoke="never", alcohol="never", sport="often", personality="calm", religion_importance="little", outing="both"))
+    _post(c, "/me/complete/intentions", dict(relation_types=["serious", "marriage"]))
+    pct = _ov(app, uid)
+    assert pct >= 25 and _coins(app, uid) >= 10
+    before = _coins(app, uid)
+    _post(c, "/me/complete/intentions", dict(relation_types=["serious", "marriage"]))  # rejeu
+    assert _coins(app, uid) == before
+    # jamais d'argent : uniquement des coins promo
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM ledger WHERE user_id=? AND ref_type='profile' AND bucket!='coins_promo'", (uid,)) == 0
+
+
+def test_full_profile_gives_100_coins_badge_without_identity(app, make_user):
+    c, uid = make_user("pc5@x.org")
+    _post(c, "/me/complete/about", dict(height="170", body="slim", profession="Prof", education="master", employment="employee", languages=["Français"]))
+    _post(c, "/me/complete/intentions", dict(relation_types=["serious"]))
+    _post(c, "/me/complete/family", dict(marital="single", has_kids="no", want_kids="yes", accept_kids="any", ready_marry="yes"))
+    _post(c, "/me/complete/lifestyle", dict(smoke="never", alcohol="never", sport="often", personality="calm", religion_importance="little", outing="both"))
+    _post(c, "/me/complete/interests", dict(interests=["voyages", "musique", "danse"]))
+    _post(c, "/me/complete/partner", dict(age_min="25", age_max="40", pref_countries=["WORLD"], pref_distance="world", pref_marital=["single"], pref_langs=["Français"],
+                                         pref_ldr="yes", relocate="maybe", intercultural="yes", qualities=["honesty", "humor"]))
+    _post(c, "/me/complete/presentation", dict(bio="Joyeuse et ambitieuse", love_is="Confiance", ideal_partner_text="Sincère"))
+    with app.app_context():
+        from afrodate.db import ex
+        ex("UPDATE users SET main_photo='a.jpg' WHERE id=?", (uid,))
+        ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,'2026-01-01')", (uid, "a.jpg"))
+        ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,'2026-01-01')", (uid, "b.jpg"))
+        ex("UPDATE users SET phone_verified=1 WHERE id=?", (uid,))
+    _post(c, "/me/complete/media", {})
+    u = _user(app, uid)
+    assert not u["identity_verified"] and _ov(app, uid) == 100
+    assert _coins(app, uid) == 100
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM user_badges ub JOIN badges b ON b.id=ub.badge_id WHERE ub.user_id=? AND b.code='profile_complete'", (uid,)) == 1
+
+
+def test_suggest_uses_only_user_answers(app, make_user):
+    c, uid = make_user("pc6@x.org", "Ama")
+    _post(c, "/me/complete/lifestyle", dict(personality="romantic"))
+    h = c.get("/me/complete/presentation?suggest=1").get_data(as_text=True)
+    assert "Ama" in h and "romantique" in h
+    assert not pc.get_x(_user(app, uid)).get("love_is")  # rien enregistré par la simple suggestion
+
+
+def test_compatibility_uses_new_answers_and_stays_bounded(app, make_user):
+    c1, a = make_user("pc7a@x.org", "A")
+    c2, b = make_user("pc7b@x.org", "B", gender="woman", seeking="man")
+    for c in (c1, c2):
+        _post(c, "/me/complete/intentions", dict(relation_types=["marriage"]))
+        _post(c, "/me/complete/lifestyle", dict(smoke="never", alcohol="never", sport="often", personality="calm", religion_importance="very", outing="home"))
+        _post(c, "/me/complete/interests", dict(interests=["voyages", "musique", "danse"]))
+    with app.app_context():
+        ua, ub = q1("SELECT * FROM users WHERE id=?", (a,)), q1("SELECT * FROM users WHERE id=?", (b,))
+        cb = compat_breakdown(ua, ub)
+        assert cb["parts"]["intent"] == 100 and cb["parts"]["interests"] == 100 and cb["parts"]["life"] == 100
+        assert cb["score"] == compatibility(ua, ub) and 0 <= cb["score"] <= 100
+    h = c1.get(f"/profile/{b}").get_data(as_text=True)
+    assert "Détail de la compatibilité" in h
+
+
+def test_register_goes_to_dashboard(client):
+    from conftest import register
+    r = register(client, "reg-pc@x.org", "Zoe")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/me")
