@@ -549,12 +549,8 @@ KNOWN = [
     ("stripe.webhook_secret", "Stripe : secret webhook whsec_… (secret)"),
     ("paypal.enabled", "PayPal actif (1/0)"), ("paypal.env", "PayPal : environnement (sandbox ou live)"), ("paypal.client_id", "PayPal : Client ID"),
     ("paypal.client_secret", "PayPal : Client Secret (secret)"), ("payments.card_currency", "Devise Stripe/PayPal (USD, EUR, GBP, CAD)"),
-    ("saaspay.enabled", "SaaSPay actif (1/0)"), ("saaspay.base_url", "SaaSPay : URL de base"), ("saaspay.api_key", "SaaSPay : clé API (secret)"), ("saaspay.webhook_secret", "SaaSPay : secret webhook (secret)"),
-    ("saaspay.create_path", "SaaSPay : chemin de création"), ("saaspay.payload_template", "SaaSPay : gabarit JSON ({amount_local} {currency} {msisdn} {operator} {reference} {callback_url})"),
-    ("saaspay.auth_header", "SaaSPay : en-tête d'authentification"), ("saaspay.auth_prefix", "SaaSPay : préfixe (ex. 'Bearer ')"), ("saaspay.signature_header", "SaaSPay : en-tête de signature webhook"),
-    ("saaspay.response_ref_key", "SaaSPay : champ réponse = référence"), ("saaspay.response_redirect_key", "SaaSPay : champ réponse = URL de redirection"),
-    ("saaspay.event_ref_key", "SaaSPay : champ webhook = référence"), ("saaspay.event_status_key", "SaaSPay : champ webhook = statut"), ("saaspay.event_id_key", "SaaSPay : champ webhook = id d'événement"),
-    ("saaspay.success_values", "SaaSPay : valeurs de succès"), ("saaspay.failure_values", "SaaSPay : valeurs d'échec"), ("saaspay.operators.default", "Opérateurs par défaut (liste)"),
+    ("saaspay.enabled", "SaaSPay actif (1/0)"), ("saaspay.api_key", "SaaSPay : clé API sk_test_… / sk_live_… (secret, scope PAYIN)"),
+    ("saaspay.webhook_secret", "SaaSPay : secret du webhook (signing_secret, secret)"), ("saaspay.base_url", "SaaSPay : URL de base (laisser vide = automatique selon la clé)"),
 ]
 SECRET_KEYS = {"stripe.secret_key", "stripe.webhook_secret", "paypal.client_secret", "ai.openrouter_key", "publiax.api_key", "saaspay.api_key", "saaspay.webhook_secret"}
 
@@ -793,7 +789,7 @@ def campaigns_stats():
 @needs("*")
 def payment_test(provider):
     """Teste la connexion au prestataire avec les clés enregistrées (aucun paiement, aucun débit)."""
-    if provider not in payments.CARD_PROVIDERS:
+    if provider not in payments.CARD_PROVIDERS + ("saaspay",):
         abort(404)
     try:
         msg = payments.PROVIDERS[provider].test_connection()

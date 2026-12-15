@@ -90,11 +90,13 @@ def test_webhook_valid_signature_settles_once(app, make_user):
         set_setting("saaspay.webhook_secret", "sec", secret=True)
         ex("INSERT INTO payments(user_id,purpose,provider,operator,amount_xaf,currency,amount_local,coins,status,mode,created_at) VALUES(?,'coins','saaspay','MTN',500,'XAF',500,100,'pending','sandbox','2026-01-01')", (uid,))
         pid = q1("SELECT id FROM payments WHERE user_id=?", (uid,))["id"]
-    body = json.dumps({"reference": f"AFD-{pid}", "status": "success", "id": "evt-1"}).encode()
-    sig = hmac.new(b"sec", body, hashlib.sha256).hexdigest()
+    body = json.dumps({"event": "transaction.success", "data": {"id": "tx-1", "amount": "500.00", "currency": "XAF", "metadata": {"payment_id": str(pid)}}}).encode()
+    import time as _t
+    ts = str(int(_t.time()))
+    sig = hmac.new(b"sec", ts.encode() + b"." + body, hashlib.sha256).hexdigest()
     cl = app.test_client()
     for _ in range(2):
-        r = cl.post("/webhooks/saaspay", data=body, content_type="application/json", headers={"X-Signature": sig})
+        r = cl.post("/webhooks/saaspay", data=body, content_type="application/json", headers={"X-Webhook-Signature": sig, "X-Webhook-Timestamp": ts})
         assert r.status_code == 200
     with app.app_context():
         assert wallet.coins(uid) == 100  # crédité une seule fois malgré le rejeu

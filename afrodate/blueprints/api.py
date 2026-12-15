@@ -288,19 +288,28 @@ def saaspay_webhook():
     prov = payments.PROVIDERS["saaspay"]
     valid = prov.verify_webhook(raw, request.headers)
     try:
-        data = json.loads(raw.decode() or "{}")
+        ev = json.loads(raw.decode() or "{}")
     except ValueError:
         return jsonify(error="json"), 400
-    ref, status, evid = prov.parse_event(data)
+    pid, txid, status, evid, data = prov.parse_event(ev)
     ex("INSERT OR IGNORE INTO webhook_events(provider,event_id,valid,body,created_at) VALUES('saaspay',?,?,?,?)", (evid or secrets.token_hex(4), 1 if valid else 0, raw.decode()[:4000], now()))
     if not valid:
         return jsonify(error="signature"), 401
-    p = q1("SELECT * FROM payments WHERE provider='saaspay' AND provider_ref=?", (ref,)) if ref else None
-    if not p and ref and ref.startswith("AFD-") and ref[4:].isdigit():
-        p = q1("SELECT * FROM payments WHERE id=? AND provider='saaspay'", (int(ref[4:]),))
+    p = q1("SELECT * FROM payments WHERE id=? AND provider='saaspay'", (pid,)) if pid else None
+    if not p and (txid or data.get("reference")):
+        p = q1("SELECT * FROM payments WHERE provider='saaspay' AND provider_ref IN (?,?)", (txid, str(data.get("reference") or "-")))
     if not p or not status:
         return jsonify(ok=True, ignored=True)
-    payments.settle(p["id"], status, provider_ref=ref, raw=raw.decode()[:4000])
+    if status == "success":
+        try:
+            ok = abs(float(data.get("amount")) - float(p["amount_local"])) < 0.01 and (data.get("currency") or p["currency"]) == p["currency"]
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:  # montant/devise incohérents : jamais de crédit
+            payments.settle(p["id"], "failed", raw=raw.decode()[:4000])
+            audit(None, "payment.mismatch", p["id"], f"saaspay {data.get('amount')} {data.get('currency')}")
+            return jsonify(ok=True, mismatch=True)
+    payments.settle(p["id"], status, provider_ref=txid or None, raw=raw.decode()[:4000])
     return jsonify(ok=True)
 
 

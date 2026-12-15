@@ -52,7 +52,7 @@ def buy():
         flash(_("Moyen de paiement indisponible."), "error")
         return redirect(url_for("shop.wallet_page"))
     msisdn = payments.validate_msisdn(request.form.get("msisdn"))
-    if prov not in ("sandbox",) + payments.CARD_PROVIDERS and not msisdn:
+    if prov not in ("sandbox", "saaspay") + payments.CARD_PROVIDERS and not msisdn:
         flash(_("Numéro de paiement invalide."), "error")
         return redirect(url_for("shop.wallet_page"))
     try:

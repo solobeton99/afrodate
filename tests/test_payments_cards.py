@@ -118,3 +118,33 @@ def test_paypal_capture(app, monkeypatch):
         assert st == "success"
         payments.settle(p["id"], st); payments.settle(p["id"], st)
         assert wallet.balance(uid, "coins_bought") == 50
+
+
+def test_saaspay_checkout_and_signed_webhook(app, monkeypatch):
+    c = app.test_client()
+    with app.app_context():
+        set_setting("saaspay.enabled", "1"); set_setting("saaspay.api_key", "sk_test_abc", secret=True); set_setting("saaspay.webhook_secret", "sec_w", secret=True)
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('sp@t.io','x','Sp','CM','2026-01-01')")
+        user = q1("SELECT * FROM users WHERE id=?", (uid,))
+        seen = {}
+        def fake(m, u, h=None, d=None, timeout=20):
+            seen.update(m=m, u=u, h=h, d=json.loads(d))
+            return {"id": "sess-uuid", "checkout_url": "https://pay.saspay.me/c/sess"}
+        monkeypatch.setattr(payments, "_http", fake)
+        ex("UPDATE countries SET finance_enabled=1 WHERE code='CM'")
+        assert "saaspay" in [x for x, _l in payments.providers_available("CM")]
+        with app.test_request_context():
+            p, url = payments.create(user, {"price_xaf": 6560, "coins": 100, "bonus": 0}, "saaspay", "", "")
+        assert url == "https://pay.saspay.me/c/sess" or url.endswith("/c/sess")
+        assert seen["u"] == "https://sandbox-api.saspay.me/api/v1/checkout-sessions/" and seen["h"]["Authorization"] == "Bearer sk_test_abc"
+        assert seen["d"]["metadata"]["payment_id"] == str(p["id"]) and seen["d"]["amount"].count(".") == 1
+        ev = {"event": "transaction.success", "data": {"id": "tx1", "reference": "TXN-1", "status": "SUCCESS", "amount": f"{float(p['amount_local']):.2f}", "currency": p["currency"], "metadata": {"payment_id": str(p["id"])}}}
+        raw = json.dumps(ev).encode(); ts = str(int(time.time()))
+        sig = hmac.new(b"sec_w", ts.encode() + b"." + raw, hashlib.sha256).hexdigest()
+    h = {"X-Webhook-Timestamp": ts, "X-Webhook-Signature": sig}
+    assert c.post("/webhooks/saaspay", data=raw, headers={"X-Webhook-Timestamp": ts, "X-Webhook-Signature": "0" * 64}).status_code == 401
+    assert c.post("/webhooks/saaspay", data=raw, headers=h).status_code == 200
+    assert c.post("/webhooks/saaspay", data=raw, headers=h).status_code == 200
+    with app.app_context():
+        assert wallet.balance(uid, "coins_bought") == 100
+        assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "success"

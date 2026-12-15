@@ -47,10 +47,10 @@ def providers_available(country_code):
         out.append(("stripe", "Carte bancaire (Stripe)"))
     if paypal_ok():
         out.append(("paypal", "PayPal"))
-    if setting("saaspay.enabled", "0") == "1":
+    if setting("saaspay.enabled", "0") == "1" and setting("saaspay.api_key", ""):
         c = q1("SELECT active, finance_enabled FROM countries WHERE code=?", (country_code,))
         if c and c["active"] and c["finance_enabled"]:
-            out.append(("saaspay", "Mobile Money (SaaSPay)"))
+            out.append(("saaspay", "Mobile Money / Carte (SaaSPay)"))
     return out
 
 
@@ -71,7 +71,7 @@ def create(user, pack, provider, operator, msisdn, purpose="coins", ref_id=None,
         if provider not in PROVIDERS:
             raise PaymentError("Prestataire inconnu.")
         # Stripe/PayPal : clés de TEST (sk_test_ / sandbox) autorisées ; clés réelles seulement après validation (payments.live_enabled).
-        test_only = provider in CARD_PROVIDERS and PROVIDERS[provider].is_test()
+        test_only = provider in CARD_PROVIDERS + ("saaspay",) and PROVIDERS[provider].is_test()
         if not test_only and not live_allowed():
             raise PaymentError("Les paiements réels ne sont pas activés (validation requise).")
     amount_xaf = amount_xaf if amount_xaf is not None else pack["price_xaf"]
@@ -136,55 +136,65 @@ def refund(pid, admin_id):
     return take
 
 
-# ------------------------------------------------------------ adaptateur SaaSPay
+# ------------------------------------------------------------ adaptateur SaaSPay (d'après https://docs.saspay.me)
 class SaaSPay:
-    def _cfg(self):
-        base = setting("saaspay.base_url", "").rstrip("/")
-        key = setting("saaspay.api_key", "")
-        path = setting("saaspay.create_path", "")
-        if not (base and key and path):
-            raise PaymentError("SaaSPay n'est pas configuré (URL, clé API, chemin de création).")
-        return base, key, path
+    """Checkout hébergé SaaSPay : POST /checkout-sessions/ puis redirection vers checkout_url.
+    Auth : Bearer sk_test_… (test) / sk_live_… (réel). Webhook : X-Webhook-Signature = HMAC-SHA256(secret, f"{timestamp}.{corps brut}")."""
+    DEFAULT_BASE = "https://api.saspay.me/api/v1"
+    SANDBOX_BASE = "https://sandbox-api.saspay.me/api/v1"
+
+    def is_test(self):
+        return (setting("saaspay.api_key", "") or "").startswith("sk_test_")
+
+    def _base(self):
+        custom = setting("saaspay.base_url", "").rstrip("/")
+        if custom:
+            return custom
+        return self.SANDBOX_BASE if self.is_test() else self.DEFAULT_BASE
 
     def create(self, p):
-        base, key, path = self._cfg()
-        tpl = setting("saaspay.payload_template", "")
-        if not tpl:
-            raise PaymentError("Gabarit de requête SaaSPay absent (voir documentation officielle).")
-        repl = {"{amount_local}": p["amount_local"], "{amount_xaf}": p["amount_xaf"], "{currency}": p["currency"], "{msisdn}": p["msisdn"],
-                "{operator}": p["operator"], "{reference}": f"AFD-{p['id']}",
-                "{callback_url}": current_app.config["BASE_URL"] + "/webhooks/saaspay"}
-        body = tpl
-        for k, v in repl.items():
-            body = body.replace(k, str(v).replace('"', ""))
-        hdr = setting("saaspay.auth_header", "Authorization")
-        pref = setting("saaspay.auth_prefix", "Bearer ")
-        req = urllib.request.Request(base + path, data=body.encode(), method="POST",
-                                     headers={"Content-Type": "application/json", hdr: pref + key})
-        try:
-            with urllib.request.urlopen(req, timeout=20) as r:
-                data = json.loads(r.read().decode() or "{}")
-        except Exception as e:
-            raise PaymentError(f"Erreur prestataire : {e}")
-        ref = _dig(data, setting("saaspay.response_ref_key", "reference"))
-        redirect = _dig(data, setting("saaspay.response_redirect_key", "")) if setting("saaspay.response_redirect_key", "") else None
-        return str(ref) if ref else None, redirect
+        key = setting("saaspay.api_key", "")
+        if not key:
+            raise PaymentError("SaaSPay n'est pas configuré (clé API manquante).")
+        u = q1("SELECT * FROM users WHERE id=?", (p["user_id"],))
+        base_url = current_app.config["BASE_URL"]
+        body = {"amount": f"{float(p['amount_local']):.2f}", "currency": p["currency"], "country": (u["country_res"] or "")[:2],
+                "customer_email": u["email"] or f"user{u['id']}@afrodate.org", "customer_name": (u["display_name"] or "Client")[:80],
+                "description": f"AfroCoins x{p['coins']}" if p["coins"] else "AfroDate",
+                "return_url": f"{base_url}/pay/{p['id']}", "metadata": {"payment_id": str(p["id"]), "reference": f"AFD-{p['id']}"}}
+        if u["phone"]:
+            body["customer_phone"] = u["phone"]
+        d = _http("POST", self._base() + "/checkout-sessions/", {"Authorization": "Bearer " + key, "Content-Type": "application/json"}, json.dumps(body).encode())
+        d = d.get("data", d) if isinstance(d.get("data"), dict) else d
+        if not d.get("checkout_url"):
+            raise PaymentError("SaaSPay n'a pas renvoyé d'adresse de paiement.")
+        return str(d.get("id") or ""), d["checkout_url"]
 
-    def verify_webhook(self, raw: bytes, headers):
+    def verify_webhook(self, raw: bytes, headers, tolerance=300):
         secret = setting("saaspay.webhook_secret", "")
-        if not secret:
+        ts = headers.get("X-Webhook-Timestamp", "")
+        sig = (headers.get("X-Webhook-Signature", "") or "").lower()
+        if not secret or not ts.isdigit() or abs(time.time() - int(ts)) > tolerance:
             return False
-        sig = headers.get(setting("saaspay.signature_header", "X-Signature"), "")
-        mac = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-        return hmac.compare_digest(mac, sig.replace("sha256=", "").lower())
+        mac = hmac.new(secret.encode(), ts.encode() + b"." + raw, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(mac, sig)
 
-    def parse_event(self, data):
-        ref = _dig(data, setting("saaspay.event_ref_key", "reference"))
-        st = str(_dig(data, setting("saaspay.event_status_key", "status")) or "").lower()
-        ok = setting("saaspay.success_values", "success,successful,completed,paid").split(",")
-        ko = setting("saaspay.failure_values", "failed,cancelled,canceled,expired,rejected").split(",")
-        status = "success" if st in ok else "failed" if st in ko else None
-        return str(ref) if ref else None, status, str(_dig(data, setting("saaspay.event_id_key", "id")) or ref)
+    def parse_event(self, ev):
+        """-> (payment_id|None, transaction_id, statut|None, id d'événement, data)"""
+        data = ev.get("data") or {}
+        t = ev.get("event", "")
+        status = "success" if t == "transaction.success" else "failed" if t in ("transaction.failed", "transaction.cancelled") else None
+        md = data.get("metadata") or {}
+        pid = md.get("payment_id")
+        pid = int(pid) if str(pid).isdigit() else None
+        return pid, str(data.get("id") or ""), status, f"{t}:{data.get('id')}", data
+
+    def test_connection(self):
+        key = setting("saaspay.api_key", "")
+        if not key:
+            raise PaymentError("SaaSPay : clé API manquante.")
+        _http("GET", self._base() + "/pricing/my-rates/", {"Authorization": "Bearer " + key})
+        return f"SaaSPay OK ({'clé de test' if self.is_test() else 'clé RÉELLE'})"
 
 
 # ------------------------------------------------------------ Stripe et PayPal (clés saisies dans l'admin)
