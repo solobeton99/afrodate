@@ -6,7 +6,10 @@ Les paiements réels restent bloqués tant que `payments.live_enabled` n'est pas
 import hashlib
 import hmac
 import json
+import base64
 import secrets
+import time
+import urllib.parse
 import urllib.request
 
 from flask import current_app, url_for
@@ -40,6 +43,10 @@ def to_local(amount_xaf, cur):
 
 def providers_available(country_code):
     out = [("sandbox", "Mode test (sandbox)")] if mode() == "sandbox" else []
+    if stripe_ok():
+        out.append(("stripe", "Carte bancaire (Stripe)"))
+    if paypal_ok():
+        out.append(("paypal", "PayPal"))
     if setting("saaspay.enabled", "0") == "1":
         c = q1("SELECT active, finance_enabled FROM countries WHERE code=?", (country_code,))
         if c and c["active"] and c["finance_enabled"]:
@@ -61,13 +68,15 @@ def create(user, pack, provider, operator, msisdn, purpose="coins", ref_id=None,
     if provider == "sandbox" and mode() != "sandbox":
         raise PaymentError("Le mode test est désactivé.")
     if provider != "sandbox":
-        if not live_allowed():
-            raise PaymentError("Les paiements réels ne sont pas activés (validation requise).")
         if provider not in PROVIDERS:
             raise PaymentError("Prestataire inconnu.")
+        # Stripe/PayPal : clés de TEST (sk_test_ / sandbox) autorisées ; clés réelles seulement après validation (payments.live_enabled).
+        test_only = provider in CARD_PROVIDERS and PROVIDERS[provider].is_test()
+        if not test_only and not live_allowed():
+            raise PaymentError("Les paiements réels ne sont pas activés (validation requise).")
     amount_xaf = amount_xaf if amount_xaf is not None else pack["price_xaf"]
     coins = coins if coins is not None else (pack["coins"] + pack["bonus"] if pack else 0)
-    cur = currency_for(user["country_res"])
+    cur = card_currency() if provider in CARD_PROVIDERS else currency_for(user["country_res"])
     pid = ex("""INSERT INTO payments(user_id,purpose,ref_id,provider,operator,msisdn,amount_xaf,currency,amount_local,coins,status,mode,idem,created_at,updated_at)
                 VALUES(?,?,?,?,?,?,?,?,?,?, 'pending',?,?,?,?)""",
              (user["id"], purpose, ref_id, provider, operator, msisdn, amount_xaf, cur, to_local(amount_xaf, cur), coins,
@@ -178,6 +187,152 @@ class SaaSPay:
         return str(ref) if ref else None, status, str(_dig(data, setting("saaspay.event_id_key", "id")) or ref)
 
 
+# ------------------------------------------------------------ Stripe et PayPal (clés saisies dans l'admin)
+CARD_PROVIDERS = ("stripe", "paypal")
+
+
+def card_currency():
+    c = (setting("payments.card_currency", "USD") or "USD").upper()
+    return c if c in ("USD", "EUR", "GBP", "CAD") else "USD"
+
+
+def stripe_ok():
+    return setting("stripe.enabled", "0") == "1" and bool(setting("stripe.secret_key", ""))
+
+
+def paypal_ok():
+    return setting("paypal.enabled", "0") == "1" and bool(setting("paypal.client_id", "")) and bool(setting("paypal.client_secret", ""))
+
+
+def _http(method, url, headers=None, data=None, timeout=20):
+    """Appel HTTP JSON (remplaçable dans les tests). Lève PaymentError avec le message du prestataire."""
+    req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            body = json.loads(e.read().decode() or "{}")
+            msg = (body.get("error") or {}).get("message") if isinstance(body.get("error"), dict) else body.get("message") or body.get("error_description")
+        except Exception:
+            msg = None
+        raise PaymentError(f"Erreur prestataire ({e.code}) : {msg or 'refusé'}")
+    except Exception as e:
+        raise PaymentError(f"Erreur prestataire : {e}")
+
+
+def _minor(amount_local, cur):
+    return int(round(float(amount_local) * 100))  # USD/EUR/GBP/CAD : 2 décimales
+
+
+class Stripe:
+    """Stripe Checkout (page hébergée par Stripe : aucune donnée de carte ne passe par AfroDate)."""
+    api = "https://api.stripe.com/v1"
+
+    def is_test(self):
+        return (setting("stripe.secret_key", "") or "").startswith(("sk_test_", "rk_test_"))
+
+    def create(self, p):
+        key = setting("stripe.secret_key", "")
+        if not key:
+            raise PaymentError("Stripe n'est pas configuré.")
+        base = current_app.config["BASE_URL"]
+        cur = p["currency"].lower()
+        form = {"mode": "payment", "success_url": f"{base}/pay/{p['id']}?paid=1", "cancel_url": f"{base}/wallet",
+                "client_reference_id": f"AFD-{p['id']}", "metadata[payment_id]": str(p["id"]),
+                "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": cur,
+                "line_items[0][price_data][unit_amount]": str(_minor(p["amount_local"], cur)),
+                "line_items[0][price_data][product_data][name]": f"AfroCoins x{p['coins']}" if p["coins"] else "AfroDate"}
+        auth = base64.b64encode(f"{key}:".encode()).decode()
+        d = _http("POST", self.api + "/checkout/sessions", {"Authorization": "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded"},
+                  urllib.parse.urlencode(form).encode())
+        if not d.get("url"):
+            raise PaymentError("Stripe n'a pas renvoyé d'adresse de paiement.")
+        return d.get("id"), d["url"]
+
+    def verify_webhook(self, raw: bytes, headers, tolerance=300):
+        secret = setting("stripe.webhook_secret", "")
+        if not secret:
+            return False
+        parts = dict(kv.split("=", 1) for kv in (headers.get("Stripe-Signature", "") or "").split(",") if "=" in kv)
+        t = parts.get("t", "")
+        sigs = [v for k, v in (kv.split("=", 1) for kv in (headers.get("Stripe-Signature", "") or "").split(",") if "=" in kv) if k == "v1"]
+        if not t.isdigit() or abs(time.time() - int(t)) > tolerance:
+            return False
+        mac = hmac.new(secret.encode(), t.encode() + b"." + raw, hashlib.sha256).hexdigest()
+        return any(hmac.compare_digest(mac, s) for s in sigs)
+
+    def parse_event(self, ev):
+        """-> (payment_id, statut, event_id, montant_en_centimes, devise)"""
+        obj = (ev.get("data") or {}).get("object") or {}
+        ref = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("payment_id") or ""
+        pid = int(ref[4:]) if str(ref).startswith("AFD-") and str(ref)[4:].isdigit() else (int(ref) if str(ref).isdigit() else None)
+        t = ev.get("type")
+        status = None
+        if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and obj.get("payment_status") == "paid":
+            status = "success"
+        elif t in ("checkout.session.async_payment_failed", "checkout.session.expired"):
+            status = "failed"
+        return pid, status, ev.get("id"), obj.get("amount_total"), (obj.get("currency") or "").upper()
+
+    def test_connection(self):
+        key = setting("stripe.secret_key", "")
+        auth = base64.b64encode(f"{key}:".encode()).decode()
+        d = _http("GET", self.api + "/balance", {"Authorization": "Basic " + auth})
+        return f"Stripe OK ({'clé de test' if self.is_test() else 'clé RÉELLE'}, livemode={d.get('livemode')})"
+
+
+class PayPal:
+    """PayPal Orders v2 : création de la commande, approbation chez PayPal, capture côté serveur au retour."""
+
+    def _base(self):
+        return "https://api-m.paypal.com" if setting("paypal.env", "sandbox") == "live" else "https://api-m.sandbox.paypal.com"
+
+    def is_test(self):
+        return setting("paypal.env", "sandbox") != "live"
+
+    def _token(self):
+        cid, sec = setting("paypal.client_id", ""), setting("paypal.client_secret", "")
+        if not (cid and sec):
+            raise PaymentError("PayPal n'est pas configuré.")
+        auth = base64.b64encode(f"{cid}:{sec}".encode()).decode()
+        d = _http("POST", self._base() + "/v1/oauth2/token", {"Authorization": "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded"}, b"grant_type=client_credentials")
+        if not d.get("access_token"):
+            raise PaymentError("PayPal : jeton refusé.")
+        return d["access_token"]
+
+    def create(self, p):
+        tok = self._token()
+        base = current_app.config["BASE_URL"]
+        body = {"intent": "CAPTURE",
+                "purchase_units": [{"reference_id": f"AFD-{p['id']}", "custom_id": str(p["id"]), "description": f"AfroCoins x{p['coins']}" if p["coins"] else "AfroDate",
+                                    "amount": {"currency_code": p["currency"], "value": f"{float(p['amount_local']):.2f}"}}],
+                "payment_source": {"paypal": {"experience_context": {"return_url": f"{base}/pay/paypal/return?pid={p['id']}", "cancel_url": f"{base}/wallet",
+                                                                     "user_action": "PAY_NOW", "shipping_preference": "NO_SHIPPING"}}}}
+        d = _http("POST", self._base() + "/v2/checkout/orders", {"Authorization": "Bearer " + tok, "Content-Type": "application/json", "PayPal-Request-Id": f"afd-{p['id']}-{p['idem']}"},
+                  json.dumps(body).encode())
+        link = next((l["href"] for l in d.get("links", []) if l.get("rel") in ("payer-action", "approve")), None)
+        if not (d.get("id") and link):
+            raise PaymentError("PayPal n'a pas renvoyé d'adresse d'approbation.")
+        return d["id"], link
+
+    def capture(self, p):
+        """Capture après retour du client. Retourne 'success' seulement si COMPLETED et montant/devise conformes."""
+        tok = self._token()
+        d = _http("POST", f"{self._base()}/v2/checkout/orders/{p['provider_ref']}/capture", {"Authorization": "Bearer " + tok, "Content-Type": "application/json"}, b"{}")
+        if d.get("status") != "COMPLETED":
+            return "pending", d
+        caps = [c for u in d.get("purchase_units", []) for c in (u.get("payments") or {}).get("captures", [])]
+        ok = any(c.get("status") == "COMPLETED" and c.get("amount", {}).get("currency_code") == p["currency"]
+                 and abs(float(c["amount"]["value"]) - float(p["amount_local"])) < 0.01 for c in caps)
+        return ("success" if ok else "failed"), d
+
+    def test_connection(self):
+        self._token()
+        return f"PayPal OK (environnement {'RÉEL' if not self.is_test() else 'sandbox'})"
+
+
+
 def _dig(data, path):
     cur = data
     for k in (path or "").split("."):
@@ -188,4 +343,4 @@ def _dig(data, path):
     return cur
 
 
-PROVIDERS = {"saaspay": SaaSPay()}
+PROVIDERS = {"saaspay": SaaSPay(), "stripe": Stripe(), "paypal": PayPal()}

@@ -43,6 +43,8 @@ def create_app(test_config=None):
         UPLOAD_DIR=os.environ.get("UPLOAD_DIR") or os.path.join(inst, "uploads"),
         BASE_URL=os.environ.get("BASE_URL", "http://localhost:5000").rstrip("/"),
         OTP_ECHO=os.environ.get("OTP_ECHO", "0") == "1",
+        DEV_LOGIN_KEY=os.environ.get("DEV_LOGIN_KEY", "") if len(os.environ.get("DEV_LOGIN_KEY", "")) >= 24 else "",
+        DEV_LOGIN_ADMIN=os.environ.get("DEV_LOGIN_ADMIN", "0"),
         SMTP_HOST=os.environ.get("SMTP_HOST", ""), SMTP_PORT=int(os.environ.get("SMTP_PORT", "587") or 587),
         SMTP_USER=os.environ.get("SMTP_USER", ""), SMTP_PASSWORD=os.environ.get("SMTP_PASSWORD", ""),
         SMTP_FROM=os.environ.get("SMTP_FROM", "AfroDate <no-reply@afrodate.org>"),
@@ -315,6 +317,14 @@ def _cli(app):
             ex("INSERT INTO users(email,password_hash,display_name,role,email_verified,terms_at,referral_code,created_at,lang) VALUES(?,?,?,?,1,?,?,?,'fr')",
                (email.lower(), generate_password_hash(password), "Admin", "admin", now(), secrets.token_hex(4), now()))
         click.echo("Admin prêt.")
+
+    @app.cli.command("create-demo")
+    def _demo():
+        """Crée le compte utilisateur de démo et l'admin de démo (utilisés par /dev-login/<user|admin>?key=...)."""
+        from .blueprints.auth import ensure_demo_accounts
+        ensure_schema(app)
+        ensure_demo_accounts()
+        click.echo("Comptes de démo prêts : demo@afrodate.org (user) et demo-admin@afrodate.org (admin).")
 
     @app.cli.command("jobs")
     def _jobs():

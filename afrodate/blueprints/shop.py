@@ -1,3 +1,4 @@
+import json
 import math
 import re
 
@@ -51,7 +52,7 @@ def buy():
         flash(_("Moyen de paiement indisponible."), "error")
         return redirect(url_for("shop.wallet_page"))
     msisdn = payments.validate_msisdn(request.form.get("msisdn"))
-    if prov != "sandbox" and not msisdn:
+    if prov not in ("sandbox",) + payments.CARD_PROVIDERS and not msisdn:
         flash(_("Numéro de paiement invalide."), "error")
         return redirect(url_for("shop.wallet_page"))
     try:
@@ -72,6 +73,23 @@ def sandbox_pay(pid):
         payments.settle(pid, "success" if request.form.get("result") == "success" else "failed", provider_ref=f"SBX-{pid}")
         return redirect(url_for("shop.payment_status", pid=pid))
     return render_template("shop/sandbox.html", p=p)
+
+
+@bp.route("/pay/paypal/return")
+@login_required
+def paypal_return():
+    """Retour de PayPal : capture côté serveur, vérifie montant/devise, crédite une seule fois (settle idempotent)."""
+    p = q1("SELECT * FROM payments WHERE id=? AND user_id=? AND provider='paypal'", (request.args.get("pid", type=int), g.user["id"]))
+    if not p:
+        abort(404)
+    if p["status"] == "pending":
+        try:
+            st, raw = payments.PROVIDERS["paypal"].capture(p)
+            if st in ("success", "failed"):
+                payments.settle(p["id"], st, raw=json.dumps(raw)[:4000])
+        except payments.PaymentError as e:
+            flash(str(e), "error")
+    return redirect(url_for("shop.payment_status", pid=p["id"]))
 
 
 @bp.route("/pay/<int:pid>")

@@ -1,3 +1,4 @@
+import hmac
 import hashlib
 import json
 import secrets
@@ -366,3 +367,52 @@ def oauth_callback(prov):
             ex("UPDATE users SET oauth_provider=?, oauth_id=? WHERE id=?", (prov, oid, uid))
     start_session(uid)
     return redirect(url_for("me.onboarding"))
+
+
+# ------------------------------------------------------------------ connexion en un clic (démo / admin de démonstration)
+DEMO_USER = "demo@afrodate.org"
+DEMO_ADMIN = "demo-admin@afrodate.org"
+
+
+def ensure_demo_accounts(reset=False):
+    """Crée (ou répare) un compte utilisateur de démo et un admin de démo. Jamais visibles dans la recherche, sans mot de passe utilisable."""
+    out = {}
+    for email, name, role in ((DEMO_USER, "Démo AfroDate", "user"), (DEMO_ADMIN, "Admin Démo", "admin")):
+        u = q1("SELECT id FROM users WHERE email=?", (email,))
+        if not u:
+            uid = ex("""INSERT INTO users(email,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,role,status,invisible,public_profile,
+                        email_verified,terms_at,referral_code,lang,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?, 'active',1,0,1,?,?, 'fr',?,?)""",
+                     (email, generate_password_hash(secrets.token_urlsafe(32)), name, "1992-01-01", "woman" if role == "user" else "man", "both",
+                      "FR", "CM", "Paris", role, now(), secrets.token_hex(4), now(), now()))
+        else:
+            uid = u["id"]
+            ex("UPDATE users SET role=?, status='active', invisible=1, public_profile=0, totp_enabled=0 WHERE id=?", (role, uid))
+        out[role] = uid
+    # solde de démonstration (AfroCoins promo : jamais convertibles en cash), crédité une seule fois
+    wallet.grant_promo(out["user"], 100, "demo", out["user"], f"demo:{out['user']}", "Crédit de démonstration")
+    return out
+
+
+def _dev_enabled():
+    return bool(current_app.config.get("DEV_LOGIN_KEY"))
+
+
+@bp.route("/dev-login/<which>")
+def dev_login(which):
+    """Connexion directe réservée à l'exploitant : exige DEV_LOGIN_KEY (variable d'environnement). Absente => 404. Tout est journalisé."""
+    from ..security import throttle
+    if not _dev_enabled() or which not in ("user", "admin"):
+        abort(404)
+    throttle("devlogin", 10, 600)
+    key = request.args.get("key", "")
+    if not hmac.compare_digest(key.encode(), current_app.config["DEV_LOGIN_KEY"].encode()):
+        audit(None, "devlogin.denied", which, "clé invalide")
+        abort(404)
+    if which == "admin" and current_app.config.get("DEV_LOGIN_ADMIN") != "1":
+        audit(None, "devlogin.denied", which, "admin désactivé (DEV_LOGIN_ADMIN)")
+        abort(404)
+    ids = ensure_demo_accounts()
+    uid = ids["admin" if which == "admin" else "user"]
+    start_session(uid)
+    audit(uid, "devlogin.ok", which, "")
+    return redirect("/admin" if which == "admin" else "/discover")

@@ -302,3 +302,27 @@ def saaspay_webhook():
         return jsonify(ok=True, ignored=True)
     payments.settle(p["id"], status, provider_ref=ref, raw=raw.decode()[:4000])
     return jsonify(ok=True)
+
+
+@wh.route("/webhooks/stripe", methods=["POST"])
+def stripe_webhook():
+    raw = request.get_data()
+    prov = payments.PROVIDERS["stripe"]
+    valid = prov.verify_webhook(raw, request.headers)
+    try:
+        ev = json.loads(raw.decode() or "{}")
+    except ValueError:
+        return jsonify(error="json"), 400
+    pid, status, evid, amount, cur = prov.parse_event(ev)
+    ex("INSERT OR IGNORE INTO webhook_events(provider,event_id,valid,body,created_at) VALUES('stripe',?,?,?,?)", (evid or secrets.token_hex(4), 1 if valid else 0, raw.decode()[:4000], now()))
+    if not valid:
+        return jsonify(error="signature"), 401
+    p = q1("SELECT * FROM payments WHERE id=? AND provider='stripe'", (pid,)) if pid else None
+    if not p or not status:
+        return jsonify(ok=True, ignored=True)
+    if status == "success" and (amount != int(round(float(p["amount_local"]) * 100)) or (cur and cur != p["currency"])):
+        payments.settle(p["id"], "failed", raw=raw.decode()[:4000])  # montant/devise incohérents : jamais de crédit
+        audit(None, "payment.mismatch", p["id"], f"stripe {amount} {cur}")
+        return jsonify(ok=True, mismatch=True)
+    payments.settle(p["id"], status, provider_ref=ev.get("data", {}).get("object", {}).get("id"), raw=raw.decode()[:4000])
+    return jsonify(ok=True)

@@ -1,0 +1,120 @@
+import hashlib, hmac, json, time
+import pytest
+from afrodate import ensure_schema
+from afrodate.db import ex, q1, set_setting, setting
+from afrodate.services import payments, wallet
+
+
+@pytest.fixture(autouse=True)
+def _schema(app):
+    with app.app_context():
+        ensure_schema(app)
+
+
+def _signup(client, email="p1@t.io"):
+    r = client.post("/register", data={"email": email, "password": "Passw0rd!x", "name": "Pay", "birthdate": "1990-01-01", "gender": "man", "seeking": "woman", "country": "CM", "terms": "1", "csrf": ""}, follow_redirects=True)
+    return q1("SELECT * FROM users WHERE email=?", (email,))
+
+
+def test_dev_login_disabled_without_key(client):
+    assert client.get("/dev-login/user?key=x").status_code == 404
+    assert client.get("/dev-login/admin?key=x").status_code == 404
+
+
+def test_dev_login_with_key(app):
+    app.config["DEV_LOGIN_KEY"] = "k" * 32
+    c = app.test_client()
+    assert c.get("/dev-login/user?key=bad").status_code == 404
+    r = c.get("/dev-login/user?key=" + "k" * 32)
+    assert r.status_code == 302
+    with app.app_context():
+        u = q1("SELECT * FROM users WHERE email='demo@afrodate.org'")
+        assert u["invisible"] == 1 and u["role"] == "user"
+    assert c.get("/dev-login/admin?key=" + "k" * 32).status_code == 404  # admin désactivé par défaut
+    app.config["DEV_LOGIN_ADMIN"] = "1"
+    c2 = app.test_client()
+    assert c2.get("/dev-login/admin?key=" + "k" * 32).status_code == 302
+    assert c2.get("/admin/").status_code == 200
+    with app.app_context():
+        assert q1("SELECT role FROM users WHERE email='demo-admin@afrodate.org'")["role"] == "admin"
+        assert q1("SELECT COUNT(*) c FROM audit_log WHERE action='devlogin.ok'")["c"] == 2
+
+
+def test_providers_and_guard(app, monkeypatch):
+    with app.app_context():
+        assert ("stripe", "Carte bancaire (Stripe)") not in payments.providers_available("CM")
+        set_setting("stripe.enabled", "1"); set_setting("stripe.secret_key", "sk_test_abc", secret=True)
+        set_setting("paypal.enabled", "1"); set_setting("paypal.client_id", "cid"); set_setting("paypal.client_secret", "sec", secret=True)
+        codes = [c for c, _l in payments.providers_available("CM")]
+        assert "stripe" in codes and "paypal" in codes
+        # clé RÉELLE sans validation => refus
+        set_setting("stripe.secret_key", "sk_live_abc", secret=True)
+        pack = {"price_xaf": 6560, "coins": 100, "bonus": 0}
+        with pytest.raises(payments.PaymentError):
+            payments.create({"id": 1, "country_res": "CM"}, pack, "stripe", "", "")
+
+
+def test_stripe_flow_and_webhook(app, monkeypatch):
+    c = app.test_client()
+    with app.app_context():
+        set_setting("stripe.enabled", "1"); set_setting("stripe.secret_key", "sk_test_abc", secret=True); set_setting("stripe.webhook_secret", "whsec_x", secret=True)
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('s@t.io','x','S','CM','2026-01-01')")
+        user = q1("SELECT * FROM users WHERE id=?", (uid,))
+        calls = []
+        monkeypatch.setattr(payments, "_http", lambda m, u, h=None, d=None, timeout=20: (calls.append((m, u, d)) or {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}))
+        pack = {"price_xaf": 6560, "coins": 100, "bonus": 10}
+        with app.test_request_context():
+            p, url = payments.create(user, pack, "stripe", "", "")
+        assert url.startswith("https://checkout.stripe.com") and p["currency"] == "USD" and p["provider_ref"] == "cs_1"
+        assert b"client_reference_id=AFD-%d" % p["id"] in calls[0][2]
+        cents = int(round(float(p["amount_local"]) * 100))
+        ev = {"id": "evt_1", "type": "checkout.session.completed", "data": {"object": {"id": "cs_1", "client_reference_id": f"AFD-{p['id']}", "payment_status": "paid", "amount_total": cents, "currency": "usd"}}}
+        raw = json.dumps(ev).encode(); t = str(int(time.time()))
+        sig = hmac.new(b"whsec_x", t.encode() + b"." + raw, hashlib.sha256).hexdigest()
+    assert c.post("/webhooks/stripe", data=raw, headers={"Stripe-Signature": f"t={t},v1=bad"}).status_code == 401
+    assert c.post("/webhooks/stripe", data=raw, headers={"Stripe-Signature": f"t={t},v1={sig}"}).status_code == 200
+    assert c.post("/webhooks/stripe", data=raw, headers={"Stripe-Signature": f"t={t},v1={sig}"}).status_code == 200  # rejeu
+    with app.app_context():
+        assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "success"
+        assert wallet.balance(uid, "coins_bought") == 110  # crédité UNE seule fois
+
+
+def test_stripe_amount_mismatch_never_credits(app, monkeypatch):
+    c = app.test_client()
+    with app.app_context():
+        set_setting("stripe.enabled", "1"); set_setting("stripe.secret_key", "sk_test_abc", secret=True); set_setting("stripe.webhook_secret", "whsec_x", secret=True)
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('m@t.io','x','M','CM','2026-01-01')")
+        user = q1("SELECT * FROM users WHERE id=?", (uid,))
+        monkeypatch.setattr(payments, "_http", lambda *a, **k: {"id": "cs_2", "url": "https://x"})
+        with app.test_request_context():
+            p, _u = payments.create(user, {"price_xaf": 6560, "coins": 100, "bonus": 0}, "stripe", "", "")
+        ev = {"id": "evt_2", "type": "checkout.session.completed", "data": {"object": {"id": "cs_2", "client_reference_id": f"AFD-{p['id']}", "payment_status": "paid", "amount_total": 1, "currency": "usd"}}}
+        raw = json.dumps(ev).encode(); t = str(int(time.time()))
+        sig = hmac.new(b"whsec_x", t.encode() + b"." + raw, hashlib.sha256).hexdigest()
+    c.post("/webhooks/stripe", data=raw, headers={"Stripe-Signature": f"t={t},v1={sig}"})
+    with app.app_context():
+        assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "failed"
+        assert wallet.balance(uid, "coins_bought") == 0
+
+
+def test_paypal_capture(app, monkeypatch):
+    with app.app_context():
+        set_setting("paypal.enabled", "1"); set_setting("paypal.client_id", "cid"); set_setting("paypal.client_secret", "sec", secret=True)
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('pp@t.io','x','P','CM','2026-01-01')")
+        user = q1("SELECT * FROM users WHERE id=?", (uid,))
+        seq = []
+        def fake(m, u, h=None, d=None, timeout=20):
+            seq.append(u)
+            if "oauth2" in u: return {"access_token": "tok"}
+            if u.endswith("/capture"):
+                amt = q1("SELECT amount_local, currency FROM payments ORDER BY id DESC LIMIT 1")
+                return {"status": "COMPLETED", "purchase_units": [{"payments": {"captures": [{"status": "COMPLETED", "amount": {"currency_code": amt["currency"], "value": f"{float(amt['amount_local']):.2f}"}}]}}]}
+            return {"id": "ORD1", "links": [{"rel": "payer-action", "href": "https://www.sandbox.paypal.com/checkoutnow?token=ORD1"}]}
+        monkeypatch.setattr(payments, "_http", fake)
+        with app.test_request_context():
+            p, url = payments.create(user, {"price_xaf": 6560, "coins": 50, "bonus": 0}, "paypal", "", "")
+        assert "sandbox.paypal.com" in url and p["provider_ref"] == "ORD1"
+        st, raw = payments.PROVIDERS["paypal"].capture(p)
+        assert st == "success"
+        payments.settle(p["id"], st); payments.settle(p["id"], st)
+        assert wallet.balance(uid, "coins_bought") == 50

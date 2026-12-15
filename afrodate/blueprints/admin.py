@@ -545,6 +545,10 @@ KNOWN = [
     ("codexastral.url", "URL CodexAstral (promo compatibilité)"),
     ("publiax.api_url", "Publiax : URL de l'API"), ("publiax.api_key", "Publiax : clé API (secret)"), ("publiax.publish_path", "Publiax : chemin de publication"),
     ("publiax.payload_template", "Publiax : gabarit JSON ({text} {link} {destinations})"), ("publiax.destinations", "Publiax : destinations (liste)"),
+    ("stripe.enabled", "Stripe actif (1/0)"), ("stripe.secret_key", "Stripe : clé secrète sk_test_… / sk_live_… (secret)"),
+    ("stripe.webhook_secret", "Stripe : secret webhook whsec_… (secret)"),
+    ("paypal.enabled", "PayPal actif (1/0)"), ("paypal.env", "PayPal : environnement (sandbox ou live)"), ("paypal.client_id", "PayPal : Client ID"),
+    ("paypal.client_secret", "PayPal : Client Secret (secret)"), ("payments.card_currency", "Devise Stripe/PayPal (USD, EUR, GBP, CAD)"),
     ("saaspay.enabled", "SaaSPay actif (1/0)"), ("saaspay.base_url", "SaaSPay : URL de base"), ("saaspay.api_key", "SaaSPay : clé API (secret)"), ("saaspay.webhook_secret", "SaaSPay : secret webhook (secret)"),
     ("saaspay.create_path", "SaaSPay : chemin de création"), ("saaspay.payload_template", "SaaSPay : gabarit JSON ({amount_local} {currency} {msisdn} {operator} {reference} {callback_url})"),
     ("saaspay.auth_header", "SaaSPay : en-tête d'authentification"), ("saaspay.auth_prefix", "SaaSPay : préfixe (ex. 'Bearer ')"), ("saaspay.signature_header", "SaaSPay : en-tête de signature webhook"),
@@ -552,7 +556,7 @@ KNOWN = [
     ("saaspay.event_ref_key", "SaaSPay : champ webhook = référence"), ("saaspay.event_status_key", "SaaSPay : champ webhook = statut"), ("saaspay.event_id_key", "SaaSPay : champ webhook = id d'événement"),
     ("saaspay.success_values", "SaaSPay : valeurs de succès"), ("saaspay.failure_values", "SaaSPay : valeurs d'échec"), ("saaspay.operators.default", "Opérateurs par défaut (liste)"),
 ]
-SECRET_KEYS = {"ai.openrouter_key", "publiax.api_key", "saaspay.api_key", "saaspay.webhook_secret"}
+SECRET_KEYS = {"stripe.secret_key", "stripe.webhook_secret", "paypal.client_secret", "ai.openrouter_key", "publiax.api_key", "saaspay.api_key", "saaspay.webhook_secret"}
 
 
 @bp.route("/settings", methods=["GET", "POST"])
@@ -783,3 +787,18 @@ def campaign_decide(cid, act):
 def campaigns_stats():
     st = ad_stats()
     return render_template("admin/campaigns_stats.html", rows=[(c, st.get(c["id"], {"imp": 0, "click": 0, "ctr": 0, "signup": 0, "shop": 0, "sale": 0, "value": 0})) for c in q("SELECT * FROM campaigns ORDER BY id")])
+
+
+@bp.route("/payments/test/<provider>", methods=["POST"])
+@needs("*")
+def payment_test(provider):
+    """Teste la connexion au prestataire avec les clés enregistrées (aucun paiement, aucun débit)."""
+    if provider not in payments.CARD_PROVIDERS:
+        abort(404)
+    try:
+        msg = payments.PROVIDERS[provider].test_connection()
+        flash(msg, "ok")
+    except payments.PaymentError as e:
+        flash(str(e), "error")
+    audit(g.user["id"], "payments.test", provider)
+    return redirect(url_for("admin.settings_page"))

@@ -12,7 +12,7 @@
  <div class="grid g4">{% for p in packs %}<label class="card center" style="cursor:pointer"><input type="radio" name="pack" value="{{ p['id'] }}" required><div class="stat coin" style="font-size:1.5rem">{{ p['coins'] }}{% if p['bonus'] %}+{{ p['bonus'] }}{% endif %}</div>AfroCoins<br><strong>{{ money(p['price_xaf']) }}</strong></label>{% endfor %}</div>
  <div class="row"><div class="grow"><label>{{ _("Moyen de paiement") }}</label><select name="provider">{% for code, label in provs %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
  <div class="grow"><label>{{ _("Opérateur") }}</label><select name="operator">{% for o in ops %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></div>
- <div class="grow"><label>{{ _("Numéro de paiement") }}</label><input type="tel" name="msisdn" placeholder="+237..."></div></div>
+ <div class="grow"><label>{{ _("Numéro de paiement") }}</label><input type="tel" name="msisdn" placeholder="+237..."><div class="small muted">{{ _("Numéro et opérateur : uniquement pour Mobile Money. Carte et PayPal : paiement sécurisé sur la page du prestataire.") }}</div></div></div>
  {% if not provs %}<p class="muted">{{ _("Aucun moyen de paiement n'est activé pour votre pays pour le moment.") }}</p>{% endif %}
  <button class="btn mt" {{ 'disabled' if not provs }}>{{ _("Payer") }}</button></form>
 <div class="grid g2">
