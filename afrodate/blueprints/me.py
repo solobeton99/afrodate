@@ -47,7 +47,8 @@ def more():
 def visible_filter(viewer):
     """Clause SQL commune : profils découvrables par `viewer`."""
     return ("u.status='active' AND u.invisible=0 AND u.id!=? AND u.birthdate IS NOT NULL "
-            "AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) AND u.id NOT IN (SELECT user_id FROM blocks WHERE blocked_id=?)", [viewer["id"]] * 3)
+            "AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) AND u.id NOT IN (SELECT user_id FROM blocks WHERE blocked_id=?) "
+            "AND (u.email IS NULL OR u.email NOT LIKE '%@demo.afrodate.org' OR ? LIKE '%@demo.afrodate.org')", [viewer["id"]] * 3 + [viewer["email"] or ""])
 
 
 def gender_clause(viewer):

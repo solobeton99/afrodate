@@ -326,6 +326,13 @@ def _cli(app):
         ensure_demo_accounts()
         click.echo("Comptes de démo prêts : demo@afrodate.org (user) et demo-admin@afrodate.org (admin).")
 
+    @app.cli.command("purge-demo")
+    def _purge():
+        """Supprime tous les comptes de démo (femme, homme, admin, 10 profils factices). À lancer avant la mise en ligne."""
+        from .blueprints.auth import purge_demo_accounts
+        ensure_schema(app)
+        click.echo(f"{purge_demo_accounts()} comptes de démo supprimés.")
+
     @app.cli.command("jobs")
     def _jobs():
         """À planifier (cron) toutes les 10 min : libération AfroCash, purge vérifications, stories, publications programmées."""

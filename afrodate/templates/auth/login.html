@@ -6,7 +6,8 @@
 <p class="small"><a href="/forgot">{{ _("Mot de passe oublié ?") }}</a></p>
 <button class="btn block" type="submit">{{ _("Se connecter") }}</button></form>
 {% if dev_key %}<div class="card mt" style="border:2px dashed #e0a800"><strong>🛠 Mode développement</strong><p class="small muted">Connexion rapide (comptes de démo). À retirer avant la mise en ligne.</p>
-<a class="btn block" href="/dev-login/user?key={{ dev_key }}">👤 Entrer comme utilisateur démo</a>
+<a class="btn block" href="/dev-login/woman?key={{ dev_key }}">👩 Entrer comme femme démo (Amina)</a>
+<a class="btn block mt" href="/dev-login/man?key={{ dev_key }}">👨 Entrer comme homme démo (Marc)</a>
 {% if dev_admin %}<a class="btn block ghost mt" href="/dev-login/admin?key={{ dev_key }}">🔑 Entrer comme admin démo</a>{% endif %}</div>{% endif %}
 <p class="center mt"><a class="btn ghost sm" href="/auth/google">Google</a> <a class="btn ghost sm" href="/auth/facebook">Facebook</a></p>
 <p class="center small">{{ _("Pas encore de compte ?") }} <a href="/register">{{ _("S'inscrire gratuitement") }}</a> · <a href="/appeal">{{ _("Compte suspendu ?") }}</a></p></div></div>{% endblock %}

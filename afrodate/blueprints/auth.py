@@ -379,23 +379,80 @@ DEMO_USER = "demo@afrodate.org"
 DEMO_ADMIN = "demo-admin@afrodate.org"
 
 
+DEMO_WOMAN = "woman@demo.afrodate.org"
+DEMO_MAN = "man@demo.afrodate.org"
+DEMO_DOMAIN = "@demo.afrodate.org"
+# (email, nom, genre, recherche, naissance, pays, ville, communauté, profession, bio, photo)
+_FAKES = [
+    ("f1", "Mireille", "woman", "man", "1996-03-14", "CM", "Douala", "african", "Infirmière", "J'aime la cuisine, la musique et les voyages.", "f1"),
+    ("f2", "Beatriz", "woman", "man", "1993-07-21", "BR", "São Paulo", "afro_brazilian", "Architecte", "Samba, plage et bons livres.", "f2"),
+    ("f3", "Shanice", "woman", "man", "1999-11-02", "JM", "Kingston", "afro_caribbean", "Étudiante", "Positive vibes only.", "f3"),
+    ("f4", "Tiffany", "woman", "man", "1989-05-30", "US", "Atlanta", "afro_american", "Product manager", "Brunch le dimanche, randonnée le samedi.", "f4"),
+    ("f5", "Aïssatou", "woman", "man", "1995-09-09", "FR", "Paris", "afro_european", "Avocate", "Entre Paris et Dakar, curieuse de tout.", "f5"),
+    ("m1", "Kouadio", "man", "woman", "1992-01-18", "CI", "Abidjan", "african", "Ingénieur", "Foot, bonne humeur et projets.", "m1"),
+    ("m2", "Thiago", "man", "woman", "1997-04-25", "BR", "Rio de Janeiro", "afro_brazilian", "Photographe", "Je cherche quelqu'un pour rire.", "m2"),
+    ("m3", "Marlon", "man", "woman", "1988-12-12", "JM", "Kingston", "afro_caribbean", "Chef cuisinier", "Cuisine, reggae et sérieux dans les projets.", "m3"),
+    ("m4", "Daniel", "man", "woman", "1994-06-06", "GB", "Londres", "afro_european", "Développeur", "Tech le jour, jazz le soir.", "m4"),
+    ("m5", "Ousmane", "man", "woman", "1996-10-10", "SN", "Dakar", "african", "Entrepreneur", "Famille, foi et ambition.", "m5"),
+]
+
+
+def _install_photo(key):
+    """Copie une photo de démo (repo: demo_assets/) vers le dossier public des médias. Retourne le nom du fichier ou None."""
+    import os
+    import shutil
+    src = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "demo_assets", key + ".jpg")
+    if not os.path.exists(src):
+        return None
+    d = os.path.join(current_app.config["UPLOAD_DIR"], "public")
+    os.makedirs(d, exist_ok=True)
+    name = f"demo-{key}.jpg"
+    shutil.copyfile(src, os.path.join(d, name))
+    return name
+
+
+def _upsert_demo(email, name, gender, seeking, birth, country, city, community, job, bio, photo, role="user", invisible=0):
+    ph = _install_photo(photo) if photo else None
+    u = q1("SELECT id FROM users WHERE email=?", (email,))
+    if not u:
+        uid = ex("""INSERT INTO users(email,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,community,profession,bio,main_photo,
+                    role,status,invisible,public_profile,email_verified,phone_verified,terms_at,referral_code,lang,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'active',?,0,1,1,?,?, 'fr',?,?)""",
+                 (email, generate_password_hash(secrets.token_urlsafe(32)), name, birth, gender, seeking, country, country, city, community, job, bio, ph, role, invisible,
+                  now(), secrets.token_hex(4), now(), now()))
+    else:
+        uid = u["id"]
+        ex("UPDATE users SET display_name=?, gender=?, seeking=?, birthdate=?, country_res=?, city=?, community=?, profession=?, bio=?, main_photo=COALESCE(?,main_photo), role=?, status='active', "
+           "invisible=?, public_profile=0, totp_enabled=0 WHERE id=?", (name, gender, seeking, birth, country, city, community, job, bio, ph, role, invisible, uid))
+    return uid
+
+
 def ensure_demo_accounts(reset=False):
-    """Crée (ou répare) un compte utilisateur de démo et un admin de démo. Jamais visibles dans la recherche, sans mot de passe utilisable."""
+    """Crée (ou répare) les comptes de test : un homme, une femme (visibles seulement des comptes de démo), 10 profils factices et un admin de démo.
+    Les comptes @demo.afrodate.org ne sont JAMAIS visibles pour de vrais membres ; `flask purge-demo` les supprime tous."""
     out = {}
-    for email, name, role in ((DEMO_USER, "Démo AfroDate", "user"), (DEMO_ADMIN, "Admin Démo", "admin")):
-        u = q1("SELECT id FROM users WHERE email=?", (email,))
-        if not u:
-            uid = ex("""INSERT INTO users(email,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,role,status,invisible,public_profile,
-                        email_verified,terms_at,referral_code,lang,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?, 'active',1,0,1,?,?, 'fr',?,?)""",
-                     (email, generate_password_hash(secrets.token_urlsafe(32)), name, "1992-01-01", "woman" if role == "user" else "man", "both",
-                      "FR", "CM", "Paris", role, now(), secrets.token_hex(4), now(), now()))
-        else:
-            uid = u["id"]
-            ex("UPDATE users SET role=?, status='active', invisible=1, public_profile=0, totp_enabled=0 WHERE id=?", (role, uid))
-        out[role] = uid
+    out["woman"] = _upsert_demo(DEMO_WOMAN, "Amina (démo)", "woman", "man", "1995-04-12", "FR", "Paris", "african", "Designer", "Compte de démonstration (femme).", "demo-woman")
+    out["man"] = _upsert_demo(DEMO_MAN, "Marc (démo)", "man", "woman", "1993-08-20", "FR", "Paris", "afro_european", "Consultant", "Compte de démonstration (homme).", "demo-man")
+    out["admin"] = _upsert_demo(DEMO_ADMIN, "Admin Démo", "man", "both", "1992-01-01", "FR", "Paris", None, None, None, None, role="admin", invisible=1)
+    out["fakes"] = [_upsert_demo(f"{k}{DEMO_DOMAIN}", nm, g, sk, bd, c, ci, cm, job, bio, ph) for k, nm, g, sk, bd, c, ci, cm, job, bio, ph in _FAKES]
+    out["user"] = out["woman"]  # alias de l'ancienne route /dev-login/user
     # solde de démonstration (AfroCoins promo : jamais convertibles en cash), crédité une seule fois
-    wallet.grant_promo(out["user"], 100, "demo", out["user"], f"demo:{out['user']}", "Crédit de démonstration")
+    for key in ("woman", "man"):
+        wallet.grant_promo(out[key], 100, "demo", out[key], f"demo:{out[key]}", "Crédit de démonstration")
     return out
+
+
+def purge_demo_accounts():
+    """Supprime tous les comptes de démo et leurs données (à lancer avant la mise en ligne publique)."""
+    ids = [r["id"] for r in q("SELECT id FROM users WHERE email LIKE ?", ("%" + DEMO_DOMAIN,))] + [r["id"] for r in q("SELECT id FROM users WHERE email IN (?,?,?)", ("demo@afrodate.org", DEMO_ADMIN, DEMO_ADMIN))]
+    ids = sorted(set(ids))
+    for uid in ids:
+        for tbl, col in (("user_sessions", "user_id"), ("photos", "user_id"), ("likes", "from_id"), ("likes", "to_id"), ("notifications", "user_id"), ("blocks", "user_id")):
+            try:
+                ex(f"DELETE FROM {tbl} WHERE {col}=?", (uid,))
+            except Exception:  # noqa
+                pass
+        ex("DELETE FROM users WHERE id=?", (uid,))
+    return len(ids)
 
 
 def _dev_enabled():
@@ -406,7 +463,7 @@ def _dev_enabled():
 def dev_login(which):
     """Connexion directe réservée à l'exploitant : exige DEV_LOGIN_KEY (variable d'environnement). Absente => 404. Tout est journalisé."""
     from ..security import throttle
-    if not _dev_enabled() or which not in ("user", "admin"):
+    if not _dev_enabled() or which not in ("user", "woman", "man", "admin"):
         abort(404)
     throttle("devlogin", 10, 600)
     key = request.args.get("key", "")
@@ -417,7 +474,12 @@ def dev_login(which):
         audit(None, "devlogin.denied", which, "admin désactivé (DEV_LOGIN_ADMIN)")
         abort(404)
     ids = ensure_demo_accounts()
-    uid = ids["admin" if which == "admin" else "user"]
+    uid = ids["admin" if which == "admin" else {"user": "woman"}.get(which, which)]
     start_session(uid)
     audit(uid, "devlogin.ok", which, "")
     return redirect("/admin" if which == "admin" else "/discover")
+
+
+@bp.route("/dev-login")
+def dev_login_index():
+    abort(404)

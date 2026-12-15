@@ -28,8 +28,8 @@ def test_dev_login_with_key(app):
     r = c.get("/dev-login/user?key=" + "k" * 32)
     assert r.status_code == 302
     with app.app_context():
-        u = q1("SELECT * FROM users WHERE email='demo@afrodate.org'")
-        assert u["invisible"] == 1 and u["role"] == "user"
+        u = q1("SELECT * FROM users WHERE email='woman@demo.afrodate.org'")
+        assert u["gender"] == "woman" and u["role"] == "user" and u["main_photo"]
     assert c.get("/dev-login/admin?key=" + "k" * 32).status_code == 404  # admin désactivé par défaut
     app.config["DEV_LOGIN_ADMIN"] = "1"
     c2 = app.test_client()
@@ -157,4 +157,22 @@ def test_login_shows_dev_buttons_only_with_key(app):
     assert "dev-login" not in c.get("/login").get_data(as_text=True)
     assert "dev-login" not in c.get("/login?dev=bad").get_data(as_text=True)
     html = c.get("/login?dev=" + "z" * 32).get_data(as_text=True)
-    assert "/dev-login/user?key=" in html and "/dev-login/admin?key=" in html
+    assert "/dev-login/woman?key=" in html and "/dev-login/man?key=" in html and "/dev-login/admin?key=" in html
+
+
+def test_demo_people_hidden_from_real_members_and_purge(app, make_user):
+    app.config["DEV_LOGIN_KEY"] = "q" * 32
+    c = app.test_client()
+    assert c.get("/dev-login/man?key=" + "q" * 32).status_code == 302
+    with app.app_context():
+        assert q1("SELECT COUNT(*) c FROM users WHERE email LIKE '%@demo.afrodate.org'")["c"] == 12
+    # le compte démo homme voit les profils féminins factices
+    html = c.get("/discover").get_data(as_text=True)
+    assert "Mireille" in html and "Beatriz" in html
+    # un vrai membre (homme) ne voit JAMAIS les comptes factices ni les comptes de démo
+    real, _rid = make_user("real@test.io", "Reel", gender="man", seeking="woman")
+    assert "Mireille" not in real.get("/discover").get_data(as_text=True) and "Amina" not in real.get("/discover").get_data(as_text=True)
+    from afrodate.blueprints.auth import purge_demo_accounts
+    with app.app_context():
+        assert purge_demo_accounts() == 13
+        assert q1("SELECT COUNT(*) c FROM users WHERE email LIKE '%@demo.afrodate.org'")["c"] == 0
