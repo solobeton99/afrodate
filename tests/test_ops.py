@@ -16,11 +16,11 @@ def test_seo_jsonld_canonical_and_pages(client):
 
 def test_admin_filters_broadcast_backup_restore(app, make_user):
     a, aid = make_user("adm@test.io", "Admin", role="admin")
-    u, uid = make_user("mem@test.io", "Membre", phone_verified=True)
+    u, uid = make_user("mem@test.io", "Kwabena", phone_verified=True)
     with app.app_context():
         ex("UPDATE users SET newsletter=1 WHERE id=?", (uid,))
-    assert "Membre" in a.get("/admin/users?v=phone").get_data(as_text=True)
-    assert "Membre" not in a.get("/admin/users?v=suspended").get_data(as_text=True)
+    assert "Kwabena" in a.get("/admin/users?v=phone").get_data(as_text=True)
+    assert "Kwabena" not in a.get("/admin/users?v=suspended").get_data(as_text=True)
     t = csrf_of(a, "/admin/broadcast")
     r = a.post("/admin/broadcast", data=dict(csrf_token=t, subject="Nouveauté", body="Les forums sont ouverts"))
     assert r.status_code == 302

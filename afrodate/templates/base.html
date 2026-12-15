@@ -23,7 +23,52 @@
 {% block jsonld %}<script type="application/ld+json">{{ {"@context":"https://schema.org","@graph":[{"@type":"Organization","name":site_name,"url":base_url,"logo":base_url+"/static/img/icon-192.png","parentOrganization":{"@type":"Organization","name":"NexaServe Ltd","url":"https://nexaserve.io"}},{"@type":"WebSite","name":site_name,"url":base_url,"inLanguage":["fr","en"]}]}|tojson }}</script>{% endblock %}
 <meta property="og:image" content="{{ base_url }}/static/img/hero-couple.jpg">
 </head>
-<body>
+<body class="{{ 'app' if me else 'pub' }}">
+{% from "partials/icons.html" import ic %}
+{% if me %}
+<div class="shell" id="shell">
+<aside class="side" id="side" aria-label="{{ _('Navigation') }}">
+ <div class="side-top"><a class="logo" href="/me"><svg class="logoheart" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F51B68" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.6 4.8 6.1 4.8c2 0 3.4 1.1 3.9 2.3.5-1.2 1.9-2.3 3.9-2.3 3.5 0 5.2 3.6 3.7 7C19.5 16.4 12 21 12 21z" transform="translate(0 -.5)"/></svg><span>Afro<b>Date</b></span></a>
+  <button type="button" class="side-collapse" id="sidecollapse" aria-label="{{ _('Réduire le menu') }}">{{ ic('left') }}</button></div>
+ <a class="side-user" href="/me/profile">
+  <span class="avatar xl">{% if me['main_photo'] %}<img src="/media/p/{{ me['main_photo'] }}" alt="">{% else %}<b>{{ me['display_name'][:1] }}</b>{% endif %}{% if is_vip %}<i class="crown" title="VIP">👑</i>{% endif %}</span>
+  <strong>{{ me['display_name'] }}</strong><small>{{ _("Membre VIP") if is_vip else _("Membre gratuit") }}</small></a>
+ <nav class="side-nav">
+  {% set P = request.path %}
+  <a href="/me" class="{{ 'on' if P == '/me' }}">{{ ic('home') }}<span>{{ _("Tableau de bord") }}</span></a>
+  <a href="/discover" class="{{ 'on' if P.startswith('/discover') or P.startswith('/swipe') or P.startswith('/suggestions') }}">{{ ic('search') }}<span>{{ _("Découvrir") }}</span></a>
+  <a href="/matches" class="{{ 'on' if P.startswith('/matches') }}">{{ ic('heart') }}<span>{{ _("Matches") }}</span>{% if nav_matches %}<b class="badge-n">{{ nav_matches }}</b>{% endif %}</a>
+  <a href="/messages" class="{{ 'on' if P.startswith('/messages') }}">{{ ic('chat') }}<span>{{ _("Messages") }}</span>{% if unread_msg %}<b class="badge-n">{{ unread_msg }}</b>{% endif %}</a>
+  <a href="/community" class="{{ 'on' if P.startswith('/community') }}">{{ ic('users') }}<span>{{ _("Communauté") }}</span></a>
+  <a href="/gifts" class="{{ 'on' if P.startswith('/gifts') }}">{{ ic('gift') }}<span>{{ _("Gifts & AfroCoins") }}</span></a>
+  <a href="/wallet" class="{{ 'on' if P.startswith('/wallet') }}">{{ ic('wallet') }}<span>{{ _("Mon portefeuille") }}</span></a>
+  <a href="/boost" class="{{ 'on' if P.startswith('/boost') }}">{{ ic('rocket') }}<span>{{ _("Boost & VIP") }}</span></a>
+  <a href="/events" class="{{ 'on' if P.startswith('/events') }}">{{ ic('cal') }}<span>{{ _("Événements") }}</span></a>
+  <a href="/me/referral" class="{{ 'on' if P.startswith('/me/referral') }}">{{ ic('share') }}<span>{{ _("Parrainage") }}</span></a>
+  <a href="/settings" class="{{ 'on' if P.startswith('/settings') or P.startswith('/me/settings') }}">{{ ic('sliders') }}<span>{{ _("Paramètres") }}</span></a>
+  {% if me['role'] != 'user' %}<a href="/admin/">{{ ic('award') }}<span>Admin</span></a>{% endif %}
+ </nav>
+ <form method="post" action="/logout" class="side-out"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">{{ ic('logout') }}<span>{{ _("Se déconnecter") }}</span></button></form>
+</aside>
+<div class="side-veil" id="sideveil"></div>
+<div class="shellmain">
+<header class="appbar">
+ <button type="button" class="menubtn" id="menubtn" aria-label="Menu">{{ ic('menu') }}</button>
+ <form class="appsearch" action="/discover" method="get" role="search">{{ ic('search') }}<input type="search" name="q" maxlength="60" placeholder="{{ _('Rechercher des profils, des membres, des centres d\'intérêt...') }}" aria-label="{{ _('Rechercher') }}"></form>
+ <span class="sp"></span>
+ <select id="langsel" class="langsel hide-sm" aria-label="Langue">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>{% endfor %}</select>
+ <button id="themebtn" class="iconbtn" type="button" aria-label="{{ _('Mode sombre') }}">◐</button>
+ <a href="/notifications" class="iconbtn" aria-label="Notifications">{{ ic('bell') }}{% if unread_notif %}<i class="dot"></i>{% endif %}</a>
+ <details class="umenu"><summary><span class="avatar">{% if me['main_photo'] %}<img src="/media/p/{{ me['main_photo'] }}" alt="">{% else %}<b>{{ me['display_name'][:1] }}</b>{% endif %}</span><span class="uname">{{ me['display_name'][:16] }}</span>{{ ic('down') }}</summary>
+  <div class="umenu-pop">
+   <a href="/me/profile">{{ ic('user') }}{{ _("Mon profil") }}</a>
+   <a href="/me/visitors">{{ ic('eye') }}{{ _("Mes visiteurs") }}</a>
+   <a href="/wallet">{{ ic('wallet') }}{{ _("Mon portefeuille") }}</a>
+   <a href="/settings">{{ ic('sliders') }}{{ _("Paramètres") }}</a>
+   <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">{{ ic('logout') }}{{ _("Se déconnecter") }}</button></form>
+  </div></details>
+</header>
+{% else %}
 <header class="top"><div class="wrap">
  <a class="logo" href="/">Afro<b>Date</b></a>
  <nav class="nav" aria-label="{{ _('Navigation') }}">
@@ -52,10 +97,24 @@
   <a class="btn sm" href="/register">{{ _("S'inscrire gratuitement") }}</a>
  {% endif %}
 </div></header>
+{% endif %}
 <main>
  {% with msgs = get_flashed_messages(with_categories=true) %}{% if msgs %}<div class="wrap">{% for c, m in msgs %}<div class="flash {{ c if c in ('ok','error','info') else 'info' }}" role="status">{{ m }}</div>{% endfor %}</div>{% endif %}{% endwith %}
  {% block content %}{% endblock %}
 </main>
+{% if me %}
+<footer class="appfoot"><a href="/" class="logo">Afro<b>Date</b></a><span>{{ _("L'amour sans frontières.") }} 💛</span>
+ <nav><a href="/page/about">{{ _("À propos d'AfroDate") }}</a><a href="/page/safety">{{ _("Aide et sécurité") }}</a><a href="/page/terms">{{ _("Conditions générales") }}</a><a href="/page/privacy">{{ _("Confidentialité") }}</a><a href="/page/contact">{{ _("Contact") }}</a></nav>
+ <span>© AfroDate — {{ _("Tous droits réservés") }} · <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a></span></footer>
+</div></div>
+<nav class="bnav" aria-label="Mobile">
+ <a href="/me" class="{{ 'on' if request.path == '/me' }}"><span>🏠</span>{{ _("Accueil") }}</a>
+ <a href="/discover" class="{{ 'on' if request.path.startswith('/discover') }}"><span>🔍</span>{{ _("Découvrir") }}</a>
+ <a href="/matches" class="{{ 'on' if request.path.startswith('/matches') }}"><span>💘</span>{{ _("Matchs") }}</a>
+ <a href="/messages" class="{{ 'on' if request.path.startswith('/messages') }}"><span>💬</span>{{ _("Messages") }}{% if unread_msg %}<b class="badge-n">{{ unread_msg }}</b>{% endif %}</a>
+ <a href="/more" class="{{ 'on' if request.path.startswith('/more') or request.path.startswith('/me/') }}"><span>👤</span>{{ _("Profil") }}</a>
+</nav>
+{% else %}
 <footer class="foot"><div class="wrap">
  <div class="cols">
   <div><div class="logo">Afro<b>Date</b></div><p>{{ _("L'amour sans frontières.") }}</p>
@@ -67,14 +126,6 @@
  </div>
  <p class="small center" style="margin-top:22px">© AfroDate — {{ _("Tous droits réservés") }}<br>Developed by <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a> — nexaserve.io</p>
 </div></footer>
-{% if me %}
-<nav class="bnav" aria-label="Mobile">
- <a href="/me" class="{{ 'on' if request.path == '/me' }}"><span>🏠</span>{{ _("Accueil") }}</a>
- <a href="/discover" class="{{ 'on' if request.path.startswith('/discover') }}"><span>🔍</span>{{ _("Découvrir") }}</a>
- <a href="/matches" class="{{ 'on' if request.path.startswith('/matches') }}"><span>💘</span>{{ _("Matchs") }}</a>
- <a href="/messages" class="{{ 'on' if request.path.startswith('/messages') }}"><span>💬</span>{{ _("Messages") }}{% if unread_msg %}<b class="badge-n">{{ unread_msg }}</b>{% endif %}</a>
- <a href="/more" class="{{ 'on' if request.path.startswith('/more') or request.path.startswith('/me/') }}"><span>👤</span>{{ _("Profil") }}</a>
-</nav>
 {% endif %}
 <script src="/static/js/app.js" defer></script>
 {% block scripts %}{% endblock %}

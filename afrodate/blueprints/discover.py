@@ -33,6 +33,9 @@ def search_users(viewer, a, page=1):
         add("u.community=?", a["community"])
     if a.get("distance") == "1":
         add("u.distance_ok=1")
+    if a.get("q"):
+        like = f"%{str(a['q']).strip().lower()[:60]}%"
+        add("(LOWER(u.display_name) LIKE ? OR LOWER(u.city) LIKE ? OR LOWER(u.profession) LIKE ? OR LOWER(u.bio) LIKE ?)", like, like, like, like)
     if a.get("city"):
         add("LOWER(u.city) LIKE ?", f"%{a['city'].lower()}%")
     for key, lo in (("age_min", True), ("age_max", False)):

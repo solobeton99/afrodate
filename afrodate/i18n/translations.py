@@ -849,3 +849,36 @@ TR["pt-BR"].update({
     "Rencontrez des célibataires africains et afrodescendants partout dans le monde. Inscription, recherche et messagerie gratuites.": "Conheça pessoas negras de todo o mundo. Encontre o amor gratuitamente.",
     "Afro-brésilien(ne)": "Afro-brasileiro(a)", "Afro-américain(e)": "Afro-americano(a)", "Afrique • Amériques • Europe • Caraïbes • Partout dans le monde": "África • Américas • Europa • Caribe • Mundo todo",
 })
+
+
+# --- Espace membre (nouveau panneau) — ordre : en, pt, es, ar, sw ---
+_PANEL = {
+    "Accès rapides": ("Quick access", "Acesso rápido", "Accesos rápidos", "وصول سريع", "Njia za mkato"),
+    "Boost & VIP": ("Boost & VIP", "Boost e VIP", "Boost y VIP", "التعزيز وVIP", "Boost na VIP"),
+    "Booster mon profil": ("Boost my profile", "Impulsionar meu perfil", "Potenciar mi perfil", "عزّز ملفي", "Kuongeza wasifu wangu"),
+    "Compléter mon profil": ("Complete my profile", "Completar meu perfil", "Completar mi perfil", "أكمل ملفي", "Kamilisha wasifu wangu"),
+    "Complétez votre profil": ("Complete your profile", "Complete seu perfil", "Completa tu perfil", "أكمل ملفك الشخصي", "Kamilisha wasifu wako"),
+    "Développez votre activité en Afrique": ("Grow your business in Africa", "Desenvolva seu negócio na África", "Haz crecer tu negocio en África", "طوّر نشاطك في أفريقيا", "Kuza biashara yako Afrika"),
+    "Envoyer un cadeau": ("Send a gift", "Enviar um presente", "Enviar un regalo", "أرسل هدية", "Tuma zawadi"),
+    "Gifts & AfroCoins": ("Gifts & AfroCoins", "Presentes e AfroCoins", "Regalos y AfroCoins", "الهدايا وAfroCoins", "Zawadi na AfroCoins"),
+    "Inviter des amis": ("Invite friends", "Convidar amigos", "Invitar amigos", "ادعُ أصدقاءك", "Alika marafiki"),
+    "Les outils pour vendre, promouvoir et encaisser en Afrique.": ("Tools to sell, promote and get paid in Africa.", "Ferramentas para vender, promover e receber na África.", "Herramientas para vender, promocionar y cobrar en África.", "أدوات للبيع والترويج والتحصيل في أفريقيا.", "Zana za kuuza, kutangaza na kupokea malipo Afrika."),
+    "Matches": ("Matches", "Matches", "Matches", "التطابقات", "Mechi"),
+    "Membre VIP": ("VIP member", "Membro VIP", "Miembro VIP", "عضو VIP", "Mwanachama VIP"),
+    "Membre gratuit": ("Free member", "Membro gratuito", "Miembro gratuito", "عضو مجاني", "Mwanachama wa bure"),
+    "Mes badges": ("My badges", "Meus selos", "Mis insignias", "شاراتي", "Beji zangu"),
+    "Mon portefeuille": ("My wallet", "Minha carteira", "Mi billetera", "محفظتي", "Pochi yangu"),
+    "Numéro et opérateur : uniquement pour Mobile Money. Carte et PayPal : paiement sécurisé sur la page du prestataire.": ("Number and operator: Mobile Money only. Card and PayPal: secure payment on the provider's page.", "Número e operadora: apenas Mobile Money. Cartão e PayPal: pagamento seguro na página do provedor.", "Número y operador: solo Mobile Money. Tarjeta y PayPal: pago seguro en la página del proveedor.", "الرقم والمشغّل: لـ Mobile Money فقط. البطاقة وPayPal: دفع آمن على صفحة المزوّد.", "Nambari na mtoa huduma: Mobile Money pekee. Kadi na PayPal: malipo salama kwenye ukurasa wa mtoa huduma."),
+    "Prêt pour de nouvelles rencontres ?": ("Ready for new encounters?", "Pronto(a) para novos encontros?", "¿Listo(a) para nuevos encuentros?", "هل أنت مستعد للقاءات جديدة؟", "Uko tayari kukutana na watu wapya?"),
+    "Rechercher des profils, des membres, des centres d'intérêt...": ("Search profiles, members, interests...", "Pesquisar perfis, membros, interesses...", "Buscar perfiles, miembros, intereses...", "ابحث عن ملفات وأعضاء واهتمامات...", "Tafuta wasifu, wanachama, mapendeleo..."),
+    "Réduire le menu": ("Collapse menu", "Recolher menu", "Contraer menú", "طيّ القائمة", "Punguza menyu"),
+    "Stripe et PayPal": ("Stripe and PayPal", "Stripe e PayPal", "Stripe y PayPal", "Stripe وPayPal", "Stripe na PayPal"),
+    "Tester PayPal": ("Test PayPal", "Testar PayPal", "Probar PayPal", "اختبار PayPal", "Jaribu PayPal"),
+    "Tester SaaSPay": ("Test SaaSPay", "Testar SaaSPay", "Probar SaaSPay", "اختبار SaaSPay", "Jaribu SaaSPay"),
+    "Tester Stripe": ("Test Stripe", "Testar Stripe", "Probar Stripe", "اختبار Stripe", "Jaribu Stripe"),
+    "Visiteurs": ("Visitors", "Visitantes", "Visitantes", "الزوار", "Wageni"),
+    "Voir mon profil": ("View my profile", "Ver meu perfil", "Ver mi perfil", "عرض ملفي", "Tazama wasifu wangu"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _PANEL.items():
+        TR[_l].setdefault(_k, _v[_i])

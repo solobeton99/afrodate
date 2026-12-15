@@ -1,23 +1,39 @@
-{% extends "base.html" %}{% from "partials/macros.html" import pcard, hidden with context %}
+{% extends "base.html" %}{% from "partials/macros.html" import pcard, hidden with context %}{% from "partials/icons.html" import ic %}
 {% block title %}{{ _("Mon espace") }} — {{ site_name }}{% endblock %}
-{% block content %}<div class="wrap" style="padding-top:24px">
-<div class="row between"><h1>{{ _("Bonjour") }} {{ me['display_name'] }} 👋</h1><a class="btn alt sm" href="/me/profile">{{ _("Modifier mon profil") }}</a></div>
+{% block content %}<div class="dash">
+<section class="hero-d">
+ <div class="hero-txt"><h1>{{ _("Bonjour") }} {{ me['display_name'].split(' (')[0] }} <span class="wave">👋</span></h1><p>{{ _("Prêt pour de nouvelles rencontres ?") }}</p><i class="underline"></i></div>
+ <img class="hero-img" src="/static/img/hero-couple.jpg" alt="">
+ <div class="stats">
+  <a class="stat-c" href="/matches"><span class="si pink">{{ ic('heart') }}</span><div><b>{{ stats['likes'] }}</b><small>{{ _("J'aime reçus") }}</small></div></a>
+  <a class="stat-c" href="/matches"><span class="si pink">{{ ic('heart') }}</span><div><b>{{ stats['matches'] }}</b><small>{{ _("Matches") }}</small></div></a>
+  <a class="stat-c violet" href="/me/visitors"><span class="si violet">{{ ic('eye') }}</span><div><b>{{ stats['visitors'] }}</b><small>{{ _("Visiteurs") }}</small></div></a>
+  <a class="stat-c gold" href="/wallet"><span class="si gold">🪙</span><div><b>{{ wallet['coins'] }}</b><small>AfroCoins</small><em>{{ _("Portefeuille") }} ›</em></div></a>
+ </div>
+</section>
 {% set c = completion(me) %}
-{% if c < 100 %}<div class="card mb"><strong>{{ _("Profil complété à") }} {{ c }} %</strong><div class="progress mt"><i style="width:{{ c }}%"></i></div><p class="small muted">{{ _("Un profil complet reçoit beaucoup plus de réponses.") }}</p></div>{% endif %}
-<div class="grid g3 mb">
- <div class="card center"><div class="stat">{{ stats['likes'] }}</div>{{ _("J'aime reçus") }}</div>
- <div class="card center"><div class="stat">{{ stats['matches'] }}</div>{{ _("Matchs") }}</div>
- <div class="card center"><div class="stat">{{ stats['visitors'] }}</div>{{ _("Visiteurs (7 j)") }}</div>
- <div class="card center"><div class="stat coin">{{ wallet['coins'] }}</div>AfroCoins <br><a href="/wallet" class="small">{{ _("Portefeuille") }}</a></div>
-</div>
+{% if c < 100 %}<section class="complete"><div class="ring" style="--p:{{ c }}"><b>{{ c }} %</b></div><div class="grow"><strong>{{ _("Complétez votre profil") }}</strong><p>{{ _("Un profil complet reçoit beaucoup plus de réponses.") }}</p><div class="progress"><i style="width:{{ c }}%"></i></div></div><a class="btn" href="/me/profile">{{ _("Compléter mon profil") }} {{ ic('arrow') }}</a><span class="clip">📋</span></section>{% endif %}
 {% if not me['phone_verified'] or not me['photo_verified'] %}<div class="card mb"><strong>🛡️ {{ _("Renforcez la confiance") }}</strong><p class="muted">{{ _("Vérifiez votre téléphone, votre photo ou votre identité : gratuit.") }}</p><a class="btn sm" href="/me/verify">{{ _("Vérifier mon profil") }}</a></div>{% endif %}
 {% if pend_gifts %}<div class="card mb"><h3>🎁 {{ _("Cadeaux reçus") }}</h3>{% for g in pend_gifts %}<div class="row between"><span>{{ g['emoji'] }} {{ g['gname'] }} — {{ g['display_name'] }}</span>
  <form method="post" action="/gifts/{{ g['id'] }}/respond" class="row">{{ hidden() }}<button name="act" value="accept" class="btn sm">{{ _("Accepter") }}</button><button name="act" value="refuse" class="btn sm ghost">{{ _("Refuser") }}</button></form></div>{% endfor %}</div>{% endif %}
 {% if pend_wa %}<div class="card mb"><h3>📲 {{ _("Demandes de WhatsApp") }}</h3>{% for w in pend_wa %}<div class="row between"><span>{{ w['display_name'] }}</span>
  <form method="post" action="/wa/{{ w['id'] }}/respond" class="row">{{ hidden() }}<button name="act" value="accept" class="btn sm">{{ _("Accepter") }}</button><button name="act" value="refuse" class="btn sm ghost">{{ _("Refuser") }}</button></form></div>{% endfor %}</div>{% endif %}
-<h2>{{ _("Suggestions pour vous") }}</h2>
+<h2 class="sec">{{ _("Accès rapides") }}</h2>
+<div class="quick">
+ <a href="/me/profile"><span class="qi" style="--c:#7b4bd8">{{ ic('user') }}</span>{{ _("Voir mon profil") }}</a>
+ <a href="/me/visitors"><span class="qi" style="--c:#7b4bd8">{{ ic('eye') }}</span>{{ _("Mes visiteurs") }}</a>
+ <a href="/me/badges"><span class="qi" style="--c:#e8a317">{{ ic('award') }}</span>{{ _("Mes badges") }}</a>
+ <a href="/gifts"><span class="qi" style="--c:#f51b68">{{ ic('gift') }}</span>{{ _("Envoyer un cadeau") }}</a>
+ <a href="/boost"><span class="qi" style="--c:#5a6be8">{{ ic('rocket') }}</span>{{ _("Booster mon profil") }}</a>
+ <a href="/me/referral"><span class="qi" style="--c:#d6338a">{{ ic('users') }}</span>{{ _("Inviter des amis") }}</a>
+</div>
+<div class="row between"><h2 class="sec">{{ _("Suggestions pour vous") }}</h2><a href="/suggestions" class="more">{{ _("Voir plus") }} {{ ic('arrow') }}</a></div>
 {% if not sugg %}<div class="empty">{{ _("Aucun profil à suggérer pour l'instant. Revenez bientôt !") }}</div>{% endif %}
-<div class="grid g4">{% for u, sc in sugg %}{{ pcard(u, sc) }}{% endfor %}</div>
+<div class="sugg">{% for u, sc in sugg %}<article class="scard"><a href="/profile/{{ u['id'] }}" class="sph"><img src="{{ '/media/p/' ~ u['main_photo'] if u['main_photo'] else '/static/img/icon-192.png' }}" alt="{{ u['display_name'] }}" loading="lazy">{% if online(u) %}<i class="on-dot"></i>{% endif %}</a>
+ <div class="sbody"><strong>{{ u['display_name'] }}{% if u['birthdate'] %}, {{ age_of(u['birthdate']) }}{% endif %}</strong>
+  <span class="loc">📍 {{ u['city'] or '' }}{% if u['city'] and u['country_res'] %}, {% endif %}{{ country_name(u['country_res']) if u['country_res'] else '' }}</span>
+  <span class="compat">{{ sc }} % {{ _("compatible") }}</span>
+  <div class="srow"><form method="post" action="/like/{{ u['id'] }}" data-ajax data-done="♥">{{ hidden() }}<button class="btn like" type="submit">♡ {{ _("Liker") }}</button></form><a class="chatb" href="/messages/{{ u['id'] }}" aria-label="{{ _('Message') }}">{{ ic('chatq') }}</a></div></div></article>{% endfor %}</div>
+<div class="afroly-b"><div class="al">Afroly<sup>✦</sup></div><div class="grow"><strong>{{ _("Développez votre activité en Afrique") }}</strong><p>{{ _("Les outils pour vendre, promouvoir et encaisser en Afrique.") }}</p></div><a class="btn ghost" href="{{ setting('afroly.url', 'https://afroly.org') }}?utm_source=afrodate&utm_medium=dashboard&utm_campaign=decouvrir" target="_blank" rel="noopener">{{ _("Découvrir Afroly") }} {{ ic('arrow') }}</a></div>
 <div class="mt">{{ ad_slot('dashboard') }}</div>
-<div class="row mt"><a class="btn alt sm" href="/suggestions">{{ _("Voir plus") }}</a><a class="btn alt sm" href="/me/visitors">{{ _("Mes visiteurs") }}</a><a class="btn alt sm" href="/me/badges">{{ _("Badges") }}</a><a class="btn alt sm" href="/me/referral">{{ _("Parrainer") }}</a><a class="btn alt sm" href="/me/settings">{{ _("Paramètres") }}</a></div>
 </div>{% endblock %}
