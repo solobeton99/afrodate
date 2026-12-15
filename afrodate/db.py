@@ -187,7 +187,8 @@ MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "a
               ("users", "photo_hash", "TEXT"), ("users", "profile_color", "TEXT"), ("users", "last_login_ip", "TEXT"), ("verifications", "challenge", "TEXT"), ("verifications", "auto_note", "TEXT"),
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0"),
               ("users", "community", "TEXT"), ("users", "distance_ok", "INTEGER DEFAULT 0"), ("users", "travel_country", "TEXT"),
-              ("events", "lang", "TEXT"), ("speed_sessions", "lang", "TEXT")]
+              ("events", "lang", "TEXT"), ("speed_sessions", "lang", "TEXT"),
+              ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER")]
 
 
 def _decl(d):

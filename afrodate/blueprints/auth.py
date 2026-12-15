@@ -11,7 +11,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..db import audit, ex, now, parse_dt, q, q1, setting, setting_int, val
 from ..i18n import _
-from ..security import (EMAIL_RE, client_ip, login_required, new_totp_secret, norm_phone, rate_limit, sha, throttle, verify_totp)
+from ..security import (EMAIL_RE, client_ip, encrypt, save_image, login_required, new_totp_secret, norm_phone, rate_limit, sha, throttle, verify_totp)
 from ..services import notify, wallet
 from ..services.core import age_of, refresh_badges
 
@@ -96,6 +96,16 @@ def register():
             errs.append(_("Date de naissance invalide."))
         if f.get("gender") not in ("man", "woman") or f.get("seeking") not in ("man", "woman", "both"):
             errs.append(_("Genre et préférence requis."))
+        amin, amax = (f.get("age_min") or "").strip(), (f.get("age_max") or "").strip()
+        amin = int(amin) if amin.isdigit() and 18 <= int(amin) <= 99 else 18
+        amax = int(amax) if amax.isdigit() and 18 <= int(amax) <= 99 else 99
+        if amin > amax:
+            amin, amax = amax, amin
+        marital = f.get("marital") if f.get("marital") in ("single", "married", "other") else None
+        wa_raw = (f.get("wa_number") or "").strip()
+        wa = norm_phone(wa_raw) if wa_raw else None
+        if wa_raw and not wa:
+            errs.append(_("Numéro WhatsApp invalide (format international, ex. +237...)."))
         if not f.get("terms"):
             errs.append(_("Vous devez accepter les conditions générales."))
         if email and q1("SELECT 1 FROM users WHERE email=?", (email,)) or phone and q1("SELECT 1 FROM users WHERE phone=?", (phone,)):
@@ -106,15 +116,29 @@ def register():
         if errs:
             for e in errs:
                 flash(e, "error")
-            return render_template("auth/register.html", f=f), 400
-        uid = ex("""INSERT INTO users(email,phone,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,terms_at,referral_code,reg_fp,lang,created_at,last_seen)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            return render_template("auth/register.html", f=f, start=_first_step(f, errs)), 400
+        uid = ex("""INSERT INTO users(email,phone,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,marital,pref_age_min,pref_age_max,wa_enc,wa_policy,terms_at,referral_code,reg_fp,lang,created_at,last_seen)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'private',?,?,?,?,?,?)""",
                  (email, phone, generate_password_hash(f["password"]), name, f["birthdate"], f["gender"], f["seeking"], f.get("country") or None,
-                  f.get("country") or None, (f.get("city") or "").strip()[:60] or None, now(), secrets.token_hex(4), fp, g.lang, now(), now()))
+                  f.get("country") or None, (f.get("city") or "").strip()[:60] or None, marital, amin, amax, encrypt(wa) if wa else None,
+                  now(), secrets.token_hex(4), fp, g.lang, now(), now()))
+        photo = save_image(request.files.get("photo"))
+        if photo:
+            from .me import set_main_photo
+            set_main_photo(uid, photo)
         _post_register(uid, email)
         start_session(uid)
         return redirect(url_for("me.onboarding"))
-    return render_template("auth/register.html", f={})
+    return render_template("auth/register.html", f={}, start=1)
+
+
+def _first_step(f, errs):
+    """Étape de l'assistant d'inscription à rouvrir après une erreur de validation."""
+    if not (f.get("display_name") or "").strip() or not (f.get("email") or "").strip() or not f.get("birthdate"):
+        return 1
+    if f.get("gender") not in ("man", "woman") or f.get("seeking") not in ("man", "woman", "both"):
+        return 2
+    return 3 if errs else 1
 
 
 def _post_register(uid, email):

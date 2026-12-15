@@ -15,7 +15,7 @@ from ..services.core import COMMUNITY_LABEL, age_of, compatibility, completion, 
 bp = Blueprint("me", __name__)
 
 GOALS = [("friendship", "Amitié"), ("dating", "Rencontres"), ("serious", "Relation sérieuse"), ("marriage", "Mariage")]
-MARITAL = [("single", "Célibataire"), ("divorced", "Divorcé(e)"), ("widowed", "Veuf(ve)"), ("separated", "Séparé(e)")]
+MARITAL = [("single", "Célibataire"), ("married", "Marié(e)"), ("divorced", "Divorcé(e)"), ("widowed", "Veuf(ve)"), ("separated", "Séparé(e)"), ("other", "Autre")]
 EDU = [("secondary", "Secondaire"), ("bachelor", "Licence / Bac+3"), ("master", "Master / Bac+5"), ("doctorate", "Doctorat"), ("vocational", "Formation professionnelle")]
 LANGS_SPOKEN = "Français,Anglais,Portugais,Espagnol,Arabe,Swahili,Lingala,Wolof,Bambara,Yoruba,Igbo,Hausa,Zoulou,Pidgin,Ewondo,Douala,Bassa"
 CHALLENGES = ["Levez la main droite", "Touchez votre oreille gauche", "Faites un pouce levé", "Clignez deux fois des yeux", "Montrez deux doigts"]

@@ -882,3 +882,43 @@ _PANEL = {
 for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _PANEL.items():
         TR[_l].setdefault(_k, _v[_i])
+
+
+# --- Inscription en 3 étapes — ordre : en, pt, es, ar, sw ---
+_REG = {
+    "8 caractères minimum": ("8 characters minimum", "Mínimo de 8 caracteres", "Mínimo 8 caracteres", "8 أحرف على الأقل", "Herufi 8 angalau"),
+    "Ajouter une photo": ("Add a photo", "Adicionar uma foto", "Añadir una foto", "أضف صورة", "Ongeza picha"),
+    "Commencez par nous parler de vous.": ("Start by telling us about yourself.", "Comece por falar de você.", "Empieza hablándonos de ti.", "ابدأ بالحديث عن نفسك.", "Anza kwa kutueleza kukuhusu."),
+    "Continuer": ("Continue", "Continuar", "Continuar", "متابعة", "Endelea"),
+    "De": ("From", "De", "De", "من", "Kuanzia"),
+    "Dernière étape : montrez-vous et sécurisez votre compte.": ("Last step: show yourself and secure your account.", "Última etapa: mostre-se e proteja sua conta.", "Último paso: muéstrate y protege tu cuenta.", "الخطوة الأخيرة: أظهر نفسك وأمّن حسابك.", "Hatua ya mwisho: jionyeshe na linda akaunti yako."),
+    "Dites-nous qui vous êtes et qui vous cherchez.": ("Tell us who you are and who you are looking for.", "Diga-nos quem você é e quem procura.", "Cuéntanos quién eres y a quién buscas.", "أخبرنا من أنت ومن تبحث عنه.", "Tuambie wewe ni nani na unamtafuta nani."),
+    "Infos personnelles": ("Personal info", "Informações pessoais", "Datos personales", "المعلومات الشخصية", "Taarifa binafsi"),
+    "Inscription 100 % gratuite": ("100% free sign-up", "Inscrição 100 % grátis", "Registro 100 % gratis", "تسجيل مجاني 100 %", "Usajili wa bure 100 %"),
+    "L'amour sans frontières. Créez votre profil en 3 étapes simples.": ("Love without borders. Create your profile in 3 simple steps.", "Amor sem fronteiras. Crie seu perfil em 3 etapas simples.", "Amor sin fronteras. Crea tu perfil en 3 sencillos pasos.", "حب بلا حدود. أنشئ ملفك في 3 خطوات بسيطة.", "Mapenzi bila mipaka. Tengeneza wasifu wako kwa hatua 3 rahisi."),
+    "Numéro WhatsApp (facultatif)": ("WhatsApp number (optional)", "Número de WhatsApp (opcional)", "Número de WhatsApp (opcional)", "رقم واتساب (اختياري)", "Nambari ya WhatsApp (hiari)"),
+    "Numéro WhatsApp invalide (format international, ex. +237...).": ("Invalid WhatsApp number (international format, e.g. +237...).", "Número de WhatsApp inválido (formato internacional, ex.: +237...).", "Número de WhatsApp no válido (formato internacional, p. ej. +237...).", "رقم واتساب غير صالح (الصيغة الدولية، مثال: +237...).", "Nambari ya WhatsApp si sahihi (muundo wa kimataifa, mf. +237...)."),
+    "Photo & WhatsApp": ("Photo & WhatsApp", "Foto e WhatsApp", "Foto y WhatsApp", "الصورة وواتساب", "Picha na WhatsApp"),
+    "Prénom": ("First name", "Nome", "Nombre", "الاسم", "Jina la kwanza"),
+    "Qui êtes-vous ?": ("Who are you?", "Quem é você?", "¿Quién eres?", "من أنت؟", "Wewe ni nani?"),
+    "Rejoignez AfroDate": ("Join AfroDate", "Junte-se ao AfroDate", "Únete a AfroDate", "انضم إلى AfroDate", "Jiunge na AfroDate"),
+    "Rencontres afro et afrodescendantes": ("Black and Afro-descendant dating", "Encontros afro e afrodescendentes", "Citas afro y afrodescendientes", "مواعدة أفريقية ومن أصول أفريقية", "Uchumba wa Waafrika na wenye asili ya Kiafrika"),
+    "Tranche d'âge recherchée": ("Age range you are looking for", "Faixa etária procurada", "Rango de edad buscado", "الفئة العمرية المطلوبة", "Rika unalotafuta"),
+    "Trouvez l'amour, où que vous soyez": ("Find love, wherever you are", "Encontre o amor, onde estiver", "Encuentra el amor, estés donde estés", "اعثر على الحب أينما كنت", "Tafuta mapenzi popote ulipo"),
+    "Une communauté mondiale": ("A worldwide community", "Uma comunidade mundial", "Una comunidad mundial", "مجتمع عالمي", "Jamii ya dunia nzima"),
+    "Ville et pays": ("City and country", "Cidade e país", "Ciudad y país", "المدينة والبلد", "Mji na nchi"),
+    "Vos informations de base": ("Your basic information", "Suas informações básicas", "Tu información básica", "معلوماتك الأساسية", "Taarifa zako za msingi"),
+    "Votre numéro ne sera jamais affiché. Il n'est partagé qu'avec une personne à qui vous donnez votre accord, et vous pouvez le retirer à tout moment.": ("Your number is never displayed. It is only shared with someone you agree to, and you can withdraw it at any time.", "Seu número nunca é exibido. Só é compartilhado com quem você autorizar, e você pode retirá-lo a qualquer momento.", "Tu número nunca se muestra. Solo se comparte con quien tú autorices y puedes retirarlo en cualquier momento.", "لن يُعرض رقمك أبدًا. لا يُشارك إلا مع من توافق عليه ويمكنك سحبه في أي وقت.", "Nambari yako haionyeshwi kamwe. Inashirikiwa tu na unayemkubalia, na unaweza kuiondoa wakati wowote."),
+    "Votre prénom": ("Your first name", "Seu nome", "Tu nombre", "اسمك", "Jina lako la kwanza"),
+    "ans": ("years", "anos", "años", "سنة", "miaka"),
+    "gratuitement": ("for free", "gratuitamente", "gratis", "مجانًا", "bure"),
+    "Âge maximum": ("Maximum age", "Idade máxima", "Edad máxima", "الحد الأقصى للعمر", "Umri wa juu"),
+    "Âge minimum": ("Minimum age", "Idade mínima", "Edad mínima", "الحد الأدنى للعمر", "Umri wa chini"),
+    "Étape 1 sur 3": ("Step 1 of 3", "Etapa 1 de 3", "Paso 1 de 3", "الخطوة 1 من 3", "Hatua ya 1 kati ya 3"),
+    "Étape 2 sur 3": ("Step 2 of 3", "Etapa 2 de 3", "Paso 2 de 3", "الخطوة 2 من 3", "Hatua ya 2 kati ya 3"),
+    "Étape 3 sur 3": ("Step 3 of 3", "Etapa 3 de 3", "Paso 3 de 3", "الخطوة 3 من 3", "Hatua ya 3 kati ya 3"),
+    "Marié(e)": ("Married", "Casado(a)", "Casado(a)", "متزوج/ة", "Ameoa/Ameolewa"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _REG.items():
+        TR[_l].setdefault(_k, _v[_i])
