@@ -133,3 +133,31 @@ def test_register_goes_to_dashboard(client):
     from conftest import register
     r = register(client, "reg-pc@x.org", "Zoe")
     assert r.status_code == 302 and r.headers["Location"].endswith("/me")
+
+
+def test_wallet_blocks_withdrawal_until_identity_3_photos(app, make_user):
+    from test_flow import img_bytes
+    c, uid = make_user("wid@x.org")
+    h = c.get("/wallet").get_data(as_text=True)
+    assert "pas vérifiée" in h and 'name="front"' in h and 'name="selfie_id"' in h
+    assert 'id="idm-up"' in h and 'id="idm-cam"' in h  # 2 options toujours affichées
+    assert "back_cam" not in h and "ouvrez cette page sur votre téléphone" in h  # ordinateur : onglet caméra = message
+    hm = c.get("/wallet", headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"}).get_data(as_text=True)
+    assert 'name="front_cam"' in hm and 'name="back_cam"' in hm and 'name="selfie_id_cam"' in hm and "ouvrez cette page" not in hm
+    assert "/wallet/withdraw" not in h
+    tok = csrf_of(c, "/wallet")
+    # 2 photos seulement -> refus, rien d'enregistré
+    c.post("/me/verify", data=dict(csrf_token=tok, kind="identity", next="wallet", front=(img_bytes(), "a.jpg"), back=(img_bytes(), "b.jpg")), content_type="multipart/form-data")
+    with app.app_context():
+        assert q1("SELECT 1 FROM verifications WHERE user_id=?", (uid,)) is None
+    # 3 photos (la 2e prise à la caméra) -> en attente, retour sur le wallet
+    r = c.post("/me/verify", data=dict(csrf_token=tok, kind="identity", next="wallet", front=(img_bytes(), "a.jpg"), back_cam=(img_bytes(), "b.jpg"), selfie_id_cam=(img_bytes(), "c.jpg")), content_type="multipart/form-data")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/wallet")
+    with app.app_context():
+        v = q1("SELECT * FROM verifications WHERE user_id=?", (uid,))
+        assert v["status"] == "pending" and v["file1"] and v["file2"] and v["file3"]
+    assert "en cours de vérification" in c.get("/wallet").get_data(as_text=True)
+    # pas de doublon pendant l'examen
+    c.post("/me/verify", data=dict(csrf_token=tok, kind="identity", front=(img_bytes(), "a.jpg"), back=(img_bytes(), "b.jpg"), selfie_id=(img_bytes(), "c.jpg")), content_type="multipart/form-data")
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM verifications WHERE user_id=?", (uid,)) == 1

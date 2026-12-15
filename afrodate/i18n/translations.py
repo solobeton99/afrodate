@@ -961,3 +961,30 @@ for _k, _v in _PEN.items():
 for _k, _v in (("Photo principale", "Main photo"), ("Au moins une photo supplémentaire", "At least one extra photo"),
                ("Présentation vocale ou vidéo, ou téléphone / selfie vérifié", "Voice or video introduction, or verified phone / selfie")):
     TR["en"].setdefault(_k, _v)
+
+_ID = {
+    "Envoyer pour vérification": ("Submit for verification", "Enviar para verificação", "Enviar para verificación", "إرسال للتحقق", "Tuma kwa uthibitisho"),
+    "Les 3 photos sont requises : recto, verso, et selfie avec la pièce d'identité.": ("All 3 photos are required: front, back, and a selfie holding the ID.", "As 3 fotos são obrigatórias: frente, verso e selfie com o documento.", "Las 3 fotos son obligatorias: anverso, reverso y selfie con el documento.", "الصور الثلاث مطلوبة: الوجه والظهر وصورة سيلفي مع الهوية.", "Picha 3 zinahitajika: mbele, nyuma, na selfie ukishika kitambulisho."),
+    "Pour prendre les photos avec la caméra, ouvrez cette page sur votre téléphone. Ici, vous pouvez téléverser des photos déjà prises.": ("To take the photos with the camera, open this page on your phone. Here you can upload photos already taken.", "Para tirar as fotos com a câmera, abra esta página no celular. Aqui você pode enviar fotos já tiradas.", "Para hacer las fotos con la cámara, abre esta página en tu móvil. Aquí puedes subir fotos ya hechas.", "لالتقاط الصور بالكاميرا، افتح هذه الصفحة على هاتفك. هنا يمكنك رفع صور جاهزة.", "Ili kupiga picha kwa kamera, fungua ukurasa huu kwenye simu yako. Hapa unaweza kupakia picha ulizopiga."),
+    "Pour retirer votre argent, faites ces 3 étapes (obligatoire) :": ("To withdraw your money, complete these 3 steps (mandatory):", "Para retirar seu dinheiro, faça estas 3 etapas (obrigatório):", "Para retirar tu dinero, sigue estos 3 pasos (obligatorio):", "لسحب أموالك، أكمل هذه الخطوات الثلاث (إلزامي):", "Ili kutoa pesa zako, fanya hatua hizi 3 (lazima):"),
+    "Prendre la photo": ("Take the photo", "Tirar a foto", "Hacer la foto", "التقاط الصورة", "Piga picha"),
+    "Téléverser une photo": ("Upload a photo", "Enviar uma foto", "Subir una foto", "رفع صورة", "Pakia picha"),
+    "Une vérification est déjà en cours ou validée.": ("A verification is already in progress or approved.", "Uma verificação já está em andamento ou aprovada.", "Ya hay una verificación en curso o aprobada.", "هناك تحقق قيد المعالجة أو تمت الموافقة عليه.", "Uthibitisho tayari unaendelea au umekubaliwa."),
+    "Vos documents sont en cours de vérification.": ("Your documents are being verified.", "Seus documentos estão em verificação.", "Tus documentos están en verificación.", "مستنداتك قيد التحقق.", "Nyaraka zako zinathibitishwa."),
+    "Votre dernière demande a été refusée. Merci de renvoyer 3 photos nettes.": ("Your last request was refused. Please send 3 clear photos.", "Seu último pedido foi recusado. Envie 3 fotos nítidas.", "Tu última solicitud fue rechazada. Envía 3 fotos nítidas.", "تم رفض طلبك الأخير. يرجى إرسال 3 صور واضحة.", "Ombi lako la mwisho lilikataliwa. Tuma picha 3 zilizo wazi."),
+    "Votre identité n'est pas vérifiée : vous ne pouvez pas retirer votre argent.": ("Your identity is not verified: you cannot withdraw your money.", "Sua identidade não está verificada: você não pode retirar seu dinheiro.", "Tu identidad no está verificada: no puedes retirar tu dinero.", "هويتك غير موثقة: لا يمكنك سحب أموالك.", "Utambulisho wako haujathibitishwa: huwezi kutoa pesa zako."),
+    "Vous serez notifié dès que c'est validé. Vous pourrez alors retirer votre argent.": ("You will be notified as soon as it is approved. You can then withdraw your money.", "Você será notificado assim que for validado. Então poderá retirar seu dinheiro.", "Te avisaremos en cuanto se valide. Entonces podrás retirar tu dinero.", "سيتم إشعارك فور الموافقة. عندها يمكنك سحب أموالك.", "Utaarifiwa mara tu itakapokubaliwa. Kisha utaweza kutoa pesa zako."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _ID.items():
+        TR[_l].setdefault(_k, _v[_i])
+for _k, _v in (("Photo recto de votre pièce d'identité", "Front photo of your ID"), ("Photo verso de votre pièce d'identité", "Back photo of your ID"),
+               ("Selfie avec votre pièce d'identité à la main", "Selfie holding your ID"), ("Face avec votre photo, bien nette et lisible.", "The side with your photo, sharp and readable."),
+               ("Le dos de la pièce, bien lisible.", "The back of the document, readable."), ("Votre visage et la pièce visibles ensemble sur la même photo.", "Your face and the ID visible together in the same photo.")):
+    TR["en"].setdefault(_k, _v)
+
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in {"Téléverser les photos": ("Upload photos", "Enviar fotos", "Subir fotos", "رفع الصور", "Pakia picha"),
+                   "Prendre les photos": ("Take photos", "Tirar fotos", "Hacer fotos", "التقاط الصور", "Piga picha"),
+                   "Choisir une photo": ("Choose a photo", "Escolher uma foto", "Elegir una foto", "اختر صورة", "Chagua picha")}.items():
+        TR[_l].setdefault(_k, _v[_i])

@@ -58,11 +58,11 @@ def test_full_journey(app, make_user):
 def test_identity_documents_encrypted_at_rest(app, make_user):
     c, uid = make_user("idv@test.io")
     t = csrf_of(c, "/me/verify")
-    r = c.post("/me/verify", data=dict(csrf_token=t, kind="identity", document=(img_bytes(), "id.jpg"), selfie=(img_bytes(), "s.jpg")), content_type="multipart/form-data")
+    r = c.post("/me/verify", data=dict(csrf_token=t, kind="identity", front=(img_bytes(), "r.jpg"), back=(img_bytes(), "v.jpg"), selfie_id=(img_bytes(), "s.jpg")), content_type="multipart/form-data")
     assert r.status_code in (302, 303)
     with app.app_context():
         v = q1("SELECT * FROM verifications WHERE user_id=?", (uid,))
-        assert v and v["file1"].endswith(".enc")
+        assert v and v["file1"].endswith(".enc") and v["file2"].endswith(".enc") and v["file3"].endswith(".enc")
         raw = open(os.path.join(app.config["UPLOAD_DIR"], "verif", v["file1"]), "rb").read()
         assert raw[:2] != b"\xff\xd8"  # pas un JPEG en clair
     # un modérateur approuve : badge identité, document purgé si rétention 0
@@ -77,7 +77,7 @@ def test_identity_documents_encrypted_at_rest(app, make_user):
 def test_identity_approval_requires_all_checks(app, make_user):
     c, uid = make_user("idv2@test.io")
     t = csrf_of(c, "/me/verify")
-    c.post("/me/verify", data=dict(csrf_token=t, kind="identity", document=(img_bytes(), "id.jpg"), selfie=(img_bytes(), "s.jpg")), content_type="multipart/form-data")
+    c.post("/me/verify", data=dict(csrf_token=t, kind="identity", front=(img_bytes(), "r.jpg"), back=(img_bytes(), "v.jpg"), selfie_id=(img_bytes(), "s.jpg")), content_type="multipart/form-data")
     m, _ = make_user("mod2@test.io", role="moderator")
     with app.app_context():
         vid = q1("SELECT id FROM verifications WHERE user_id=?", (uid,))["id"]

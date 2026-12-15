@@ -132,3 +132,17 @@ form.addEventListener("submit",function(e){for(var i=1;i<=3;i++){if(!ok(i)){e.pr
 var ph=document.getElementById("photo");if(ph)ph.addEventListener("change",function(){var f=ph.files&&ph.files[0],im=document.getElementById("prev");if(!f)return;im.src=URL.createObjectURL(f);im.hidden=false;document.getElementById("uplt").hidden=true});
 show(+rg.dataset.start||1);
 })();
+
+// Vérification d'identité : aperçu de la photo choisie (téléversée ou prise)
+document.addEventListener("change", function (e) {
+  var t = e.target, k = t && t.getAttribute && t.getAttribute("data-idprev");
+  if (!k || !t.files || !t.files[0]) return;
+  var f = t.files[0], img = document.getElementById("idprev-" + k), nm = document.getElementById("idname-" + k);
+  if (nm) nm.textContent = "✓ " + f.name;
+  if (img) { img.src = URL.createObjectURL(f); img.hidden = false; }
+  // une seule source par étape (téléversée OU prise) : on vide l'autre champ
+  var base = k.replace(/c$/, ""), other = k.slice(-1) === "c" ? base : base + "c", form = t.form;
+  if (form) form.querySelectorAll('[data-idprev="' + other + '"]').forEach(function (o) { o.value = ""; });
+  var on = document.getElementById("idname-" + other), oi = document.getElementById("idprev-" + other);
+  if (on) on.textContent = ""; if (oi) oi.hidden = true;
+});

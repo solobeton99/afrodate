@@ -324,3 +324,16 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 
 .cbk{margin:8px 0}.cbk summary{cursor:pointer;color:#f51b68}.cbrow{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(0,0,0,.06)}
 @media(max-width:700px){.cp{padding:8px 14px 40px}.cp .chip span{padding:7px 12px}}
+
+/* ---- vérification d'identité ---- */
+.idnote{border-radius:12px;padding:12px 14px;margin:8px 0}.idnote.bad{background:rgba(220,38,38,.1);color:#9b1c1c}.idnote.wait{background:rgba(232,163,23,.14);color:#7a5200}.idnote.big{font-size:1.05rem}
+.idstep{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid rgba(0,0,0,.08)}
+.idn{flex:none;width:30px;height:30px;border-radius:50%;background:#f51b68;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.idbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.idprev{max-width:200px;border-radius:10px;margin-top:8px;display:block}
+.camonly{display:none}@media (pointer:coarse){.camonly{display:inline-flex}.nocam{display:none}}
+.idradio{position:absolute;opacity:0;pointer-events:none}
+.idtabs{display:flex;gap:6px;margin:10px 0;background:rgba(0,0,0,.05);border-radius:12px;padding:4px}
+.idtabs label{flex:1;text-align:center;padding:10px 8px;border-radius:9px;cursor:pointer;font-weight:600}
+.idpanel{display:none}
+#idm-up:checked~#idp-up,#idm-cam:checked~#idp-cam{display:block}
+#idm-up:checked~.idtabs label[for=idm-up],#idm-cam:checked~.idtabs label[for=idm-cam]{background:#f51b68;color:#fff}

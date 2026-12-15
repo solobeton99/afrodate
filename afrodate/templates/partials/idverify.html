@@ -1,0 +1,21 @@
+{# Vérification d'identité en 3 photos, 2 options : téléverser OU prendre la photo. Variables : ident, next #}
+{% from "partials/macros.html" import hidden with context %}
+{% if me['identity_verified'] %}<p><span class="pill ok">✓ {{ _("Identité vérifiée") }}</span></p>
+{% elif ident and ident['status'] == 'pending' %}<div class="idnote wait">⏳ <strong>{{ _("Vos documents sont en cours de vérification.") }}</strong> {{ _("Vous serez notifié dès que c'est validé. Vous pourrez alors retirer votre argent.") }}</div>
+{% else %}
+{% if ident and ident['status'] == 'rejected' %}<div class="idnote bad">✗ {{ _("Votre dernière demande a été refusée. Merci de renvoyer 3 photos nettes.") }}{% if ident['note'] %} <em>{{ ident['note'] }}</em>{% endif %}</div>{% endif %}
+<p class="small muted">{{ _("Vos documents sont chiffrés, consultés uniquement par un modérateur habilité (chaque consultation est journalisée) puis supprimés.") }}</p>
+<form method="post" action="/me/verify" enctype="multipart/form-data" class="idform">{{ hidden() }}<input type="hidden" name="kind" value="identity"><input type="hidden" name="next" value="{{ next or '' }}">
+<input type="radio" name="idmode" id="idm-up" class="idradio" {{ '' if on_phone else 'checked' }}><input type="radio" name="idmode" id="idm-cam" class="idradio" {{ 'checked' if on_phone else '' }}>
+<div class="idtabs"><label for="idm-up">⬆️ {{ _("Téléverser les photos") }}</label><label for="idm-cam">📷 {{ _("Prendre les photos") }}</label></div>
+{% set steps = [('front', 1, "Photo recto de votre pièce d'identité", 'Face avec votre photo, bien nette et lisible.'), ('back', 2, "Photo verso de votre pièce d'identité", 'Le dos de la pièce, bien lisible.'), ('selfie_id', 3, "Selfie avec votre pièce d'identité à la main", 'Votre visage et la pièce visibles ensemble sur la même photo.')] %}
+<div class="idpanel" id="idp-up">{% for key, n, title, hint in steps %}
+<div class="idstep"><span class="idn">{{ n }}</span><div class="grow"><strong>{{ _(title) }}</strong><p class="small muted">{{ _(hint) }}</p>
+<div class="idbtns"><label class="btn sm ghost">⬆️ {{ _("Choisir une photo") }}<input type="file" name="{{ key }}" accept="image/*" hidden data-idprev="{{ key }}"></label><span class="small muted" id="idname-{{ key }}"></span></div>
+<img class="idprev" id="idprev-{{ key }}" alt="" hidden></div></div>{% endfor %}</div>
+<div class="idpanel" id="idp-cam">{% if on_phone %}{% for key, n, title, hint in steps %}
+<div class="idstep"><span class="idn">{{ n }}</span><div class="grow"><strong>{{ _(title) }}</strong><p class="small muted">{{ _(hint) }}</p>
+<div class="idbtns"><label class="btn sm alt">📷 {{ _("Prendre la photo") }}<input type="file" name="{{ key }}_cam" accept="image/*" capture="{{ 'user' if key == 'selfie_id' else 'environment' }}" hidden data-idprev="{{ key }}c"></label><span class="small muted" id="idname-{{ key }}c"></span></div>
+<img class="idprev" id="idprev-{{ key }}c" alt="" hidden></div></div>{% endfor %}
+{% else %}<div class="idnote wait">📱 {{ _("Pour prendre les photos avec la caméra, ouvrez cette page sur votre téléphone. Ici, vous pouvez téléverser des photos déjà prises.") }}</div>{% endif %}</div>
+<button class="btn mt" type="submit">{{ _("Envoyer pour vérification") }}</button></form>{% endif %}

@@ -346,7 +346,7 @@ def verifications():
 @needs("verification")
 def verif_img(vid, n):
     v = q1("SELECT * FROM verifications WHERE id=?", (vid,)) or abort(404)
-    name = v["file1"] if n == 1 else v["file2"]
+    name = {1: v["file1"], 2: v["file2"], 3: v["file3"]}.get(n)
     if not name or v["purged"]:
         abort(404)
     audit(g.user["id"], "verif.view_document", vid, f"fichier {n} de l'utilisateur {v['user_id']}")  # chaque consultation est journalisée
@@ -384,13 +384,13 @@ def verif_decide(vid):
 
 def purge_verification(vid):
     v = q1("SELECT * FROM verifications WHERE id=?", (vid,))
-    for n in (v["file1"], v["file2"]):
+    for n in (v["file1"], v["file2"], v["file3"]):
         if n:
             try:
                 os.remove(os.path.join(current_app.config["UPLOAD_DIR"], "verif", n))
             except OSError:
                 pass
-    ex("UPDATE verifications SET purged=1, file1=NULL, file2=NULL WHERE id=?", (vid,))
+    ex("UPDATE verifications SET purged=1, file1=NULL, file2=NULL, file3=NULL WHERE id=?", (vid,))
 
 
 # ------------------------------------------------------------ finance & retraits

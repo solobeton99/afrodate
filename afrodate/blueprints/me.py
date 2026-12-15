@@ -309,17 +309,23 @@ def verify():
                     ok = _auto_photo_check(u, vid, f1)
                     flash(_("Photo vérifiée !") if ok else _("Demande envoyée : un modérateur va vérifier votre selfie."), "ok")
         elif kind == "identity":
-            f1, f2 = _enc_image(request.files.get("document")), _enc_image(request.files.get("selfie"))
-            if not (f1 and f2):
-                flash(_("Document et selfie requis."), "error")
+            last = q1("SELECT status FROM verifications WHERE user_id=? AND kind='identity' ORDER BY id DESC LIMIT 1", (u["id"],))
+            fl = request.files
+            pick = lambda a, b: fl.get(a) if (fl.get(a) and fl.get(a).filename) else fl.get(b)  # noqa: E731  (téléversement ou photo prise)
+            if u["identity_verified"] or (last and last["status"] == "pending"):
+                flash(_("Une vérification est déjà en cours ou validée."), "error")
             else:
-                ex("INSERT INTO verifications(user_id,kind,file1,file2,status,created_at) VALUES(?,?,?,?,'pending',?)", (u["id"], "identity", f1, f2, now()))
-                flash(_("Demande envoyée. Vos documents sont chiffrés et supprimés après examen."), "ok")
-        return redirect(url_for("me.verify"))
+                files = [_enc_image(pick("front", "front_cam")), _enc_image(pick("back", "back_cam")), _enc_image(pick("selfie_id", "selfie_id_cam"))]
+                if not all(files):
+                    flash(_("Les 3 photos sont requises : recto, verso, et selfie avec la pièce d'identité."), "error")
+                else:
+                    ex("INSERT INTO verifications(user_id,kind,file1,file2,file3,status,created_at) VALUES(?,?,?,?,?,'pending',?)", (u["id"], "identity", files[0], files[1], files[2], now()))
+                    flash(_("Demande envoyée. Vos documents sont chiffrés et supprimés après examen."), "ok")
+        return redirect("/wallet" if request.form.get("next") == "wallet" else url_for("me.verify"))
     if "challenge" not in session:
         session["challenge"] = random.choice(CHALLENGES)
     vs = {r["kind"]: r for r in q("SELECT * FROM verifications WHERE user_id=? ORDER BY id", (u["id"],))}
-    return render_template("me/verify.html", vs=vs, challenge=session["challenge"])
+    return render_template("me/verify.html", vs=vs, ident=vs.get("identity"), next="", challenge=session["challenge"])
 
 
 # ------------------------------------------------------------------ paramètres

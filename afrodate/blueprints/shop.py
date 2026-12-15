@@ -37,7 +37,8 @@ def wallet_page():
     accts = q("SELECT * FROM payout_accounts WHERE user_id=?", (uid,))
     cty = q1("SELECT * FROM countries WHERE code=?", (g.user["country_res"],))
     can_withdraw = flag("feature.withdrawals", False) and bool(cty and cty["finance_enabled"])
-    return render_template("shop/wallet.html", s=s, packs=packs, provs=provs, hist=hist, pays=pays, sent=sent, recv=recv, wds=wds, accts=accts,
+    ident = q1("SELECT * FROM verifications WHERE user_id=? AND kind='identity' ORDER BY id DESC LIMIT 1", (uid,))
+    return render_template("shop/wallet.html", ident=ident, s=s, packs=packs, provs=provs, hist=hist, pays=pays, sent=sent, recv=recv, wds=wds, accts=accts,
                            can_withdraw=can_withdraw, ops=payments.operators(g.user["country_res"]), mode=payments.mode(),
                            min_wd=setting_int("withdraw.min_xaf", 5000), pct=setting("withdraw.commission_pct", "10"))
 
