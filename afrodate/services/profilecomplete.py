@@ -58,7 +58,7 @@ def section_progress(u, key, x=None):
 
 def media_items(u):
     """Photos et confiance. L'identité n'est JAMAIS requise ; une présentation OU une vérification suffit."""
-    nphotos = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=0", (u["id"],)) if u["id"] else 0
+    nphotos = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=0 AND status='ok'", (u["id"],)) if u["id"] else 0
     return [
         dict(label="Photo principale", done=bool(u["main_photo"])),
         dict(label="Au moins une photo supplémentaire", done=nphotos >= 2),

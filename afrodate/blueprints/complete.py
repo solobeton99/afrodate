@@ -6,7 +6,8 @@ from ..i18n import _
 from ..profilespec import INTERESTS, REWARDS, SECTIONS
 from ..security import save_audio, save_image, sign_media
 from ..services import profilecomplete as pc
-from .me import _save_video_public, set_main_photo
+from ..services import photos as photos_svc
+from .me import _save_video_public
 from ..security import login_required
 
 bp = Blueprint("complete", __name__)
@@ -57,24 +58,19 @@ def section(key):
     extra = {}
     if key == "media":
         photos = q("SELECT * FROM photos WHERE user_id=? ORDER BY id DESC", (u["id"],))
-        extra = dict(photos=[p for p in photos if not p["private"]], priv=[(p, sign_media(p["file"], u["id"])) for p in photos if p["private"]], items=pc.media_items(u))
+        extra = dict(photos=[p for p in photos if not p["private"] and p["status"] == "ok"], priv=[(p, sign_media(p["file"], u["id"])) for p in photos if p["private"] and p["status"] == "ok"],
+                     waiting=[p for p in photos if p["status"] == "pending"], refused=[p for p in photos if p["status"] == "rejected"], items=pc.media_items(u))
     return render_template("me/complete_section.html", s=s, vals=vals, suggestion=suggestion, interests=INTERESTS, label=LABEL, pct=pc.section_progress(u, key), nxt=_next_key(key), **extra)
 
 
 def _save_media(u):
     uid = u["id"]
-    p = save_image(request.files.get("photo"))
-    if p:
-        set_main_photo(uid, p)
-    n_pub = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=0", (uid,))
-    for fl in request.files.getlist("gallery")[: max(0, 10 - n_pub)]:
-        n = save_image(fl)
-        if n:
-            ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,?)", (uid, n, now()))
-    for fl in request.files.getlist("private_album")[:10]:
-        n = save_image(fl, subdir="private")
-        if n:
-            ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,1,?)", (uid, n, now()))
+    sent = [photos_svc.submit(uid, request.files.get("photo"), main=True)]
+    n_pub = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=0 AND status IN ('ok','pending')", (uid,))
+    sent += [photos_svc.submit(uid, fl) for fl in request.files.getlist("gallery")[: max(0, 10 - n_pub)]]
+    sent += [photos_svc.submit(uid, fl, private=True) for fl in request.files.getlist("private_album")[:10]]
+    if any(sent):
+        flash(_("Photos envoyées : elles seront visibles après approbation par un modérateur."), "ok")
     v = save_audio(request.files.get("voice"), subdir="public")
     if v:
         ex("UPDATE users SET voice_file=? WHERE id=?", (v, uid))

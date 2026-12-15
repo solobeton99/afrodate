@@ -161,3 +161,94 @@ def test_wallet_blocks_withdrawal_until_identity_3_photos(app, make_user):
     c.post("/me/verify", data=dict(csrf_token=tok, kind="identity", front=(img_bytes(), "a.jpg"), back=(img_bytes(), "b.jpg"), selfie_id=(img_bytes(), "c.jpg")), content_type="multipart/form-data")
     with app.app_context():
         assert val("SELECT COUNT(*) FROM verifications WHERE user_id=?", (uid,)) == 1
+
+
+def _upload_main(c, path="/me/complete/media", field="photo"):
+    from test_flow import img_bytes
+    tok = csrf_of(c, "/me")
+    return c.post(path, data=dict(csrf_token=tok, **{field: (img_bytes(), "p.jpg")}), content_type="multipart/form-data")
+
+
+def test_photo_needs_approval_and_stays_hidden(app, make_user):
+    import os
+    from afrodate.services import photos as ps
+    c, uid = make_user("ph1@x.org", "Ama")
+    o, oid = make_user("ph1o@x.org", "Autre", gender="woman", seeking="man")
+    _upload_main(o)  # une photo déjà envoyée par un autre membre ne doit pas gêner
+    _upload_main(c)
+    with app.app_context():
+        p = q1("SELECT * FROM photos WHERE user_id=?", (uid,))
+        assert p["status"] == "pending" and p["is_main"] == 1
+        assert q1("SELECT main_photo FROM users WHERE id=?", (uid,))["main_photo"] is None
+        assert os.path.exists(os.path.join(app.config["UPLOAD_DIR"], "pending", p["file"]))
+        assert not os.path.exists(os.path.join(app.config["UPLOAD_DIR"], "public", p["file"]))
+    # fichier public inaccessible ; visible seulement par l'auteur
+    assert o.get(f"/media/p/{p['file']}").status_code == 404
+    assert o.get(f"/media/pending/{p['id']}").status_code == 404
+    assert c.get(f"/media/pending/{p['id']}").status_code == 200
+    assert "En attente d" in c.get("/me/complete/media").get_data(as_text=True)
+    # nouvelle photo principale = remplace la précédente en attente (une seule en attente)
+    _upload_main(c)
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM photos WHERE user_id=? AND status='pending' AND is_main=1", (uid,)) == 1
+        pid = q1("SELECT id FROM photos WHERE user_id=?", (uid,))["id"]
+        ps.approve(pid)
+        u = q1("SELECT * FROM users WHERE id=?", (uid,))
+        assert u["main_photo"] and os.path.exists(os.path.join(app.config["UPLOAD_DIR"], "public", u["main_photo"]))
+    assert o.get(f"/media/p/{u['main_photo']}").status_code == 200
+    # une photo changée ensuite attend de nouveau : l'ancienne reste affichée jusqu'à approbation
+    old = u["main_photo"]
+    _upload_main(c)
+    with app.app_context():
+        assert q1("SELECT main_photo FROM users WHERE id=?", (uid,))["main_photo"] == old
+
+
+def test_reject_removes_file_and_notifies(app, make_user):
+    import os
+    from afrodate.services import photos as ps
+    c, uid = make_user("ph2@x.org")
+    _upload_main(c)
+    with app.app_context():
+        p = q1("SELECT * FROM photos WHERE user_id=?", (uid,))
+        ps.reject(p["id"], "nudité")
+        p2 = q1("SELECT * FROM photos WHERE id=?", (p["id"],))
+        assert p2["status"] == "rejected" and p2["reason"] == "nudité"
+        assert not os.path.exists(os.path.join(app.config["UPLOAD_DIR"], "pending", p["file"]))
+        assert q1("SELECT main_photo FROM users WHERE id=?", (uid,))["main_photo"] is None
+        assert q1("SELECT 1 FROM notifications WHERE user_id=? AND kind='photo_ko'", (uid,))
+
+
+def test_nudity_rule_shown_on_every_upload_form(app, make_user, client):
+    c, uid = make_user("ph3@x.org")
+    for path in ("/me/profile", "/me/complete/media"):
+        assert "nudité est interdite" in c.get(path).get_data(as_text=True), path
+    assert "nudité est interdite" in client.get("/register").get_data(as_text=True)
+
+
+def test_admin_photo_queue_and_mcp_tools(app, make_user):
+    from afrodate.security import sha
+    import json
+    c, uid = make_user("ph4@x.org")
+    _upload_main(c)
+    m, mid = make_user("mod4@x.org", role="moderator")
+    h = m.get("/admin/photos").get_data(as_text=True)
+    assert "/media/pending/" in h
+    assert m.get("/admin/photos").status_code == 200 and c.get("/admin/photos").status_code in (302, 403, 404)
+    with app.app_context():
+        from afrodate.db import ex
+        ex("INSERT INTO api_keys(name,key_hash,scopes,active,created_at) VALUES('t',?,'read,write',1,'2026-01-01')", (sha("secret-key"),))
+        pid = q1("SELECT id FROM photos WHERE user_id=?", (uid,))["id"]
+    hd = {"Authorization": "Bearer secret-key"}
+    cl = app.test_client()
+
+    def rpc(name, args):
+        r = cl.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}, headers=hd)
+        return r.get_json()["result"]
+    lst = json.loads(rpc("list_pending_photos", {})["content"][0]["text"])
+    assert lst and lst[0]["photo_id"] == pid
+    v = rpc("view_pending_photos", {"photo_ids": [pid]})
+    assert v["content"][0]["type"] == "text" and v["content"][1]["type"] == "image" and v["content"][1]["mimeType"] == "image/jpeg"
+    assert not rpc("approve_photo", {"photo_id": pid}).get("isError")
+    with app.app_context():
+        assert q1("SELECT status FROM photos WHERE id=?", (pid,))["status"] == "ok"
+        assert q1("SELECT main_photo FROM users WHERE id=?", (uid,))["main_photo"]

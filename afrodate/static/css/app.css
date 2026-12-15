@@ -337,3 +337,7 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 .idpanel{display:none}
 #idm-up:checked~#idp-up,#idm-cam:checked~#idp-cam{display:block}
 #idm-up:checked~.idtabs label[for=idm-up],#idm-cam:checked~.idtabs label[for=idm-cam]{background:#f51b68;color:#fff}
+.photorules{background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.35);color:#8f1717;border-radius:12px;padding:12px 14px;margin:10px 0;font-size:.95rem}
+.gallery small{display:block;text-align:center;color:#888}
+.cp.narrow{margin:0 auto;padding-left:16px;padding-right:16px}
+.phq{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}

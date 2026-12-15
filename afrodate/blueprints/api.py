@@ -53,7 +53,7 @@ def d_stats(_=None):
         verified=val("SELECT COUNT(*) FROM users WHERE photo_verified=1 OR identity_verified=1"), messages_24h=val("SELECT COUNT(*) FROM messages WHERE created_at>?", (now(delta_days=-1),)),
         gifts_24h=val("SELECT COUNT(*) FROM gift_sends WHERE created_at>?", (now(delta_days=-1),)),
         recharges_30d_xaf=val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE status='success' AND purpose='coins' AND created_at>?", (now(delta_days=-30),)),
-        pending=dict(verifications=val("SELECT COUNT(*) FROM verifications WHERE status='pending'"), reports=val("SELECT COUNT(*) FROM reports WHERE status='open'"), withdrawals=val("SELECT COUNT(*) FROM withdrawals WHERE status='pending'")),
+        pending=dict(photos=val("SELECT COUNT(*) FROM photos WHERE status='pending'"), verifications=val("SELECT COUNT(*) FROM verifications WHERE status='pending'"), reports=val("SELECT COUNT(*) FROM reports WHERE status='open'"), withdrawals=val("SELECT COUNT(*) FROM withdrawals WHERE status='pending'")),
     )
 
 
@@ -168,8 +168,56 @@ def d_approve_withdrawal(a):  # sensible (financier)
     return {"ok": True}
 
 
+def d_photos_pending(a):
+    from ..services import photos as ps
+    return [dict(photo_id=r["id"], user_id=r["user_id"], display_name=r["display_name"], kind="principale" if r["is_main"] else ("album privé" if r["private"] else "galerie"), created_at=r["created_at"])
+            for r in ps.pending_list(int(a.get("limit") or 50))]
+
+
+def d_photos_view(a):
+    """Renvoie les images (réduites) des photos en attente, pour que l'humain les voie dans Claude."""
+    import base64
+    import io
+    import os
+
+    from PIL import Image
+
+    from flask import current_app
+    ids = [int(i) for i in (a.get("photo_ids") or [])][:6]
+    rows = [r for r in (q1("SELECT p.*, u.display_name FROM photos p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='pending'", (i,)) for i in ids) if r]
+    if not ids:
+        from ..services import photos as ps
+        rows = ps.pending_list(5)
+    out, imgs = [], []
+    for r in rows:
+        try:
+            im = Image.open(os.path.join(current_app.config["UPLOAD_DIR"], "pending", r["file"])).convert("RGB")
+            im.thumbnail((640, 640))
+            b = io.BytesIO()
+            im.save(b, "JPEG", quality=70)
+            imgs.append(base64.b64encode(b.getvalue()).decode())
+            out.append(dict(photo_id=r["id"], user_id=r["user_id"], display_name=r["display_name"], kind="principale" if r["is_main"] else ("album privé" if r["private"] else "galerie")))
+        except OSError:
+            continue
+    return {"photos": out, "__images__": imgs, "note": "Les images suivent dans le même ordre. Utilisez approve_photo / reject_photo avec photo_id."}
+
+
+def d_photo_approve(a):
+    from ..services import photos as ps
+    return ps.approve(int(a["photo_id"]))
+
+
+def d_photo_reject(a):
+    from ..services import photos as ps
+    return ps.reject(int(a["photo_id"]), str(a.get("reason") or "")[:300])
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
+    "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
+    "view_pending_photos": ("Affiche les images des photos en attente (5 max par appel, ou photo_ids). Vérifier : pas de nudité, ni contenu sexuel, pornographique ou violent.", S({"photo_ids": {"type": "array", "items": {"type": "integer"}}}), d_photos_view, "read", False),
+    "approve_photo": ("Approuve une photo en attente (elle devient visible). Exige scope write.", S({"photo_id": {"type": "integer"}}, ("photo_id",)), d_photo_approve, "write", False),
+    "reject_photo": ("Refuse une photo en attente (supprimée, membre notifié). Exige scope write.", S({"photo_id": {"type": "integer"}, "reason": {"type": "string"}}, ("photo_id",)), d_photo_reject, "write", False),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),
@@ -275,7 +323,9 @@ def mcp():
             data = fn(args)
             if scope != "read":
                 audit(None, f"mcp.{name}", key["name"], json.dumps(args, ensure_ascii=False)[:400])
-            return _mcp_result(id_, {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}]})
+            imgs = data.pop("__images__", []) if isinstance(data, dict) else []
+            content = [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}] + [{"type": "image", "data": b, "mimeType": "image/jpeg"} for b in imgs]
+            return _mcp_result(id_, {"content": content})
         except (ValueError, KeyError, TypeError) as e:
             return _mcp_result(id_, {"isError": True, "content": [{"type": "text", "text": f"Erreur : {e}"}]})
     return _mcp_result(id_, error={"code": -32601, "message": "méthode inconnue"})

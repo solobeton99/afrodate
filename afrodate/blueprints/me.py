@@ -10,6 +10,7 @@ from ..db import audit, ex, now, q, q1, setting, setting_int, val
 from ..i18n import _
 from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
 from ..services import notify, wallet
+from ..services import photos as photos_svc
 from ..services.core import COMMUNITY_LABEL, age_of, compat_breakdown, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
 
 bp = Blueprint("me", __name__)
@@ -88,9 +89,7 @@ def onboarding():
                 return render_template("me/onboarding.html"), 400
             ex("UPDATE users SET birthdate=?, terms_at=?, gender=COALESCE(?,gender), seeking=COALESCE(?,seeking) WHERE id=?",
                (f["birthdate"], now(), f.get("gender") or None, f.get("seeking") or None, u["id"]))
-        photo = save_image(request.files.get("photo"))
-        if photo:
-            set_main_photo(u["id"], photo)
+        photos_svc.submit(u["id"], request.files.get("photo"), main=True)
         ex("UPDATE users SET goal=COALESCE(NULLIF(?,''),goal), bio=COALESCE(NULLIF(?,''),bio), interests=COALESCE(NULLIF(?,''),interests), country_res=COALESCE(NULLIF(?,''),country_res), city=COALESCE(NULLIF(?,''),city) WHERE id=?",
            (f.get("goal"), (f.get("bio") or "")[:600], (f.get("interests") or "")[:300], f.get("country"), (f.get("city") or "")[:60], u["id"]))
         refresh_badges(u["id"])
@@ -99,6 +98,13 @@ def onboarding():
 
 
 def set_main_photo(uid, name):
+    """Photo principale déjà validée (démo / import) : applique et référence dans la galerie."""
+    apply_main_photo(uid, name)
+    ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,?)", (uid, name, now()))
+
+
+def apply_main_photo(uid, name):
+    """Fixe la photo principale (fichier déjà dans /public) et gère le renouvellement de la vérification photo."""
     from ..services import faceverify
     u = q1("SELECT * FROM users WHERE id=?", (uid,))
     new_hash = None
@@ -108,7 +114,6 @@ def set_main_photo(uid, name):
     except Exception:  # noqa
         pass
     ex("UPDATE users SET main_photo=?, photo_hash=? WHERE id=?", (name, new_hash, uid))
-    ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,?)", (uid, name, now()))
     # renouvellement exigé seulement si la photo change significativement (empreinte perceptuelle)
     base = u["photo_hash"] if u else None
     if u and not base and u["main_photo"]:
@@ -141,17 +146,11 @@ def profile_edit():
             1 if f.get("diaspora") else 0, (f.get("video_url") or "")[:200] if (f.get("video_url") or "").startswith("https://") else None,
             f.get("community") if f.get("community") in COMMUNITY_LABEL else None, 1 if f.get("distance_ok") else 0,
             (f.get("travel_country") or None) if q1("SELECT 1 FROM countries WHERE code=?", (f.get("travel_country"),)) else None, u["id"]))
-        p = save_image(request.files.get("photo"))
-        if p:
-            set_main_photo(u["id"], p)
-        for fl in request.files.getlist("gallery")[:6]:
-            n = save_image(fl)
-            if n:
-                ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,0,?)", (u["id"], n, now()))
-        for fl in request.files.getlist("private_album")[:10]:
-            n = save_image(fl, subdir="private")
-            if n:
-                ex("INSERT INTO photos(user_id,file,private,created_at) VALUES(?,?,1,?)", (u["id"], n, now()))
+        sent = [photos_svc.submit(u["id"], request.files.get("photo"), main=True)]
+        sent += [photos_svc.submit(u["id"], fl) for fl in request.files.getlist("gallery")[:6]]
+        sent += [photos_svc.submit(u["id"], fl, private=True) for fl in request.files.getlist("private_album")[:10]]
+        if any(sent):
+            flash(_("Photos envoyées : elles seront visibles après approbation par un modérateur."), "ok")
         v = save_audio(request.files.get("voice"), subdir="public")
         if v:
             ex("UPDATE users SET voice_file=? WHERE id=?", (v, u["id"]))
@@ -167,8 +166,8 @@ def profile_edit():
         flash(_("Profil enregistré."), "ok")
         return redirect(url_for("me.profile_edit"))
     photos = q("SELECT * FROM photos WHERE user_id=? ORDER BY id DESC", (u["id"],))
-    priv = [(p, sign_media(p["file"], u["id"])) for p in photos if p["private"]]
-    return render_template("me/profile_edit.html", goals=GOALS, marital=MARITAL, edu=EDU, spoken=LANGS_SPOKEN.split(","), photos=[p for p in photos if not p["private"]], priv=priv)
+    priv = [(p, sign_media(p["file"], u["id"]) if p["status"] == "ok" else "") for p in photos if p["private"]]
+    return render_template("me/profile_edit.html", goals=GOALS, marital=MARITAL, edu=EDU, spoken=LANGS_SPOKEN.split(","), photos=[p for p in photos if not p["private"] and p["status"] == "ok"], priv=[(p, t) for p, t in priv if p["status"] == "ok"], waiting=[p for p in photos if p["status"] == "pending"], refused=[p for p in photos if p["status"] == "rejected"])
 
 
 @bp.route("/me/photo/<int:pid>/delete", methods=["POST"])
@@ -178,7 +177,7 @@ def photo_delete(pid):
     if p:
         ex("DELETE FROM photos WHERE id=?", (pid,))
         try:
-            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], "private" if p["private"] else "public", p["file"]))
+            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], photos_svc.location(p), p["file"]))
         except OSError:
             pass
         if g.user["main_photo"] == p["file"]:
@@ -196,12 +195,12 @@ def profile(uid):
     if uid != me_id:
         if val("SELECT COUNT(*) FROM visits WHERE visitor_id=? AND visited_id=? AND created_at>?", (me_id, uid, now(delta_hours=-12))) == 0:
             ex("INSERT INTO visits(visitor_id,visited_id,created_at) VALUES(?,?,?)", (me_id, uid, now()))
-    photos = q("SELECT * FROM photos WHERE user_id=? AND private=0 ORDER BY id DESC", (uid,))
+    photos = q("SELECT * FROM photos WHERE user_id=? AND private=0 AND status='ok' ORDER BY id DESC", (uid,))
     acc = q1("SELECT status FROM album_access WHERE owner_id=? AND viewer_id=?", (uid, me_id))
-    n_priv = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=1", (uid,))
+    n_priv = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=1 AND status='ok'", (uid,))
     priv = []
     if uid == me_id or (acc and acc["status"] == "granted"):
-        priv = [sign_media(p["file"], me_id) for p in q("SELECT * FROM photos WHERE user_id=? AND private=1", (uid,))]
+        priv = [sign_media(p["file"], me_id) for p in q("SELECT * FROM photos WHERE user_id=? AND private=1 AND status='ok'", (uid,))]
     liked = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (me_id, uid)))
     liked_me = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (uid, me_id)))
     fav = bool(q1("SELECT 1 FROM favorites WHERE user_id=? AND fav_id=?", (me_id, uid)))
@@ -398,7 +397,7 @@ def delete_account():
     uid = u["id"]
     for p in q("SELECT * FROM photos WHERE user_id=?", (uid,)):
         try:
-            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], "private" if p["private"] else "public", p["file"]))
+            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], photos_svc.location(p), p["file"]))
         except OSError:
             pass
     ex("DELETE FROM photos WHERE user_id=?", (uid,))

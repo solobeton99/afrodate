@@ -22,6 +22,8 @@ KINDS = {
     "withdraw_req": ("Retrait demandé", "Votre demande de retrait de {name} FCFA est enregistrée.", True),
     "withdraw_ok": ("Retrait approuvé", "Votre retrait de {name} FCFA a été approuvé.", True),
     "withdraw_ko": ("Retrait refusé", "Votre retrait de {name} FCFA a été refusé.", True),
+    "photo_ok": ("Photo approuvée", "Votre photo a été approuvée et est maintenant visible.", True),
+    "photo_ko": ("Photo refusée", "Votre photo a été refusée (nudité et contenus inappropriés interdits). {name}", True),
     "badge": ("Badge obtenu", "Vous avez obtenu le badge « {name} ».", False),
     "invite": ("Invitation", "{name} vous invite sur AfroDate.", False),
     "announce": ("Annonce", "{name}", False),

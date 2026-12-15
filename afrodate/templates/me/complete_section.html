@@ -19,6 +19,7 @@
 {% if s.key == 'presentation' %}<div class="ai"><strong>✨ {{ _("Besoin d'aide pour écrire ?") }}</strong><p class="muted small">{{ _("L'assistant compose un brouillon à partir de VOS réponses uniquement. Il n'invente rien et vous pouvez tout modifier avant d'enregistrer.") }}</p><a class="btn ghost sm" href="/me/complete/presentation?suggest=1">{{ _("Proposer une présentation") }}</a>{% if suggestion %}<p class="muted small">{{ _("Brouillon proposé dans « Décrivez-vous » (non enregistré tant que vous ne validez pas).") }}</p>{% endif %}</div>{% endif %}
 {% if s.key == 'media' %}
 <ul class="checks">{% for i in items %}<li class="{{ 'ok' if i.done }}">{{ '✓' if i.done else '○' }} {{ _(i.label) }}</li>{% endfor %}</ul>
+{% include "partials/photo_rules.html" %}{% include "partials/photo_waiting.html" %}
 <div class="fld"><label>{{ _("Photo principale") }}</label><input type="file" name="photo" accept="image/*"></div>
 <div class="fld"><label>{{ _("Photos supplémentaires (10 max)") }}</label><input type="file" name="gallery" accept="image/*" multiple></div>
 <div class="fld"><label>🔒 {{ _("Album privé (visible seulement par les membres que vous autorisez)") }}</label><input type="file" name="private_album" accept="image/*" multiple></div>

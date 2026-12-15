@@ -988,3 +988,16 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
                    "Prendre les photos": ("Take photos", "Tirar fotos", "Hacer fotos", "التقاط الصور", "Piga picha"),
                    "Choisir une photo": ("Choose a photo", "Escolher uma foto", "Elegir una foto", "اختر صورة", "Chagua picha")}.items():
         TR[_l].setdefault(_k, _v[_i])
+
+_PH = {
+    "Toute forme de nudité est interdite.": ("All nudity is forbidden.", "Qualquer nudez é proibida.", "Toda forma de desnudez está prohibida.", "العري بجميع أشكاله ممنوع.", "Uchi wa aina yoyote umepigwa marufuku."),
+    "Seules les photos décentes sont acceptées : pas de nudité, de contenu sexuel, pornographique ou violent. Chaque photo est vérifiée par un modérateur avant d'être visible ; un compte qui publie des photos interdites sera suspendu.": ("Only decent photos are accepted: no nudity, sexual, pornographic or violent content. Every photo is checked by a moderator before it becomes visible; an account posting forbidden photos will be suspended.", "Só são aceitas fotos decentes: sem nudez, conteúdo sexual, pornográfico ou violento. Cada foto é verificada por um moderador antes de ficar visível; contas que publicarem fotos proibidas serão suspensas.", "Solo se aceptan fotos decentes: sin desnudez ni contenido sexual, pornográfico o violento. Cada foto la revisa un moderador antes de ser visible; una cuenta que publique fotos prohibidas será suspendida.", "تُقبل الصور اللائقة فقط: لا عري ولا محتوى جنسي أو إباحي أو عنيف. يراجع مشرف كل صورة قبل ظهورها، وسيُعلَّق أي حساب ينشر صورًا ممنوعة.", "Picha zinazofaa tu ndizo zinazokubaliwa: hakuna uchi, maudhui ya ngono, ponografia au ukatili. Kila picha hukaguliwa na msimamizi kabla ya kuonekana; akaunti itakayochapisha picha zilizokatazwa itasimamishwa."),
+    "En attente d'approbation": ("Awaiting approval", "Aguardando aprovação", "Pendiente de aprobación", "بانتظار الموافقة", "Inasubiri idhini"),
+    "Photos refusées (non conformes aux règles) :": ("Refused photos (not compliant with the rules):", "Fotos recusadas (não conformes às regras):", "Fotos rechazadas (no cumplen las normas):", "صور مرفوضة (مخالفة للقواعد):", "Picha zilizokataliwa (hazikidhi sheria):"),
+    "Photo non conforme aux règles": ("Photo not compliant with the rules", "Foto não conforme às regras", "Foto que no cumple las normas", "صورة مخالفة للقواعد", "Picha haikidhi sheria"),
+    "Photos envoyées : elles seront visibles après approbation par un modérateur.": ("Photos sent: they will be visible after a moderator approves them.", "Fotos enviadas: ficarão visíveis após aprovação de um moderador.", "Fotos enviadas: serán visibles tras la aprobación de un moderador.", "تم إرسال الصور: ستظهر بعد موافقة مشرف.", "Picha zimetumwa: zitaonekana baada ya msimamizi kuziidhinisha."),
+    "Galerie": ("Gallery", "Galeria", "Galería", "المعرض", "Albamu"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _PH.items():
+        TR[_l].setdefault(_k, _v[_i])

@@ -215,6 +215,29 @@ def user_detail(uid):
                            reps=q("SELECT * FROM reports WHERE target_type='user' AND target_id=? ORDER BY id DESC LIMIT 10", (uid,)), n_sessions=val("SELECT COUNT(*) FROM user_sessions WHERE user_id=? AND revoked=0", (uid,)))
 
 
+# ------------------------------------------------------------------ photos à approuver
+@bp.route("/photos")
+@needs("moderation")
+def photos_queue():
+    from ..services import photos as ps
+    return render_template("admin/photos.html", rows=ps.pending_list(60))
+
+
+@bp.route("/photos/<int:pid>/decide", methods=["POST"])
+@needs("moderation")
+def photo_decide(pid):
+    from ..services import photos as ps
+    try:
+        if request.form.get("act") == "approve":
+            ps.approve(pid, g.user["id"])
+        else:
+            ps.reject(pid, (request.form.get("reason") or "").strip(), g.user["id"])
+        audit(g.user["id"], "photo." + ("approved" if request.form.get("act") == "approve" else "rejected"), pid)
+    except ValueError:
+        pass
+    return redirect(url_for("admin.photos_queue"))
+
+
 # ------------------------------------------------------------------ modération
 @bp.route("/moderation")
 @needs("moderation")

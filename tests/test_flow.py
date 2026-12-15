@@ -4,7 +4,7 @@ import re
 
 from PIL import Image
 
-from afrodate.db import q1, val, ex
+from afrodate.db import q, q1, val, ex
 from conftest import csrf_of, login, register
 
 
@@ -25,6 +25,13 @@ def test_full_journey(app, make_user):
                                          photo=(img_bytes(), "p.jpg"), private_album=(img_bytes((1, 2, 3)), "x.jpg")), content_type="multipart/form-data")
     assert r.status_code in (302, 303)
     with app.app_context():
+        from afrodate.services import photos as ps
+        u = q1("SELECT * FROM users WHERE email='journey@test.io'")
+        assert not u["main_photo"]  # rien de visible avant approbation
+        pend = q("SELECT * FROM photos WHERE user_id=? AND status='pending'", (u["id"],))
+        assert len(pend) >= 2
+        for ph in pend:
+            ps.approve(ph["id"])
         u = q1("SELECT * FROM users WHERE email='journey@test.io'")
         assert u["main_photo"]
         priv = q1("SELECT * FROM photos WHERE user_id=? AND private=1", (u["id"],))
