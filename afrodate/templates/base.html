@@ -103,8 +103,15 @@
  {% block content %}{% endblock %}
 </main>
 {% if me %}
+<button type="button" id="helpbtn" class="helpbtn" aria-label="{{ _('Aide') }}">?</button>
+<div id="helppanel" class="helppanel" hidden role="dialog" aria-label="{{ _('Aide') }}">
+ <div class="hphead"><b>{{ _("Aide AfroDate") }}</b><button type="button" id="helpclose" aria-label="{{ _('Fermer') }}">✕</button></div>
+ <div id="helpmsgs" class="hpmsgs"><div class="hpb">{{ _("Bonjour ! Posez votre question sur l'application, je vous réponds.") }}</div></div>
+ <form id="helpform" class="hpform"><input id="helpq" maxlength="400" placeholder="{{ _('Votre question…') }}" autocomplete="off"><button class="btn sm" type="submit">➤</button></form>
+</div>
+<script src="/static/js/help.js" defer></script>
 <footer class="appfoot"><a href="/" class="logo">Afro<b>Date</b></a><span>{{ _("L'amour sans frontières.") }} 💛</span>
- <nav><a href="/installer" id="installapp" hidden>📲 {{ _("Installer l'appli") }}</a><a href="/page/about">{{ _("À propos d'AfroDate") }}</a><a href="/page/safety">{{ _("Aide et sécurité") }}</a><a href="/page/terms">{{ _("Conditions générales") }}</a><a href="/page/privacy">{{ _("Confidentialité") }}</a><a href="/page/contact">{{ _("Contact") }}</a></nav>
+ <nav><a href="/installer" id="installapp" hidden>📲 {{ _("Installer l'appli") }}</a><a href="/page/about">{{ _("À propos d'AfroDate") }}</a><a href="/page/safety">{{ _("Aide et sécurité") }}</a><a href="/page/terms">{{ _("Conditions générales") }}</a><a href="/page/privacy">{{ _("Confidentialité") }}</a><a href="/contact">{{ _("Contact") }}</a></nav>
  <span>© AfroDate — {{ _("Tous droits réservés") }} · <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a></span></footer>
 </div></div>
 <nav class="bnav" aria-label="Mobile">
@@ -121,7 +128,7 @@
    <div class="row" style="gap:10px">{% for k, n in [('facebook','Facebook'),('instagram','Instagram'),('x','X'),('telegram','Telegram'),('tiktok','TikTok')] %}{% set u = setting('social.' ~ k) %}{% if u and u.startswith('https://') %}<a href="{{ u }}" rel="noopener me" target="_blank">{{ n }}</a>{% endif %}{% endfor %}</div>
    <select class="langsel" aria-label="Langue" style="margin-top:10px">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>{% endfor %}</select></div>
   <div><strong>{{ _("AfroDate") }}</strong><ul><li><a href="/page/about">{{ _("À propos d'AfroDate") }}</a></li><li><a href="/how">{{ _("Comment ça marche") }}</a></li><li><a href="/rencontres">{{ _("Rencontres par pays") }}</a></li><li><a href="/blog">{{ _("Blog") }}</a></li><li><a href="/testimonials">{{ _("Témoignages") }}</a></li><li><a href="{{ setting('afroly.url', 'https://afroly.org') }}?utm_source=afrodate&utm_medium=footer&utm_campaign=decouvrir" rel="noopener" target="_blank">{{ _("Découvrir Afroly.org") }}</a></li></ul></div>
-  <div><strong>{{ _("Aide et sécurité") }}</strong><ul><li><a href="/page/safety">{{ _("Sécurité") }}</a></li><li><a href="/page/help">{{ _("Centre d'aide") }}</a></li><li><a href="/page/contact">{{ _("Contact") }}</a></li><li><a href="/support">{{ _("Assistance") }}</a></li><li><a href="/page/rules">{{ _("Règles de la communauté") }}</a></li><li><a href="/page/delete">{{ _("Suppression du compte") }}</a></li></ul></div>
+  <div><strong>{{ _("Aide et sécurité") }}</strong><ul><li><a href="/page/safety">{{ _("Sécurité") }}</a></li><li><a href="/page/help">{{ _("Centre d'aide") }}</a></li><li><a href="/contact">{{ _("Contact") }}</a></li><li><a href="/support">{{ _("Assistance") }}</a></li><li><a href="/page/rules">{{ _("Règles de la communauté") }}</a></li><li><a href="/page/delete">{{ _("Suppression du compte") }}</a></li></ul></div>
   <div><strong>{{ _("Légal") }}</strong><ul><li><a href="/page/terms">{{ _("Conditions générales") }}</a></li><li><a href="/page/privacy">{{ _("Politique de confidentialité") }}</a></li><li><a href="/page/cookies">{{ _("Politique de cookies") }}</a></li><li><a href="/page/refund">{{ _("Politique de remboursement") }}</a></li><li><a href="/page/credits">{{ _("Politique des crédits et cadeaux") }}</a></li><li><a href="/page/withdrawals">{{ _("Politique des retraits") }}</a></li><li><a href="/page/data">{{ _("Données et consentement") }}</a></li><li><a href="/page/biometrics">{{ _("Données biométriques") }}</a></li><li><a href="/page/legal">{{ _("Mentions légales") }}</a></li></ul></div>
  </div>
  <p class="small center" style="margin-top:22px">© AfroDate — {{ _("Tous droits réservés") }}<br>Developed by <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a> — nexaserve.io</p>

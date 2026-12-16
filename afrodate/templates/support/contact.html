@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:24px 16px"><h1>✉️ {{ _("Contacter l'équipe") }}</h1>
+<p class="muted">{{ _("Votre message ouvre un ticket : vous recevez par e-mail un numéro de ticket et un lien pour suivre la réponse.") }}</p>
+<form method="post" class="card mb">{{ hidden() }}
+{% if not me %}<label>{{ _("Votre nom") }}</label><input name="name" maxlength="80" value="{{ f.get('name','') }}"><label>{{ _("Votre e-mail") }}</label><input type="email" name="email" required maxlength="160" value="{{ f.get('email','') }}">{% endif %}
+<div style="position:absolute;left:-9999px" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+<label>{{ _("Sujet") }}</label><input name="subject" required maxlength="100" value="{{ f.get('subject','') }}">
+<label>{{ _("Message") }}</label><textarea name="body" required maxlength="3000" rows="6">{{ f.get('body','') }}</textarea>
+<button class="btn block mt">{{ _("Envoyer") }}</button></form>
+{% if me %}<p><a href="/tickets">{{ _("Mes tickets") }}</a></p>{% endif %}</div>{% endblock %}

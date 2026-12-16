@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}<h2>🎫 {{ t['ref'] }} — {{ t['subject'] }} <span class="pill">{{ t['status'] }}</span></h2>
+<p class="small muted">{{ t['name'] }} · {{ t['email'] }}{% if t['user_id'] %} · membre #{{ t['user_id'] }}{% endif %}</p>
+{% for m in msgs %}<div class="card mb" style="{{ 'background:#eef6ff' if m['author']=='staff' }}"><div class="small muted">{{ 'Équipe' if m['author']=='staff' else 'Utilisateur' }} · {{ m['created_at'] }}</div>{{ m['body']|nl2br }}</div>{% endfor %}
+<form method="post" class="card">{{ hidden() }}<label>Réponse (envoyée par e-mail avec le lien de suivi)</label><textarea name="body" maxlength="3000"></textarea><div class="row mt"><button class="btn sm">Répondre</button><button class="btn sm ghost" name="act" value="close" formnovalidate>Clore le ticket</button></div></form>{% endblock %}

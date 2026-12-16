@@ -1187,3 +1187,24 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _INS.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _INS.items() if _k not in TR["pt-BR"]})
+
+_HLP = {
+    "Aide AfroDate": ("AfroDate help", "Ajuda AfroDate", "Ayuda AfroDate", "مساعدة AfroDate", "Msaada wa AfroDate"),
+    "Bonjour ! Posez votre question sur l'application, je vous réponds.": ("Hello! Ask your question about the app and I'll answer.", "Olá! Faça sua pergunta sobre o aplicativo e eu respondo.", "¡Hola! Haz tu pregunta sobre la aplicación y te respondo.", "مرحبًا! اطرح سؤالك عن التطبيق وسأجيبك.", "Habari! Uliza swali lako kuhusu programu nitakujibu."),
+    "Votre question…": ("Your question…", "Sua pergunta…", "Tu pregunta…", "سؤالك…", "Swali lako…"),
+    "Contacter l'équipe": ("Contact the team", "Contactar a equipe", "Contactar al equipo", "تواصل مع الفريق", "Wasiliana na timu"),
+    "Votre message ouvre un ticket : vous recevez par e-mail un numéro de ticket et un lien pour suivre la réponse.": ("Your message opens a ticket: you receive a ticket number and a link to follow the reply by email.", "Sua mensagem abre um ticket: você recebe por e-mail um número de ticket e um link para acompanhar a resposta.", "Tu mensaje abre un ticket: recibes por correo un número de ticket y un enlace para seguir la respuesta.", "رسالتك تفتح تذكرة: ستتلقى بالبريد رقم التذكرة ورابطًا لمتابعة الرد.", "Ujumbe wako unafungua tiketi: utapokea barua pepe yenye namba ya tiketi na kiungo cha kufuatilia jibu."),
+    "Votre nom": ("Your name", "Seu nome", "Tu nombre", "اسمك", "Jina lako"),
+    "Votre e-mail": ("Your email", "Seu e-mail", "Tu correo", "بريدك الإلكتروني", "Barua pepe yako"),
+    "Mes tickets": ("My tickets", "Meus tickets", "Mis tickets", "تذاكري", "Tiketi zangu"),
+    "Aucun ticket.": ("No tickets.", "Nenhum ticket.", "Ningún ticket.", "لا توجد تذاكر.", "Hakuna tiketi."),
+    "Nouveau message": ("New message", "Nova mensagem", "Nuevo mensaje", "رسالة جديدة", "Ujumbe mpya"),
+    "Message reçu. Un e-mail avec votre numéro de ticket et ce lien vient de vous être envoyé. Gardez ce numéro :": ("Message received. An email with your ticket number and this link has just been sent. Keep this number:", "Mensagem recebida. Um e-mail com seu número de ticket e este link acabou de ser enviado. Guarde este número:", "Mensaje recibido. Te acabamos de enviar un correo con tu número de ticket y este enlace. Guarda este número:", "تم استلام رسالتك. أُرسل إليك بريد برقم التذكرة وهذا الرابط. احتفظ بهذا الرقم:", "Ujumbe umepokelewa. Barua pepe yenye namba ya tiketi na kiungo hiki imetumwa. Hifadhi namba hii:"),
+    "L'équipe AfroDate": ("The AfroDate team", "A equipe AfroDate", "El equipo de AfroDate", "فريق AfroDate", "Timu ya AfroDate"),
+    "Vous": ("You", "Você", "Tú", "أنت", "Wewe"),
+    "Ajouter un message": ("Add a message", "Adicionar uma mensagem", "Añadir un mensaje", "إضافة رسالة", "Ongeza ujumbe"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _HLP.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _HLP.items() if _k not in TR["pt-BR"]})

@@ -69,8 +69,9 @@ def _short(text):
         return text
 
 
-def send_email(to, subject, body):
-    body = _short(body)
+def send_email(to, subject, body, shorten=True):
+    if shorten:
+        body = _short(body)  # jamais pour les liens contenant un jeton privé (tickets)
     oid = ex("INSERT INTO outbox(channel,target,subject,body,created_at) VALUES('email',?,?,?,?)", (to, subject, body, now()))
     host = current_app.config.get("SMTP_HOST")
     if not host:

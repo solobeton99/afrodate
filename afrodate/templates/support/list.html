@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block content %}<div class="narrow" style="padding:24px 16px"><h1>🎫 {{ _("Mes tickets") }}</h1>
+{% for t in rows %}<a class="card mb row between" href="/ticket/{{ t['ref'] }}"><span><b>{{ t['ref'] }}</b> · {{ t['subject'] }}<br><span class="small muted">{{ t['updated_at'] }}</span></span><span class="pill">{{ t['status'] }}</span></a>{% else %}<p class="muted">{{ _("Aucun ticket.") }}</p>{% endfor %}
+<a class="btn" href="/contact">{{ _("Nouveau message") }}</a></div>{% endblock %}

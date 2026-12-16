@@ -443,6 +443,27 @@ def d_set_safety(a):  # SENSIBLE : règles de sécurité des conversations
     return d_safety_status({})
 
 
+def d_tickets_list(a):
+    from ..db import q
+    rows = q("SELECT ref, subject, status, source, created_at, updated_at FROM support_tickets" + ("" if a.get("all") else " WHERE status!='closed'") + " ORDER BY updated_at DESC LIMIT 50")
+    return [dict(r) for r in rows]
+
+
+def d_ticket_reply(a):  # SENSIBLE : écrit au membre par e-mail au nom de l'équipe
+    from ..db import q1
+    from ..services import support
+    t = q1("SELECT * FROM support_tickets WHERE ref=?", (a.get("ref"),))
+    if not t or not (a.get("body") or "").strip():
+        raise ValueError("ticket introuvable ou message vide")
+    support.add_message(t, "staff", a["body"].strip())
+    return dict(ok=True, ref=t["ref"])
+
+
+def d_help_unanswered(a):
+    from ..db import q
+    return [dict(r) for r in q("SELECT question, COUNT(*) n FROM help_log WHERE answered=0 GROUP BY question ORDER BY n DESC LIMIT 30")]
+
+
 def d_referral_stats(a):
     from ..services import referral
     return referral.stats()
@@ -498,6 +519,9 @@ TOOLS = {
     "community_health": ("Santé de la communauté : membres réels, ratio H/F, % photos et vérifiés, messages/jour, avancement vers le seuil premium, conseils.", S({}), d_community_health, "read", False),
     "safety_status": ("Sécurité : blocage des coordonnées, seuil d'arnaque répétée, relances, signaux récents, photos à risque en attente.", S({}), d_safety_status, "read", False),
     "set_safety": ("Régler la sécurité (contact_block 0/1, scam_repeat, digest_min_days).", S({"contact_block": {"type": "integer"}, "scam_repeat": {"type": "integer"}, "digest_min_days": {"type": "integer"}}), d_set_safety, "write", True),
+    "tickets_list": ("Tickets de support (ouverts par défaut ; all=true pour tous).", S({"all": {"type": "boolean"}}), d_tickets_list, "read", False),
+    "ticket_reply": ("Répondre à un ticket (ref, body) : e-mail envoyé au membre.", S({"ref": {"type": "string"}, "body": {"type": "string"}}, ["ref", "body"]), d_ticket_reply, "write", True),
+    "help_unanswered": ("Questions posées au bouton d'aide sans réponse (lacunes de la base d'aide).", S({}), d_help_unanswered, "read", False),
     "referral_stats": ("Parrainage : nombre de parrains/filleuls, commissions versées et en attente, top parrains.", S({}), d_referral_stats, "read", False),
     "set_referral": ("SENSIBLE : règle la commission de parrainage (commission_pct, months, hold_days, monthly_cap_xaf). admin:write + confirm=true.", S({"commission_pct": {"type": "number"}, "months": {"type": "integer"}, "hold_days": {"type": "integer"}, "monthly_cap_xaf": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_set_referral, "admin:write", True),
     "album_stats": ("Albums privés payants : albums en vente, accès débloqués, AfroCoins dépensés.", S({}), d_album_stats, "read", False),

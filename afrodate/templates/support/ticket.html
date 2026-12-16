@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="padding:24px 16px"><h1>🎫 {{ t['ref'] }}</h1>
+{% if new %}<div class="flash ok">{{ _("Message reçu. Un e-mail avec votre numéro de ticket et ce lien vient de vous être envoyé. Gardez ce numéro :") }} <b>{{ t['ref'] }}</b></div>{% endif %}
+<p><b>{{ t['subject'] }}</b> <span class="pill">{{ t['status'] }}</span></p>
+{% for m in msgs %}<div class="card mb" style="{{ 'background:#eef6ff' if m['author']=='staff' }}"><div class="small muted">{{ _("L'équipe AfroDate") if m['author']=='staff' else _("Vous") }} · {{ m['created_at'] }}</div>{{ m['body']|nl2br }}</div>{% endfor %}
+<form method="post" class="card">{{ hidden() }}<label>{{ _("Ajouter un message") }}</label><textarea name="body" required maxlength="3000"></textarea><button class="btn mt">{{ _("Envoyer") }}</button></form></div>{% endblock %}

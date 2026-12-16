@@ -152,6 +152,8 @@ def seed_reference():
         ex("INSERT OR IGNORE INTO boost_products(code,name,price_coins,hours,scope,kind) VALUES(?,?,?,?,?,?)", b)
     ex("UPDATE boost_products SET active=0 WHERE kind=?", ("video",))  # pas de vidéo dans AfroDate
     from .services.core import DEFAULT_AI
+    from .services import support as _sp
+    _sp.seed_kb()
     for code, label, prompt in DEFAULT_AI:
         ex("INSERT OR IGNORE INTO ai_features(code,label,model,fallback_model,system_prompt,daily_free,coin_cost) VALUES(?,?,?,?,?,3,10)",
            (code, label, AI_FEATURES_MODEL, "meta-llama/llama-3.1-8b-instruct", prompt))

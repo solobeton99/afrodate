@@ -509,18 +509,6 @@ def reward_referrals(uid):
     ex("UPDATE referrals SET rewarded=1 WHERE id=?", (r["id"],))
 
 
-@bp.route("/support", methods=["GET", "POST"])
-@login_required
-def support():
-    if request.method == "POST":
-        throttle("support", 5, 3600, per="user")
-        ex("INSERT INTO reports(reporter_id,target_type,target_id,reason,detail,created_at) VALUES(?,?,?,?,?,?)",
-           (g.user["id"], "support", 0, (request.form.get("subject") or "")[:100], (request.form.get("detail") or "")[:3000], now()))
-        flash(_("Message envoyé au support."), "ok")
-        return redirect(url_for("me.support"))
-    return render_template("me/support.html", mine=q("SELECT * FROM reports WHERE reporter_id=? AND target_type='support' ORDER BY id DESC", (g.user["id"],)))
-
-
 @bp.route("/me/visitors")
 @login_required
 def visitors():

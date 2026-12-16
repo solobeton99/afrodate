@@ -90,6 +90,10 @@ CREATE TABLE IF NOT EXISTS quiz_results(id INTEGER PRIMARY KEY, user_id INTEGER,
 CREATE TABLE IF NOT EXISTS ai_features(code TEXT PRIMARY KEY, label TEXT, model TEXT, fallback_model TEXT, system_prompt TEXT, daily_free INTEGER DEFAULT 3, coin_cost INTEGER DEFAULT 0, enabled INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS ai_usage(id INTEGER PRIMARY KEY, user_id INTEGER, feature TEXT, coins INTEGER DEFAULT 0, tokens INTEGER DEFAULT 0, cost_usd REAL DEFAULT 0, created_at TEXT);
 CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY, actor_id INTEGER, action TEXT, target TEXT, detail TEXT, ip TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS support_tickets(id INTEGER PRIMARY KEY, ref TEXT UNIQUE, token TEXT, user_id INTEGER, name TEXT, email TEXT, subject TEXT, status TEXT DEFAULT 'open', source TEXT DEFAULT 'form', created_at TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS support_messages(id INTEGER PRIMARY KEY, ticket_id INTEGER, author TEXT, body TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS help_articles(id INTEGER PRIMARY KEY, question TEXT, keywords TEXT, answer TEXT, link TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS help_log(id INTEGER PRIMARY KEY, user_id INTEGER, question TEXT, answered INTEGER DEFAULT 0, created_at TEXT);
 CREATE TABLE IF NOT EXISTS app_installs(id INTEGER PRIMARY KEY, dev TEXT UNIQUE, user_id INTEGER, platform TEXT, how TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS pageviews(id INTEGER PRIMARY KEY, path TEXT, vid TEXT, user_id INTEGER, country TEXT, device TEXT, browser TEXT, source TEXT, utm TEXT, created_at TEXT);
 CREATE INDEX IF NOT EXISTS ix_pv ON pageviews(created_at);

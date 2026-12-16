@@ -288,7 +288,7 @@ AI_PROMPTS = {"bio": "Infos du profil : {t}", "spell": "{t}", "opener": "Profil 
 @login_required
 def ai_page():
     need_flag("feature.ai")
-    return render_template("community/ai.html", feats=q("SELECT * FROM ai_features WHERE enabled=1"))
+    return render_template("community/ai.html", feats=q("SELECT * FROM ai_features WHERE enabled=1 AND code!='help'"))
 
 
 @bp.route("/ai/<feature>", methods=["POST"])
