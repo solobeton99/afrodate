@@ -332,6 +332,11 @@ def verify():
 NOTIF_KINDS = [(k, v[0]) for k, v in notify.KINDS.items()]
 
 
+@bp.route("/settings")
+def settings_alias():
+    return redirect("/me/settings", 301)
+
+
 @bp.route("/me/settings", methods=["GET", "POST"])
 @login_required
 def settings():
