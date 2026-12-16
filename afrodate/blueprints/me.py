@@ -9,6 +9,7 @@ from werkzeug.security import check_password_hash
 from ..db import audit, ex, now, q, q1, setting, setting_int, val
 from ..i18n import _
 from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
+from ..services import visits as visits_svc
 from ..services import notify, wallet
 from ..services import photos as photos_svc
 from ..services.core import COMMUNITY_LABEL, age_of, compat_breakdown, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
@@ -31,7 +32,7 @@ def dashboard():
     stats = dict(
         likes=val("SELECT COUNT(*) FROM likes WHERE to_id=?", (uid,)),
         matches=val("SELECT COUNT(*) FROM likes a JOIN likes b ON a.from_id=b.to_id AND a.to_id=b.from_id WHERE a.from_id=?", (uid,)),
-        visitors=val("SELECT COUNT(DISTINCT visitor_id) FROM visits WHERE visited_id=? AND created_at>?", (uid, now(delta_days=-7))),
+        visitors=visits_svc.count(g.user, 7),
     )
     pend_gifts = q("SELECT gs.*, g.emoji, g.name gname, u.display_name FROM gift_sends gs JOIN gifts g ON g.id=gs.gift_id JOIN users u ON u.id=gs.from_id WHERE gs.to_id=? AND gs.status='pending'", (uid,))
     pend_wa = q("SELECT w.*, u.display_name FROM wa_requests w JOIN users u ON u.id=w.requester_id WHERE w.owner_id=? AND w.status='pending'", (uid,))
@@ -492,6 +493,13 @@ def support():
 @bp.route("/me/visitors")
 @login_required
 def visitors():
-    rows = q("""SELECT u.*, MAX(v.created_at) at FROM visits v JOIN users u ON u.id=v.visitor_id WHERE v.visited_id=? AND u.show_visitors=1 AND u.status='active'
-                GROUP BY u.id ORDER BY at DESC LIMIT 50""", (g.user["id"],))
-    return render_template("me/visitors.html", rows=rows)
+    me = g.user
+    days = 7 if request.args.get("days") == "7" else 30
+    page = max(1, request.args.get("page", 1, type=int))
+    seen = me["visits_seen_at"] or ""
+    rows = visits_svc.listing(me, days, 24, (page - 1) * 24)
+    total = visits_svc.count(me, days)
+    if page == 1:
+        ex("UPDATE users SET visits_seen_at=? WHERE id=?", (now(), me["id"]))  # le badge « Nouveau » porte sur ce qui est arrivé depuis la dernière consultation
+    return render_template("me/visitors.html", rows=rows, days=days, page=page, total=total, seen=seen, pages=(total + 23) // 24, ago=visits_svc.ago,
+                           n7=visits_svc.count(me, 7), n30=visits_svc.count(me, 30), new=visits_svc.count(me, 30, seen) if seen else total)

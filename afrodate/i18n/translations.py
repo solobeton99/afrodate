@@ -1051,3 +1051,16 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _FB2.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _FB2.items() if _k not in TR["pt-BR"]})
+
+_VIS = {
+    "Seuls les membres qui acceptent d'apparaître dans la liste des visiteurs sont affichés. Vous pouvez aussi vous cacher dans": ("Only members who agree to appear in the visitors list are shown. You can also hide yourself in", "Só aparecem os membros que aceitam constar na lista de visitantes. Você também pode se esconder em", "Solo se muestran los miembros que aceptan aparecer en la lista de visitantes. También puedes ocultarte en", "يظهر فقط الأعضاء الذين يقبلون الظهور في قائمة الزوار. يمكنك أيضًا إخفاء نفسك في", "Ni wanachama wanaokubali kuonekana kwenye orodha ya wageni pekee wanaoonyeshwa. Unaweza pia kujificha katika"),
+    "vos paramètres": ("your settings", "suas configurações", "tus ajustes", "إعداداتك", "mipangilio yako"),
+    "7 jours": ("7 days", "7 dias", "7 días", "7 أيام", "siku 7"), "30 jours": ("30 days", "30 dias", "30 días", "30 يومًا", "siku 30"),
+    "nouveau(x) depuis votre dernière visite": ("new since your last visit", "novo(s) desde sua última visita", "nuevo(s) desde tu última visita", "جديد منذ زيارتك الأخيرة", "mpya tangu ziara yako ya mwisho"),
+    "Nouveau": ("New", "Novo", "Nuevo", "جديد", "Mpya"), "visites": ("visits", "visitas", "visitas", "زيارات", "ziara"),
+    "Précédent": ("Previous", "Anterior", "Anterior", "السابق", "Iliyotangulia"), "Suivant": ("Next", "Próximo", "Siguiente", "التالي", "Inayofuata"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _VIS.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _VIS.items() if _k not in TR["pt-BR"]})

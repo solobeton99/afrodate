@@ -367,6 +367,11 @@ def d_web_stats(a):
     return o
 
 
+def d_visits_stats(a):
+    from ..services import visits
+    return visits.stats()
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
     "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
@@ -388,6 +393,7 @@ TOOLS = {
     "publish_fb_poster": ("SENSIBLE (publication publique Facebook via Publiax) : publie un poster. Plafond quotidien anti-spam (force=true pour passer outre). Exige scope write et confirm=true. Rapporte le statut réel ; ne renvoie jamais après un statut incertain sans vérification.", S({"poster_id": {"type": "integer"}, "force": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("poster_id", "confirm")), d_poster_publish, "write", True),
     "cancel_fb_poster": ("Annule la programmation d'un poster (retour en brouillon).", S({"poster_id": {"type": "integer"}}, ("poster_id",)), d_poster_cancel, "write", False),
     "web_stats": ("Statistiques web complètes : KPI (visiteurs, pages vues, nouveaux, rebond, inscriptions, conversion) avec variation vs période précédente, tendance, pays, sources/réseaux sociaux/campagnes, heures, pages, appareils, langues, entonnoir. Params : days (1/7/30/90), country (code ISO), source, tz (décalage heures).", S({"days": {"type": "integer"}, "country": {"type": "string"}, "source": {"type": "string"}, "tz": {"type": "integer"}}), d_web_stats, "read", False),
+    "profile_visits_stats": ("Visites de profils entre membres : totaux 7/30 jours, membres qui se cachent, notifications envoyées. Chiffres globaux uniquement, jamais de noms.", S({}), d_visits_stats, "read", False),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),

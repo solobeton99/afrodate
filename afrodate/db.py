@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS blocks(user_id INTEGER, blocked_id INTEGER, created_a
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, reporter_id INTEGER, target_type TEXT, target_id INTEGER, reason TEXT, detail TEXT, status TEXT DEFAULT 'open', reviewer_id INTEGER, decision TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS appeals(id INTEGER PRIMARY KEY, user_id INTEGER, text TEXT, status TEXT DEFAULT 'open', created_at TEXT);
 CREATE TABLE IF NOT EXISTS visits(visitor_id INTEGER, visited_id INTEGER, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_visits ON visits(visited_id, created_at);
 CREATE TABLE IF NOT EXISTS saved_searches(id INTEGER PRIMARY KEY, user_id INTEGER, name TEXT, query TEXT);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, sender_id INTEGER, recipient_id INTEGER, body TEXT, kind TEXT DEFAULT 'text', media TEXT, reply_to INTEGER, reaction TEXT, created_at TEXT, read_at TEXT, deleted_sender INTEGER DEFAULT 0, deleted_all INTEGER DEFAULT 0, flagged INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ix_msg_pair ON messages(sender_id, recipient_id, id);
@@ -195,7 +196,7 @@ def lock_user(db, uid):
         db.execute("SELECT id FROM users WHERE id=? FOR UPDATE", (uid,))
 
 
-MIGRATIONS = [("pageviews", "lang", "TEXT"), ("pageviews", "os", "TEXT"), ("pageviews", "ref_url", "TEXT"), ("pageviews", "utmm", "TEXT"),
+MIGRATIONS = [("users", "visits_seen_at", "TEXT"), ("users", "visits_notified_at", "TEXT"), ("pageviews", "lang", "TEXT"), ("pageviews", "os", "TEXT"), ("pageviews", "ref_url", "TEXT"), ("pageviews", "utmm", "TEXT"),
               ("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "accepted", "INTEGER DEFAULT 0"), ("events", "invite_only", "INTEGER DEFAULT 0"),
               ("users", "photo_hash", "TEXT"), ("users", "profile_color", "TEXT"), ("users", "last_login_ip", "TEXT"), ("verifications", "file3", "TEXT"), ("verifications", "challenge", "TEXT"), ("verifications", "auto_note", "TEXT"),
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0"),

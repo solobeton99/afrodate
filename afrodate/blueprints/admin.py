@@ -966,6 +966,13 @@ def run_jobs():
             out.append(f"{k} poster(s) Facebook publié(s)")
     except Exception as e:  # noqa
         out.append(f"posters : {str(e)[:80]}")
+    try:
+        from ..services import visits as _vs
+        k = _vs.notify_new_visitors()
+        if k:
+            out.append(f"{k} notification(s) de visites")
+    except Exception as e:  # noqa
+        out.append(f"visites : {str(e)[:80]}")
     ex("UPDATE campaigns SET status='expired', active=0 WHERE ends_at<? AND ends_at!='' AND status='approved' AND owner_type='merchant'", (now(),))
     out.append("nettoyage terminé")
     # sauvegarde automatique quotidienne (la restauration est décrite et testée : docs/DEPLOY.md, tests/test_ops.py)

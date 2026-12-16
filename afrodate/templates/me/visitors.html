@@ -1,2 +1,11 @@
 {% extends "base.html" %}{% from "partials/macros.html" import pcard with context %}
-{% block content %}<div class="wrap" style="padding:24px 16px"><h1>👀 {{ _("Mes visiteurs") }}</h1>{% if not rows %}<div class="empty">{{ _("Pas encore de visiteurs.") }}</div>{% endif %}<div class="grid g4">{% for u in rows %}{{ pcard(u) }}{% endfor %}</div></div>{% endblock %}
+{% block content %}<div class="wrap" style="padding:24px 16px"><h1>👀 {{ _("Mes visiteurs") }}</h1>
+<p class="muted small">{{ _("Seuls les membres qui acceptent d'apparaître dans la liste des visiteurs sont affichés. Vous pouvez aussi vous cacher dans") }} <a href="/me/settings">{{ _("vos paramètres") }}</a>.</p>
+<div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
+<a class="btn sm {{ '' if days==7 else 'alt' }}" href="/me/visitors?days=7">{{ _("7 jours") }} ({{ n7 }})</a>
+<a class="btn sm {{ '' if days==30 else 'alt' }}" href="/me/visitors?days=30">{{ _("30 jours") }} ({{ n30 }})</a>
+{% if new %}<span class="pill ok">{{ new }} {{ _("nouveau(x) depuis votre dernière visite") }}</span>{% endif %}</div>
+{% if not rows %}<div class="empty">{{ _("Pas encore de visiteurs.") }}</div>{% endif %}
+<div class="grid g4">{% for u in rows %}<div>{{ pcard(u) }}<div class="small muted center" style="margin-top:4px">{% if not seen or u['at'] > seen %}<span class="pill ok">{{ _("Nouveau") }}</span> {% endif %}{{ ago(u['at']) }}{% if u['n'] > 1 %} · {{ u['n'] }} {{ _("visites") }}{% endif %}</div></div>{% endfor %}</div>
+{% if pages > 1 %}<div class="row mt" style="gap:8px;justify-content:center">{% if page > 1 %}<a class="btn sm alt" href="/me/visitors?days={{ days }}&page={{ page - 1 }}">← {{ _("Précédent") }}</a>{% endif %}<span class="muted small">{{ page }} / {{ pages }}</span>{% if page < pages %}<a class="btn sm alt" href="/me/visitors?days={{ days }}&page={{ page + 1 }}">{{ _("Suivant") }} →</a>{% endif %}</div>{% endif %}
+</div>{% endblock %}

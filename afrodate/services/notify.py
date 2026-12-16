@@ -25,6 +25,7 @@ KINDS = {
     "photo_ok": ("Photo approuvée", "Votre photo a été approuvée et est maintenant visible.", True),
     "photo_ko": ("Photo refusée", "Votre photo a été refusée (nudité et contenus inappropriés interdits). {name}", True),
     "badge": ("Badge obtenu", "Vous avez obtenu le badge « {name} ».", False),
+    "visits": ("Visites de votre profil", "{name}", False),
     "invite": ("Invitation", "{name} vous invite sur AfroDate.", False),
     "announce": ("Annonce", "{name}", False),
     "security": ("Alerte de sécurité", "{name}", True),
