@@ -21,6 +21,9 @@ def snapshot():
         messages_per_day=round(val("SELECT COUNT(*) FROM messages WHERE created_at>?", (d7,)) / 7, 1),
         matches_7d=val("SELECT COUNT(*) FROM likes a JOIN likes b ON a.from_id=b.to_id AND a.to_id=b.from_id WHERE a.created_at>? AND a.from_id<a.to_id", (d7,)),
         reports_open=val("SELECT COUNT(*) FROM reports WHERE COALESCE(status,'open')='open'") if True else 0,
+        installs=val("SELECT COUNT(*) FROM app_installs"), installs_7d=val("SELECT COUNT(*) FROM app_installs WHERE created_at>?", (d7,)),
+        installs_by={r["platform"]: r["n"] for r in q("SELECT platform, COUNT(*) n FROM app_installs GROUP BY platform")},
+        install_page_7d=val("SELECT COUNT(*) FROM pageviews WHERE path='/installer' AND created_at>?", (d7,)),
         photos_pending=val("SELECT COUNT(*) FROM photos WHERE status='pending'"),
         high_risk_pending=val("SELECT COUNT(*) FROM photos WHERE status='pending' AND risk>=40"),
     )

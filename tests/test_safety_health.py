@@ -82,3 +82,17 @@ def test_referral_leaderboard_and_share(app, make_user):
         assert lb and lb[0]["name"] == "Alice" and lb[0]["n"] == 1
     r = a.get("/me/referral")
     assert r.status_code == 200 and b"wa.me" in r.data and "Meilleurs parrains".encode() in r.data
+
+
+def test_install_page_and_counter(app, make_user):
+    c = app.test_client()
+    r = c.get("/installer")
+    assert r.status_code == 200 and b"instbtn" in r.data
+    tok = csrf_of(c, "/installer")
+    h = {"X-CSRF-Token": tok}
+    assert c.post("/app/installed", json=dict(dev="abcdef123456", how="event"), headers=h).status_code == 200
+    assert c.post("/app/installed", json=dict(dev="abcdef123456", how="standalone"), headers=h).status_code == 200  # même appareil : pas de doublon
+    assert c.post("/app/installed", json=dict(dev="x"), headers=h).status_code == 400
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM app_installs") == 1
+        assert health.snapshot()["installs"] == 1

@@ -11,5 +11,6 @@
 <div class="card center"><div class="stat">{{ s.verified_pct }} %</div><div class="small muted">vérifiés</div></div>
 <div class="card center"><div class="stat">{{ s.reports_open }}</div><div class="small muted">signalements ouverts</div></div>
 <div class="card center"><div class="stat">{{ s.photos_pending }}{% if s.high_risk_pending %} <small style="color:#b71c1c">({{ s.high_risk_pending }} à risque)</small>{% endif %}</div><div class="small muted">photos en attente</div></div></div>
+<div class="card mb"><b>📲 Installations de l'appli</b><div class="row between mt"><span>Total</span><span><b>{{ s.installs }}</b> ({{ s.installs_7d }} sur 7 j)</span></div>{% for p, n in s.installs_by.items() %}<div class="row between"><span>{{ p }}</span><span>{{ n }}</span></div>{% endfor %}<div class="row between"><span>Visites de la page /installer (7 j)</span><span>{{ s.install_page_7d }}</span></div><p class="small muted mt">Compté une fois par appareil, à l'installation (Android/Chrome) ou au premier lancement depuis l'écran d'accueil (iPhone compris).</p></div>
 <div class="card mb"><b>Répartition</b>{% for g, n in s.genders.items() %}<div class="row between mt"><span>{{ g }}</span><span>{{ n }}</span></div>{% endfor %}</div>
 <div class="card"><b>Conseils</b><ul>{% for a in advice %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endblock %}

@@ -95,6 +95,28 @@ def sw():
     return r
 
 
+@bp.route("/installer")
+def installer():
+    """Page à partager (Facebook, WhatsApp…) : bouton d'installation (Android/Chrome) et étapes iPhone."""
+    return render_template("install.html")
+
+
+@bp.route("/app/installed", methods=["POST"])
+def app_installed():
+    """Signal envoyé une seule fois par appareil : `appinstalled` (Android/Chrome) ou premier lancement en mode appli (iPhone aussi)."""
+    from ..security import throttle
+    throttle("inst", 20, 3600)
+    d = request.get_json(silent=True) or {}
+    dev = str(d.get("dev") or "")[:40]
+    if len(dev) < 8:
+        return jsonify(ok=False), 400
+    ua = (request.headers.get("User-Agent") or "").lower()
+    plat = "ios" if ("iphone" in ua or "ipad" in ua) else ("android" if "android" in ua else "autre")
+    ex("INSERT OR IGNORE INTO app_installs(dev,user_id,platform,how,created_at) VALUES(?,?,?,?,?)",
+       (dev, g.user["id"] if g.get("user") else None, plat, "event" if d.get("how") == "event" else "standalone", now()))
+    return jsonify(ok=True)
+
+
 @bp.route("/offline")
 def offline():
     return render_template("error.html", code="…", msg="Vous êtes hors ligne.")

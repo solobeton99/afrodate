@@ -135,4 +135,10 @@ document.addEventListener("change", function (e) {
   if (on) on.textContent = ""; if (oi) oi.hidden = true;
 });
 
-(function(){var ev=null,b=document.getElementById("installapp");window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;if(b)b.hidden=false});if(b)b.addEventListener("click",function(e){e.preventDefault();if(ev){ev.prompt();ev=null;b.hidden=true}})})();
+(function(){var ev=null,b=document.getElementById("installapp");window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;if(b)b.hidden=false});if(b)b.addEventListener("click",function(e){e.preventDefault();if(ev){ev.prompt();ev=null;b.hidden=true}});
+  function dev(){try{var d=localStorage.getItem("afd_dev");if(!d){d=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("afd_dev",d)}return d}catch(x){return ""}}
+  function report(how){try{if(localStorage.getItem("afd_inst"))return;var d=dev();if(!d)return;fetch("/app/installed",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":CSRF},credentials:"same-origin",body:JSON.stringify({dev:d,how:how})}).then(function(r){if(r.ok)localStorage.setItem("afd_inst","1")})}catch(x){}}
+  window.addEventListener("appinstalled",function(){report("event")});
+  if((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone){report("standalone")}
+  window.afdInstall=function(){if(ev){ev.prompt();ev=null;return true}return false};
+})();

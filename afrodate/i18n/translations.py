@@ -1162,3 +1162,28 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _SAF.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _SAF.items() if _k not in TR["pt-BR"]})
+
+_INS = {
+    "Installer AfroDate": ("Install AfroDate", "Instalar o AfroDate", "Instalar AfroDate", "تثبيت AfroDate", "Sakinisha AfroDate"),
+    "Ajoutez AfroDate à l'écran d'accueil de votre téléphone : une icône, plein écran, sans passer par un magasin d'applications.": (
+        "Add AfroDate to your phone's home screen: an icon, full screen, no app store needed.",
+        "Adicione o AfroDate à tela inicial do celular: um ícone, tela cheia, sem loja de aplicativos.",
+        "Añade AfroDate a la pantalla de inicio de tu teléfono: un icono, pantalla completa, sin tienda de aplicaciones.",
+        "أضف AfroDate إلى الشاشة الرئيسية لهاتفك: أيقونة وشاشة كاملة دون متجر تطبيقات.",
+        "Weka AfroDate kwenye skrini ya mwanzo ya simu yako: ikoni, skrini nzima, bila duka la programu."),
+    "Si le bouton ne réagit pas : menu ⋮ de Chrome → « Installer l'application » ou « Ajouter à l'écran d'accueil ».": (
+        "If the button does nothing: Chrome menu ⋮ → “Install app” or “Add to Home screen”.",
+        "Se o botão não responder: menu ⋮ do Chrome → “Instalar aplicativo” ou “Adicionar à tela inicial”.",
+        "Si el botón no responde: menú ⋮ de Chrome → «Instalar aplicación» o «Añadir a pantalla de inicio».",
+        "إذا لم يستجب الزر: قائمة ⋮ في Chrome ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».",
+        "Kitufe kisipofanya kazi: menyu ⋮ ya Chrome → «Sakinisha programu» au «Ongeza kwenye skrini ya mwanzo»."),
+    "Ouvrez cette page dans Safari.": ("Open this page in Safari.", "Abra esta página no Safari.", "Abre esta página en Safari.", "افتح هذه الصفحة في Safari.", "Fungua ukurasa huu kwenye Safari."),
+    "Touchez le bouton Partager (carré avec une flèche).": ("Tap the Share button (square with an arrow).", "Toque no botão Compartilhar (quadrado com seta).", "Toca el botón Compartir (cuadrado con flecha).", "المس زر المشاركة (مربع بسهم).", "Gusa kitufe cha Shiriki (mraba wenye mshale)."),
+    "Choisissez « Sur l'écran d'accueil ».": ("Choose “Add to Home Screen”.", "Escolha “Adicionar à Tela de Início”.", "Elige «Añadir a pantalla de inicio».", "اختر «إضافة إلى الشاشة الرئيسية».", "Chagua «Ongeza kwenye Skrini ya Mwanzo»."),
+    "Touchez « Ajouter ».": ("Tap “Add”.", "Toque em “Adicionar”.", "Toca «Añadir».", "المس «إضافة».", "Gusa «Ongeza»."),
+    "Ouvrir AfroDate": ("Open AfroDate", "Abrir o AfroDate", "Abrir AfroDate", "افتح AfroDate", "Fungua AfroDate"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _INS.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _INS.items() if _k not in TR["pt-BR"]})

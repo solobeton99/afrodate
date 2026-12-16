@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}<div class="narrow" style="padding:24px 16px;text-align:center"><h1>📲 {{ _("Installer AfroDate") }}</h1>
+<p>{{ _("Ajoutez AfroDate à l'écran d'accueil de votre téléphone : une icône, plein écran, sans passer par un magasin d'applications.") }}</p>
+<div class="card mb"><h3>Android (Chrome)</h3><button class="btn block" id="instbtn" type="button">📲 {{ _("Installer l'appli") }}</button><p class="small muted mt" id="instnote">{{ _("Si le bouton ne réagit pas : menu ⋮ de Chrome → « Installer l'application » ou « Ajouter à l'écran d'accueil ».") }}</p></div>
+<div class="card mb" style="text-align:left"><h3>iPhone / iPad (Safari)</h3><ol><li>{{ _("Ouvrez cette page dans Safari.") }}</li><li>{{ _("Touchez le bouton Partager (carré avec une flèche).") }}</li><li>{{ _("Choisissez « Sur l'écran d'accueil ».") }}</li><li>{{ _("Touchez « Ajouter ».") }}</li></ol></div>
+<a class="btn ghost" href="/">{{ _("Ouvrir AfroDate") }}</a></div>
+<script src="/static/js/install.js" defer></script>{% endblock %}

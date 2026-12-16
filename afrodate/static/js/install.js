@@ -1,0 +1,1 @@
+document.addEventListener("DOMContentLoaded",function(){var b=document.getElementById("instbtn");if(!b)return;b.addEventListener("click",function(){if(!(window.afdInstall&&window.afdInstall())){var n=document.getElementById("instnote");if(n)n.style.fontWeight="700"}})});
