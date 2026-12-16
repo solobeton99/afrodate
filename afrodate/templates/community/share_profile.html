@@ -1,6 +1,9 @@
 {% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
 {% block content %}<div class="narrow" style="max-width:640px;padding:24px 16px"><h1>📣 {{ _("Publier mon profil sur Facebook") }}</h1>
 <p class="muted small">{{ _("Votre profil sera publié sur la page Facebook d'AfroDate avec votre photo de profil et un lien pour vous rejoindre. Seules les informations ci-dessous sont publiées : jamais de téléphone, d'e-mail ni de WhatsApp. Un modérateur valide avant publication.") }}</p>
+<div class="card mb"><strong>{{ _("Publication automatique sur Facebook") }}</strong> {% if optin == 1 %}<span class="pill ok">{{ _("Activée") }}</span>{% elif optin == 0 %}<span class="pill warn">{{ _("Refusée") }}</span>{% endif %}
+<form method="post" action="/me/fb-optin" class="row mt" style="gap:8px">{{ hidden() }}<button class="btn sm" name="answer" value="yes">{{ _("Oui, publier mon profil") }}</button><button class="btn sm ghost" name="answer" value="no">{{ _("Non merci") }}</button></form>
+{% if link %}<p class="small mt">🔗 {{ _("Votre lien de profil") }} : <a href="{{ link }}" target="_blank">{{ link }}</a> <button type="button" class="btn sm" data-copy="{{ link }}">{{ _("Copier") }}</button></p>{% endif %}</div>
 <div class="card mb center"><img src="/media/p/{{ me['main_photo'] }}" alt="" style="max-width:220px;width:100%;border-radius:16px"></div>
 <form method="post" class="card mb">{{ hidden() }}<label>{{ _("Votre message (modifiable)") }}</label><textarea name="body" rows="6" maxlength="500" required>{{ text }}</textarea>
 <label class="chk"><input type="checkbox" name="consent" value="1" required> {{ _("Je consens à la publication de mon profil (prénom, âge, ville, photo et ce message) sur la page Facebook d'AfroDate. Je peux demander son retrait à tout moment.") }}</label>

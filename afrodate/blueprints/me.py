@@ -115,6 +115,11 @@ def apply_main_photo(uid, name):
     except Exception:  # noqa
         pass
     ex("UPDATE users SET main_photo=?, photo_hash=? WHERE id=?", (name, new_hash, uid))
+    try:
+        from ..services import profile_share
+        profile_share.ensure_profile_post(uid)  # OUI Facebook déjà donné : la photo vient d'être approuvée -> file admin
+    except Exception:  # noqa  (ne jamais bloquer l'approbation d'une photo)
+        pass
     # renouvellement exigé seulement si la photo change significativement (empreinte perceptuelle)
     base = u["photo_hash"] if u else None
     if u and not base and u["main_photo"]:

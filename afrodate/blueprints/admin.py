@@ -350,8 +350,16 @@ def publish_announcement(aid):
     if not (a and base and key and path and tpl):
         return False
     from ..services import shortlinks
-    link = shortlinks.shorten(f"{current_app.config['BASE_URL']}/a/{a['slug']}", created_by=a["user_id"])
+    target = f"{current_app.config['BASE_URL']}/a/{a['slug']}"
+    if a["kind"] == "profile":
+        from ..services import profile_share
+        owner = q1("SELECT * FROM users WHERE id=?", (a["user_id"],))
+        if owner and owner["public_profile"]:
+            target = profile_share.profile_url(owner)  # le lien du profil public figure sur la publication Facebook
+    link = shortlinks.shorten(target, created_by=a["user_id"])
     image = f"{current_app.config['BASE_URL']}/media/p/{a['image']}" if a["image"] else ""
+    if "{link}" not in tpl:
+        tpl = tpl.replace("{text}", "{text}\\n{link}", 1)  # le lien doit toujours apparaître sur la publication
     body = (tpl.replace("{text}", json.dumps(f"{a['title']} — {a['body']}")[1:-1]).replace("{link}", link).replace("{image}", image)
             .replace("{destinations}", setting("publiax.destinations", "")))
     try:

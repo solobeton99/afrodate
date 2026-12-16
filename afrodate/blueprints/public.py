@@ -131,3 +131,25 @@ def short_link(code):
         abort(404)
     ex("UPDATE short_links SET clicks=COALESCE(clicks,0)+1 WHERE id=?", (r["id"],))
     return redirect(r["url"], 302)
+
+
+@bp.route("/p/<code>")
+def public_profile(code):
+    """Page publique d'un profil partageable : voir librement, s'inscrire pour aimer ou écrire. Jamais de contact ni de nom de famille."""
+    from datetime import date, datetime
+    from flask import session
+    u = q1("SELECT * FROM users WHERE referral_code=? AND status='active' AND public_profile=1 AND invisible=0 AND COALESCE(is_synthetic,0)=0 AND main_photo IS NOT NULL AND main_photo!=''", (code,))
+    if not u:
+        abort(404)
+    age = None
+    try:
+        b = datetime.strptime(u["birthdate"], "%Y-%m-%d").date()
+        t = date.today()
+        age = t.year - b.year - ((t.month, t.day) < (b.month, b.day))
+    except (TypeError, ValueError):
+        pass
+    if not g.user:
+        session["ref"] = code[:20]  # le parrainage suit : inscription via ce lien = filleul du membre
+    resp = Response(render_template("public_profile.html", u=u, age=age, name=u["display_name"].split(" (")[0].split(" ")[0]))
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp

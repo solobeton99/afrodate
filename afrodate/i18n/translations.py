@@ -1019,3 +1019,35 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _FB.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _FB.items()})
+
+_FB2 = {
+    "Merci ! Votre profil est en file d'approbation pour la page Facebook d'AfroDate.": ("Thank you! Your profile is queued for approval for AfroDate's Facebook page.", "Obrigado! Seu perfil está na fila de aprovação da página do Facebook da AfroDate.", "¡Gracias! Tu perfil está en cola de aprobación para la página de Facebook de AfroDate.", "شكرًا! ملفك في قائمة الموافقة لصفحة AfroDate على فيسبوك.", "Asante! Wasifu wako uko kwenye foleni ya idhini ya ukurasa wa Facebook wa AfroDate."),
+    "Merci ! Votre lien public est actif ; votre profil sera proposé à la publication dès que votre photo sera approuvée.": ("Thank you! Your public link is active; your profile will be proposed for publication once your photo is approved.", "Obrigado! Seu link público está ativo; seu perfil será proposto para publicação assim que a foto for aprovada.", "¡Gracias! Tu enlace público está activo; tu perfil se propondrá para publicación cuando se apruebe tu foto.", "شكرًا! رابطك العام نشط وسيُقترح ملفك للنشر بمجرد الموافقة على صورتك.", "Asante! Kiungo chako cha umma kinafanya kazi; wasifu wako utapendekezwa kuchapishwa picha yako ikishaidhinishwa."),
+    "D'accord, votre profil ne sera pas publié sur Facebook.": ("OK, your profile will not be published on Facebook.", "Certo, seu perfil não será publicado no Facebook.", "De acuerdo, tu perfil no se publicará en Facebook.", "حسنًا، لن يُنشر ملفك على فيسبوك.", "Sawa, wasifu wako hautachapishwa kwenye Facebook."),
+    "Publier votre profil sur la page Facebook d'AfroDate ?": ("Publish your profile on AfroDate's Facebook page?", "Publicar seu perfil na página do Facebook da AfroDate?", "¿Publicar tu perfil en la página de Facebook de AfroDate?", "هل تريد نشر ملفك على صفحة AfroDate في فيسبوك؟", "Chapisha wasifu wako kwenye ukurasa wa Facebook wa AfroDate?"),
+    "Plus de visibilité : votre profil (prénom, âge, ville, photo) est proposé à la publication avec votre lien personnel. Un modérateur valide avant publication ; vous pouvez changer d'avis à tout moment.": ("More visibility: your profile (first name, age, city, photo) is proposed for publication with your personal link. A moderator approves first; you can change your mind at any time.", "Mais visibilidade: seu perfil (nome, idade, cidade, foto) é proposto para publicação com seu link pessoal. Um moderador valida antes; você pode mudar de ideia a qualquer momento.", "Más visibilidad: tu perfil (nombre, edad, ciudad, foto) se propone para publicación con tu enlace personal. Un moderador lo valida antes; puedes cambiar de opinión cuando quieras.", "ظهور أكبر: يُقترح نشر ملفك (الاسم والعمر والمدينة والصورة) مع رابطك الشخصي. يوافق مشرف أولًا ويمكنك تغيير رأيك في أي وقت.", "Mwonekano zaidi: wasifu wako (jina, umri, jiji, picha) unapendekezwa kuchapishwa pamoja na kiungo chako binafsi. Msimamizi huidhinisha kwanza; unaweza kubadili mawazo wakati wowote."),
+    "Oui, publier mon profil": ("Yes, publish my profile", "Sim, publicar meu perfil", "Sí, publicar mi perfil", "نعم، انشر ملفي", "Ndiyo, chapisha wasifu wangu"),
+    "Non merci": ("No thanks", "Não, obrigado", "No, gracias", "لا شكرًا", "Hapana asante"),
+    "Votre lien de profil": ("Your profile link", "Seu link de perfil", "Tu enlace de perfil", "رابط ملفك", "Kiungo cha wasifu wako"),
+    "Partagez-le où vous voulez (WhatsApp, Facebook…). Les visiteurs voient votre fiche ; pour aimer ou écrire, ils doivent s'inscrire.": ("Share it anywhere (WhatsApp, Facebook…). Visitors see your card; to like or write, they must sign up.", "Compartilhe onde quiser (WhatsApp, Facebook…). Os visitantes veem sua ficha; para curtir ou escrever, precisam se cadastrar.", "Compártelo donde quieras (WhatsApp, Facebook…). Los visitantes ven tu ficha; para dar like o escribir deben registrarse.", "شاركه حيث تشاء (واتساب، فيسبوك…). يرى الزوار بطاقتك؛ وللإعجاب أو المراسلة عليهم التسجيل.", "Ushiriki popote (WhatsApp, Facebook…). Wageni wanaona kadi yako; kupenda au kuandika lazima wajisajili."),
+    "Copier": ("Copy", "Copiar", "Copiar", "نسخ", "Nakili"),
+    "Découvrez mon profil sur AfroDate": ("Discover my profile on AfroDate", "Descubra meu perfil na AfroDate", "Descubre mi perfil en AfroDate", "اكتشف ملفي على AfroDate", "Gundua wasifu wangu kwenye AfroDate"),
+    "Publication automatique sur Facebook": ("Automatic publication on Facebook", "Publicação automática no Facebook", "Publicación automática en Facebook", "النشر التلقائي على فيسبوك", "Uchapishaji wa kiotomatiki kwenye Facebook"),
+    "Activée": ("Enabled", "Ativada", "Activada", "مفعّلة", "Imewashwa"),
+    "Refusée": ("Declined", "Recusada", "Rechazada", "مرفوضة", "Imekataliwa"),
+    "ans": ("years old", "anos", "años", "سنة", "miaka"),
+    "Cherche": ("Looking for", "Procura", "Busca", "يبحث عن", "Anatafuta"),
+    "un homme": ("a man", "um homem", "un hombre", "رجلًا", "mwanaume"),
+    "une femme": ("a woman", "uma mulher", "una mujer", "امرأة", "mwanamke"),
+    "une belle rencontre": ("a great match", "um bom encontro", "un buen encuentro", "لقاءً جميلًا", "mkutano mzuri"),
+    "C'est votre profil public": ("This is your public profile", "Este é o seu perfil público", "Este es tu perfil público", "هذا ملفك العام", "Huu ni wasifu wako wa umma"),
+    "Aimer": ("Like", "Curtir", "Me gusta", "إعجاب", "Penda"),
+    "Écrire": ("Write", "Escrever", "Escribir", "مراسلة", "Andika"),
+    "Inscription gratuite : aimer et écrire à": ("Free sign-up: to like and write to", "Cadastro gratuito: para curtir e escrever a", "Registro gratuito: para dar like y escribir a", "التسجيل مجاني: للإعجاب بـ", "Usajili bure: kupenda na kuandika kwa"),
+    "nécessite un compte AfroDate.": ("requires an AfroDate account.", "é preciso uma conta AfroDate.", "se necesita una cuenta AfroDate.", "يتطلب حساب AfroDate.", "kunahitaji akaunti ya AfroDate."),
+    "J'ai déjà un compte": ("I already have an account", "Já tenho uma conta", "Ya tengo una cuenta", "لدي حساب بالفعل", "Tayari nina akaunti"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _FB2.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _FB2.items() if _k not in TR["pt-BR"]})

@@ -11,6 +11,7 @@ import segno
 from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 from PIL import Image, ImageDraw, ImageFont
 
+from ..services import profile_share
 from ..db import audit, ex, flag, now, q, q1, setting, setting_int, val
 from ..i18n import CODES, _
 from ..security import login_required, save_image, scam_signal, throttle
@@ -355,23 +356,16 @@ def announcements():
     return render_template("community/announcements.html", rows=rows, templates=list(TEMPLATES), base=current_app.config["BASE_URL"])
 
 
-def _profile_text(u):
-    """Texte d'annonce de profil : uniquement des informations publiques déjà saisies par le membre (jamais de contact)."""
-    who = {"man": "Homme", "woman": "Femme"}.get(u["gender"], "Membre")
-    seek = {"man": "un homme", "woman": "une femme", "both": "une belle rencontre"}.get(u["seeking"], "une belle rencontre")
-    age = None
-    try:
-        b = datetime.strptime(u["birthdate"], "%Y-%m-%d").date()
-        t = date.today()
-        age = t.year - b.year - ((t.month, t.day) < (b.month, b.day))
-    except (TypeError, ValueError):
-        pass
-    place = ", ".join(x for x in (u["city"], u["country_res"]) if x)
-    head = f"{who}{', ' + str(age) + ' ans' if age else ''}{(' — ' + place) if place else ''}."
-    line = f"Je cherche {seek}."
-    bio = (u["bio"] or "").strip()
-    bio = re.sub(r"\+?\d[\d\s().-]{7,}", "", bio)[:240]
-    return f"{head} {line}" + (f"\n\n{bio}" if bio else "")
+@bp.route("/me/fb-optin", methods=["POST"])
+@login_required
+def fb_optin():
+    yes = request.form.get("answer") == "yes"
+    queued = profile_share.set_optin(g.user["id"], yes)
+    if yes:
+        flash(_("Merci ! Votre profil est en file d'approbation pour la page Facebook d'AfroDate.") if queued else _("Merci ! Votre lien public est actif ; votre profil sera proposé à la publication dès que votre photo sera approuvée."), "ok")
+    else:
+        flash(_("D'accord, votre profil ne sera pas publié sur Facebook."), "ok")
+    return redirect(request.form.get("next") if (request.form.get("next") or "").startswith("/") and not (request.form.get("next") or "").startswith("//") else "/me/share-profile")
 
 
 @bp.route("/me/share-profile", methods=["GET", "POST"])
@@ -397,7 +391,8 @@ def share_profile():
             flash(_("Votre profil est envoyé en modération. Il sera publié sur la page Facebook d'AfroDate après validation."), "ok")
             return redirect(url_for("community.announcements"))
     mine = q("SELECT * FROM announcements WHERE user_id=? AND kind='profile' ORDER BY id DESC LIMIT 5", (u["id"],))
-    return render_template("community/share_profile.html", text=_profile_text(u), mine=mine, fb=setting("social.facebook", ""))
+    link = profile_share.profile_url(u) if u["public_profile"] else ""
+    return render_template("community/share_profile.html", text=profile_share.profile_text(u), mine=mine, fb=setting("social.facebook", ""), link=link, optin=u["fb_optin"])
 
 
 @bp.route("/announcements/<int:aid>/<act>", methods=["POST"])

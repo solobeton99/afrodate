@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}{{ name }}{% if age %}, {{ age }} {{ _("ans") }}{% endif %} — {{ site_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow"><meta property="og:image" content="{{ config['BASE_URL'] }}/media/p/{{ u['main_photo'] }}">{% endblock %}
+{% block content %}<div class="narrow" style="max-width:520px;padding:24px 16px"><div class="card center">
+<img src="/media/p/{{ u['main_photo'] }}" alt="{{ name }}" style="width:100%;max-width:360px;border-radius:20px;aspect-ratio:4/5;object-fit:cover">
+<h1 style="margin:14px 0 2px">{{ name }}{% if age %}, {{ age }} {{ _("ans") }}{% endif %}</h1>
+<p class="muted">📍 {{ u['city'] or '' }}{% if u['city'] and u['country_res'] %}, {% endif %}{{ u['country_res'] or '' }}</p>
+<p><span class="pill">{{ _("Cherche") }} : {{ {"man": _("un homme"), "woman": _("une femme"), "both": _("une belle rencontre")}.get(u['seeking'], _("une belle rencontre")) }}</span></p>
+{% if u['bio'] %}<p style="text-align:left">{{ u['bio'][:300] }}</p>{% endif %}
+{% if u['interests'] %}<div class="mb">{% for i in u['interests']|csvlist %}{% if loop.index <= 6 %}<span class="tag">{{ i }}</span>{% endif %}{% endfor %}</div>{% endif %}
+{% if me and me['id'] == u['id'] %}<p class="pill ok">{{ _("C'est votre profil public") }}</p>
+{% elif me %}<a class="btn" href="/profile/{{ u['id'] }}">❤️ {{ _("Aimer") }} · 💬 {{ _("Écrire") }}</a>
+{% else %}<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap"><a class="btn" href="/register?ref={{ u['referral_code'] }}">❤️ {{ _("Aimer") }}</a><a class="btn alt" href="/register?ref={{ u['referral_code'] }}">💬 {{ _("Écrire") }}</a></div>
+<p class="muted small mt">{{ _("Inscription gratuite : aimer et écrire à") }} {{ name }} {{ _("nécessite un compte AfroDate.") }}</p>
+<p class="small"><a href="/login">{{ _("J'ai déjà un compte") }}</a></p>{% endif %}
+</div></div>{% endblock %}
