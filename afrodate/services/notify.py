@@ -24,7 +24,7 @@ KINDS = {
     "withdraw_ko": ("Retrait refusé", "Votre retrait de {name} FCFA a été refusé.", True),
     "photo_ok": ("Photo approuvée", "Votre photo a été approuvée et est maintenant visible.", True),
     "photo_ko": ("Photo refusée", "Votre photo a été refusée (nudité et contenus inappropriés interdits). {name}", True),
-    "referral_commission": ("Commission de parrainage", "Vous avez gagné {name} FCFA de commission grâce à un filleul.", False),
+    "referral_commission": ("Commission de parrainage", "Vous avez gagné {name} AfroCoins de commission grâce à un filleul.", False),
     "album_sold": ("Album débloqué", "{name} a débloqué votre album privé.", False),
     "badge": ("Badge obtenu", "Vous avez obtenu le badge « {name} ».", False),
     "visits": ("Visites de votre profil", "{name}", False),

@@ -5,11 +5,9 @@ Règles (décidées avec Alain) :
   (sauf fonctionnalité réglée sur « toujours payante »).
 - Dès le seuil atteint, l'activation est définitive (« collante ») ; elle se pilote aussi à la main (`premium.force` : auto / on / off).
 - Une fois actif : les membres premium (badge actif) ont les fonctionnalités incluses si `vip_included`, les autres paient
-  le prix en AfroCoins (FCFA ÷ valeur du coin) ; un déblocage payé est définitif pour la cible concernée (ex. une personne).
+  le prix en AfroCoins (les prix ne sont JAMAIS affichés en FCFA : la conversion n'apparaît qu'à la recharge et au retrait) ; un déblocage payé est définitif pour la cible concernée (ex. une personne).
 - Jamais de faux chiffres : le compteur n'inclut ni comptes fictifs/démo ni comptes suspendus.
 """
-import math
-
 from ..db import audit, ex, now, q1, set_setting, setting, setting_int, val
 from . import wallet
 
@@ -41,23 +39,19 @@ def get(code):
     return q1("SELECT * FROM premium_features WHERE code=?", (code,))
 
 
-def coins_for(price_xaf):
-    return int(math.ceil(price_xaf / wallet.coin_value_xaf())) if price_xaf else 0
-
-
 def is_vip(u):
     return bool(u["premium_tier"] and u["premium_until"] and u["premium_until"] > now())
 
 
 def entitlement(u, code, target_id=0):
-    """state ∈ free | included | unlocked | locked | disabled ; + prix en FCFA et en AfroCoins."""
+    """state ∈ free | included | unlocked | locked | disabled ; + prix en AfroCoins."""
     f = get(code)
     if not f:
-        return dict(state="free", price_xaf=0, coins=0, label=code)
-    out = dict(price_xaf=f["price_xaf"], coins=coins_for(f["price_xaf"]), label=f["label"])
+        return dict(state="free", coins=0, label=code)
+    out = dict(coins=f["price_coins"], label=f["label"])
     if not f["enabled"]:
         return dict(out, state="disabled")
-    if f["mode"] == "free" or u["role"] != "user" or not f["price_xaf"]:
+    if f["mode"] == "free" or u["role"] != "user" or not f["price_coins"]:
         return dict(out, state="free")
     if f["mode"] == "threshold" and not status()["active"]:
         return dict(out, state="free")

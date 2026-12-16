@@ -2,7 +2,7 @@
 {% block content %}<div class="narrow" style="padding:24px 16px"><h1>🔒 {{ _("Accès à mon album privé") }}</h1>
 <div class="card mb"><h3>{{ _("Prix de mon album") }}</h3>
 {% if can_sell %}<form method="post" action="/me/album/price" class="row" style="gap:8px;flex-wrap:wrap">{{ hidden() }}<input type="number" name="price" min="0" max="{{ bounds[1] }}" value="{{ me['album_price'] or 0 }}" style="width:120px"> <span>AfroCoins</span><button class="btn sm">{{ _("Enregistrer") }}</button></form>
-<p class="small muted">{{ _("0 = accès uniquement sur autorisation. Entre") }} {{ bounds[0] }} {{ _("et") }} {{ bounds[1] }} AfroCoins (1 AfroCoin = {{ coin|int }} FCFA). {{ _("Vous recevez") }} {{ share }} % {{ _("en AfroCash, disponible après quelques jours.") }} {{ sold }} {{ _("album(s) débloqué(s).") }}</p>
+<p class="small muted">{{ _("0 = accès uniquement sur autorisation. Entre") }} {{ bounds[0] }} {{ _("et") }} {{ bounds[1] }} AfroCoins. {{ _("Vous recevez") }} {{ share }} % {{ _("en AfroCash, disponible après quelques jours.") }} {{ sold }} {{ _("album(s) débloqué(s).") }}</p>
 {% else %}<p class="muted">{{ _(why) }}</p>{% endif %}
 <p class="small muted">{{ _("Conseil : choisissez des photos élégantes et décentes ; vous pouvez cadrer sans montrer votre visage. Chaque photo est vérifiée par un modérateur avant d'être visible, et toute photo non conforme est refusée.") }}</p></div>
 {% if not rows %}<div class="empty">{{ _("Aucune demande.") }}</div>{% endif %}

@@ -166,7 +166,7 @@ def seed_reference():
         if not q1("SELECT 1 FROM campaigns WHERE utm_campaign=?", (utm,)):
             ex("""INSERT INTO campaigns(name,owner_type,title,body,url,placements,countries,langs,freq_cap,weight,active,status,utm_campaign,created_at)
                   VALUES(?,'admin',?,?,'https://afroly.org',?,'','',3,1,1,'approved',?,?)""", (name, title, body, PLACEMENTS, utm, now()))
-    ex("INSERT OR IGNORE INTO premium_features(code,label,price_xaf,mode,vip_included,enabled) VALUES('astro_full','Compatibilité astrale détaillée',500,'threshold',1,1)")
+    ex("INSERT OR IGNORE INTO premium_features(code,label,price_coins,mode,vip_included,enabled) VALUES('astro_full','Compatibilité astrale détaillée',100,'threshold',1,1)")
     defaults = {
         "premium.threshold": "1000", "referral.commission_pct": "10", "referral.months": "12", "referral.hold_days": "14", "referral.monthly_cap_xaf": "100000", "album.enabled": "1", "album.creator_share": "0.7", "album.min_price": "20", "album.max_price": "2000", "album.min_photos": "3", "premium.force": "auto", "site.name": "AfroDate", "site.slogan": "L'amour sans frontières.",
         "legal.company": "NexaServe Ltd", "legal.company_no": "16706560", "legal.address": "66 Bastable Avenue, IG11 0LF, Londres",

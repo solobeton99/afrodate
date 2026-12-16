@@ -31,7 +31,7 @@ def test_free_until_threshold(app):
         assert features.entitlement(u, "astro_full", 5)["state"] == "free"
         set_setting("premium.force", "on")
         e = features.entitlement(u, "astro_full", 5)
-        assert e["state"] == "locked" and e["price_xaf"] == 500 and e["coins"] == 100
+        assert e["state"] == "locked" and e["coins"] == 100 and "price_xaf" not in e
         set_setting("premium.force", "off")
         assert features.allowed(u, "astro_full", 5)
 

@@ -374,7 +374,7 @@ def d_visits_stats(a):
 
 def d_premium_status(a):
     from ..services import features
-    return dict(features.status(), features=[dict(code=r["code"], label=r["label"], price_xaf=r["price_xaf"], coins=features.coins_for(r["price_xaf"]), mode=r["mode"], vip_included=bool(r["vip_included"]), enabled=bool(r["enabled"])) for r in q("SELECT * FROM premium_features ORDER BY code")])
+    return dict(features.status(), features=[dict(code=r["code"], label=r["label"], price_coins=r["price_coins"], mode=r["mode"], vip_included=bool(r["vip_included"]), enabled=bool(r["enabled"])) for r in q("SELECT * FROM premium_features ORDER BY code")])
 
 
 def d_premium_set(a):  # SENSIBLE : change quand les fonctionnalités deviennent payantes
@@ -395,9 +395,9 @@ def d_premium_feature(a):  # SENSIBLE : prix / mode d'une fonctionnalité
         raise ValueError("fonctionnalité inconnue")
     if a.get("mode") is not None and a["mode"] not in features.MODES:
         raise ValueError("mode : " + ", ".join(features.MODES))
-    for col, key in (("price_xaf", "price_xaf"), ("mode", "mode")):
+    for col, key in (("price_coins", "price_coins"), ("mode", "mode")):
         if a.get(key) is not None:
-            ex(f"UPDATE premium_features SET {col}=? WHERE code=?", (int(a[key]) if col == "price_xaf" else a[key], code))
+            ex(f"UPDATE premium_features SET {col}=? WHERE code=?", (int(a[key]) if col == "price_coins" else a[key], code))
     for col in ("enabled", "vip_included"):
         if a.get(col) is not None:
             ex(f"UPDATE premium_features SET {col}=? WHERE code=?", (1 if a[col] else 0, code))
@@ -471,7 +471,7 @@ TOOLS = {
     "profile_visits_stats": ("Visites de profils entre membres : totaux 7/30 jours, membres qui se cachent, notifications envoyées. Chiffres globaux uniquement, jamais de noms.", S({}), d_visits_stats, "read", False),
     "premium_status": ("Fonctionnalités premium : paiements actifs ou non, membres réels / seuil (1000), prix et modes de chaque fonctionnalité.", S({}), d_premium_status, "read", False),
     "set_premium_switch": ("SENSIBLE : force l'activation des fonctionnalités payantes (force=on/off/auto) ou change le seuil de membres. Exige scope admin:write et confirm=true.", S({"force": {"type": "string"}, "threshold": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_premium_set, "admin:write", True),
-    "set_premium_feature": ("SENSIBLE : modifie une fonctionnalité premium (price_xaf, mode threshold/always/free, enabled, vip_included). Exige scope admin:write et confirm=true.", S({"code": {"type": "string"}, "price_xaf": {"type": "integer"}, "mode": {"type": "string"}, "enabled": {"type": "boolean"}, "vip_included": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("code", "confirm")), d_premium_feature, "admin:write", True),
+    "set_premium_feature": ("SENSIBLE : modifie une fonctionnalité premium (price_coins en AfroCoins, mode threshold/always/free, enabled, vip_included). Exige scope admin:write et confirm=true.", S({"code": {"type": "string"}, "price_coins": {"type": "integer"}, "mode": {"type": "string"}, "enabled": {"type": "boolean"}, "vip_included": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("code", "confirm")), d_premium_feature, "admin:write", True),
     "limits_status": ("Paliers de confiance : règles actives, plafonds par jour (sans photo / non vérifié), nombre de membres sans photo et vérifiés.", S({}), d_limits_status, "read", False),
     "set_limits": ("SENSIBLE : change les plafonds (convos_nophoto, convos_unverified, likes_nophoto, likes_unverified, discover_nophoto, discover_unverified ; 0 = illimité) ou désactive les règles (enabled=false). Exige admin:write et confirm=true.", S({"enabled": {"type": "boolean"}, "convos_nophoto": {"type": "integer"}, "convos_unverified": {"type": "integer"}, "likes_nophoto": {"type": "integer"}, "likes_unverified": {"type": "integer"}, "discover_nophoto": {"type": "integer"}, "discover_unverified": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_limits_set, "admin:write", True),
     "referral_stats": ("Parrainage : nombre de parrains/filleuls, commissions versées et en attente, top parrains.", S({}), d_referral_stats, "read", False),

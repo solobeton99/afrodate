@@ -33,7 +33,7 @@ def test_commission_pending_then_refund(app, make_user):
         assert referral.on_payment_success(pay) == 0  # idempotent
         assert wallet.balance(aid, "cash_pending") == 500
         d = referral.dashboard(aid)
-        assert d["total"] == 1 and d["rows"][0]["name"] == "Filleul" and d["pending"] == 500 and d["buyers"] == 1
+        assert d["total"] == 1 and d["rows"][0]["name"] == "Filleul" and d["pending"] == 100 and d["buyers"] == 1
         referral.on_refund(pay["id"])
         assert wallet.balance(aid, "cash_pending") == 0
         assert referral.dashboard(aid)["earned"] == 0

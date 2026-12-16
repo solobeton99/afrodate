@@ -49,7 +49,7 @@ def on_payment_success(p, force=False):
                          (r["id"], u["id"], p["id"], p["amount_xaf"], amount, rel, now())).lastrowid
         wallet.credit(r["id"], "cash_pending", amount, "referral_commission", eid, f"refc:{p['id']}", "Commission de parrainage", release_at=rel, db=db)
     from . import notify
-    notify.send(r["id"], "referral_commission", name=str(amount), link="/me/referral")
+    notify.send(r["id"], "referral_commission", name=str(round(amount / (wallet.coin_value_xaf() or 1))), link="/me/referral")
     return amount
 
 
@@ -90,7 +90,10 @@ def dashboard(uid):
         out.append(dict(name=first, at=(r["created_at"] or "")[:10], status=status, earned=r["earned"]))
     tot = val("SELECT COALESCE(SUM(amount_xaf),0) FROM referral_earnings WHERE referrer_id=? AND status!='cancelled'", (uid,)) or 0
     pend = val("SELECT COALESCE(SUM(amount_xaf),0) FROM referral_earnings WHERE referrer_id=? AND status='pending'", (uid,)) or 0
-    return dict(rows=out, total=len(out), buyers=sum(1 for r in out if r["status"] == "a acheté"), earned=tot, pending=pend, available=tot - pend, pct=pct(), months=setting_int("referral.months", 12), hold=setting_int("referral.hold_days", 14))
+    cv = wallet.coin_value_xaf() or 1
+    for r in out:
+        r["earned"] = round(r["earned"] / cv)
+    return dict(rows=out, total=len(out), buyers=sum(1 for r in out if r["status"] == "a acheté"), earned=round(tot / cv), pending=round(pend / cv), available=round((tot - pend) / cv), pct=pct(), months=setting_int("referral.months", 12), hold=setting_int("referral.hold_days", 14))
 
 
 def stats():

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
 {% block content %}<div class="wrap" style="padding:24px 16px;max-width:560px"><h1>✨ {{ ent.label }}</h1>
 <div class="card center"><p>{{ _("Compatibilité astrale avec") }} <b>{{ o['display_name'] }}</b></p>
-<p class="stat" style="font-size:1.8rem">{{ ent.coins }} AfroCoins</p><p class="muted small">≈ {{ ent.price_xaf }} FCFA · {{ _("un seul paiement, accès définitif pour cette personne.") }}</p>
+<p class="stat" style="font-size:1.8rem">{{ ent.coins }} AfroCoins</p><p class="muted small">{{ _("un seul paiement, accès définitif pour cette personne.") }}</p>
 <form method="post" action="/features/{{ code }}/unlock/{{ o['id'] }}">{{ hidden() }}<input type="hidden" name="next" value="{{ back }}"><button class="btn">{{ _("Débloquer") }}</button></form>
 <p class="small muted mt">{{ _("Les membres Premium actifs l'ont inclus.") }} <a href="/me/badges">{{ _("Voir les offres Premium") }}</a></p></div></div>{% endblock %}

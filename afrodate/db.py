@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS fb_posters(id INTEGER PRIMARY KEY, image TEXT, poster
 CREATE TABLE IF NOT EXISTS referral_earnings(id INTEGER PRIMARY KEY, referrer_id INTEGER, referred_id INTEGER, payment_id INTEGER UNIQUE, base_xaf INTEGER, amount_xaf INTEGER, status TEXT DEFAULT 'pending', release_at TEXT, created_at TEXT);
 CREATE INDEX IF NOT EXISTS ix_refearn ON referral_earnings(referrer_id);
 CREATE TABLE IF NOT EXISTS album_purchases(owner_id INTEGER, viewer_id INTEGER, coins INTEGER DEFAULT 0, created_at TEXT, PRIMARY KEY(owner_id, viewer_id));
-CREATE TABLE IF NOT EXISTS premium_features(code TEXT PRIMARY KEY, label TEXT, price_xaf INTEGER DEFAULT 0, mode TEXT DEFAULT 'threshold', vip_included INTEGER DEFAULT 1, enabled INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS premium_features(code TEXT PRIMARY KEY, label TEXT, price_coins INTEGER DEFAULT 0, mode TEXT DEFAULT 'threshold', vip_included INTEGER DEFAULT 1, enabled INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS feature_unlocks(user_id INTEGER, feature TEXT, target_id INTEGER DEFAULT 0, coins INTEGER DEFAULT 0, created_at TEXT, PRIMARY KEY(user_id, feature, target_id));
 CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY, name TEXT, kind TEXT, country TEXT, city TEXT, active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER, user_id INTEGER, PRIMARY KEY(group_id, user_id));
