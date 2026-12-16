@@ -22,6 +22,8 @@ h1,h2,h3{line-height:1.2;margin:0 0 .5em}
 .badge-n{background:var(--pink);color:#fff;border-radius:99px;padding:0 7px;font-size:.72rem;font-weight:700;margin-inline-start:4px}
 .langsel,.themebtn{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:99px;padding:5px 10px;font-size:.85rem}
 .langsel option{color:#000}
+.top .langsel,.appbar .langsel{width:auto;min-width:0;flex:0 0 auto;margin:0}
+@media(min-width:641px){.top .langsel,.appbar .langsel{max-width:130px}}
 /* buttons */
 .btn{display:inline-block;border:0;border-radius:99px;padding:11px 22px;font-weight:700;font-size:1rem;cursor:pointer;background:var(--pink);color:#fff;text-align:center}
 .btn:hover{background:#d8105a;text-decoration:none}
