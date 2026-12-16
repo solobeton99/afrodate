@@ -56,7 +56,16 @@ def send(uid, kind, name="", link=None, force_email=False):
         queue_push(uid, title, body, link)
 
 
+def _short(text):
+    try:
+        from . import shortlinks
+        return shortlinks.shorten_text(text)
+    except Exception:  # noqa  (un raccourcisseur en panne ne doit jamais bloquer un envoi)
+        return text
+
+
 def send_email(to, subject, body):
+    body = _short(body)
     oid = ex("INSERT INTO outbox(channel,target,subject,body,created_at) VALUES('email',?,?,?,?)", (to, subject, body, now()))
     host = current_app.config.get("SMTP_HOST")
     if not host:
@@ -81,6 +90,7 @@ def send_sms(phone, text):
     twilio : TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM. http : SMS_HTTP_URL (+ SMS_HTTP_KEY, POST JSON {to,text}).
     Aucun envoi réel sans clés ; l'état (queued/sent/error) est visible dans la boîte d'envoi admin."""
     cfg = current_app.config
+    text = _short(text)
     prov = cfg["SMS_PROVIDER"]
     oid = ex("INSERT INTO outbox(channel,target,subject,body,status,created_at) VALUES('sms',?,?,?,?,?)",
              (phone, "", text, "queued" if prov == "log" else "pending", now()))

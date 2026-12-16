@@ -649,9 +649,10 @@ INTEG_KEYS = [
     ("publiax.api_url", "URL de l'API Publiax", "https://…"), ("publiax.api_key", "Clé API Publiax", ""), ("publiax.publish_path", "Chemin de publication", "/…"),
     ("publiax.payload_template", "Gabarit JSON de publication", '{"text":"{text}\\n{link}","media":["{image}"],"destinations":{destinations}}'), ("publiax.destinations", "Destinations (ex. Facebook AfroDate)", '["…"]'),
     ("ai.openrouter_key", "Clé OpenRouter (IA)", ""), ("ai.default_model", "Modèle IA par défaut", "openai/gpt-4o-mini"), ("ai.monthly_budget_usd", "Budget IA mensuel (USD, 0 = illimité)", "0"),
+    ("shortio.api_key", "Clé API Short.io (Secret API key)", ""), ("shortio.domain", "Domaine Short.io (ex. go.afrodate.org ou xxx.short.gy)", "go.afrodate.org"),
     ("shortlink.enabled", "Liens courts actifs (1/0)", "1"), ("shortlink.base", "Domaine des liens courts (vide = domaine du site)", "https://afrodate.org"),
 ]
-INTEG_SECRET = {"publiax.api_key", "ai.openrouter_key"}
+INTEG_SECRET = {"publiax.api_key", "ai.openrouter_key", "shortio.api_key"}
 
 
 @bp.route("/integrations", methods=["GET", "POST"])
@@ -715,6 +716,12 @@ def integrations_test(what):
             with urllib.request.urlopen(req, timeout=30) as r:
                 json.loads(r.read().decode())
             flash("IA : OpenRouter répond correctement.", "ok")
+        elif what == "shortio":
+            from ..services import shortlinks
+            if not shortlinks.shortio_ready():
+                raise ValueError("Clé API et domaine Short.io à renseigner.")
+            out = shortlinks._shortio(current_app.config["BASE_URL"] + "/?t=test")
+            flash(f"Short.io : lien créé — {out}", "ok")
         else:
             abort(404)
     except ValueError as e:

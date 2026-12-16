@@ -127,3 +127,43 @@ def test_facebook_post_contains_profile_link(app, make_user, monkeypatch):
         assert "/s/" in text
         short = text.split("/s/")[1].split()[0]
         assert q1("SELECT url FROM short_links WHERE code=?", (short,))["url"].endswith(f"/p/{code}")
+
+
+def test_shortio_used_cached_with_fallback_and_never_for_tokens(app, monkeypatch):
+    import requests
+    from afrodate.db import set_setting
+    from afrodate.services import shortlinks, notify
+    calls = []
+
+    class Resp:
+        def __init__(self, ok=True): self.ok = ok
+        def raise_for_status(self):
+            if not self.ok: raise RuntimeError("boom")
+        def json(self): return {"shortURL": "https://go.afro.test/Ab12"}
+
+    state = {"ok": True}
+    monkeypatch.setattr(requests, "post", lambda url, json=None, headers=None, timeout=0: (calls.append((url, json, headers)), Resp(state["ok"]))[1])
+    with app.test_request_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+        set_setting("shortio.api_key", "sk_test", secret=True); set_setting("shortio.domain", "go.afro.test")
+        u = "https://afrodate.org/p/abc123"
+        assert shortlinks.shorten(u) == "https://go.afro.test/Ab12"
+        assert calls[0][0] == "https://api.short.io/links" and calls[0][1]["originalURL"] == u and calls[0][1]["domain"] == "go.afro.test" and calls[0][2]["Authorization"] == "sk_test"
+        assert shortlinks.shorten(u) == "https://go.afro.test/Ab12" and len(calls) == 1  # mis en cache : un seul appel API
+        assert shortlinks.shorten("https://go.afro.test/Ab12") == "https://go.afro.test/Ab12"  # déjà court
+        # liens de sécurité : jamais raccourcis (le jeton ne passe pas par un tiers)
+        for secure in ("https://afrodate.org/reset/TOKEN123", "https://afrodate.org/verify-email/TOK"):
+            assert shortlinks.shorten(secure) == secure
+        assert len(calls) == 1
+        # panne Short.io : repli sur le lien interne, jamais d'erreur
+        state["ok"] = False
+        out = shortlinks.shorten("https://afrodate.org/register?ref=zz")
+        assert "/s/" in out
+        # texte sortant : toutes les URL publiques raccourcies, pas celles de sécurité
+        state["ok"] = True
+        txt = shortlinks.shorten_text("Voir https://afrodate.org/p/abc123, puis https://afrodate.org/reset/T9.")
+        assert "https://go.afro.test/Ab12," in txt and "https://afrodate.org/reset/T9." in txt
+        oid = notify.send_email("a@b.c", "s", "Mon profil : https://afrodate.org/p/abc123")
+        from afrodate.db import q1 as _q1
+        assert "go.afro.test/Ab12" in _q1("SELECT body FROM outbox WHERE id=?", (oid,))["body"]

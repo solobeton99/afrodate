@@ -462,7 +462,7 @@ def referral():
             wallet.grant_promo(u["id"], p["coins"], "promo", 0, f"promo:{code}:{u['id']}", code)
             flash(_("{n} AfroCoins promotionnels ajoutés.", n=p["coins"]), "ok")
     refs = q("SELECT r.*, x.display_name, x.phone_verified, x.photo_verified FROM referrals r JOIN users x ON x.id=r.referred_id WHERE r.referrer_id=? ORDER BY r.id DESC", (u["id"],))
-    return render_template("me/referral.html", refs=refs, link=f"{current_app.config['BASE_URL']}/register?ref={u['referral_code']}")
+    return render_template("me/referral.html", refs=refs, link=__import__("afrodate.services.shortlinks", fromlist=["x"]).shorten(f"{current_app.config['BASE_URL']}/register?ref={u['referral_code']}"))
 
 
 def reward_referrals(uid):

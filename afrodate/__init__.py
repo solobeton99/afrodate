@@ -202,6 +202,14 @@ def _hooks(app):
     def _dt(s):
         return (s or "")[:16].replace("T", " ")
 
+    @app.template_filter("short")
+    def _short_filter(url):
+        from .services import shortlinks
+        try:
+            return shortlinks.shorten(url)
+        except Exception:  # noqa
+            return url
+
     @app.template_filter("nl2br")
     def _nl2br(s):
         from markupsafe import escape
