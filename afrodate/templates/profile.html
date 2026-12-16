@@ -28,7 +28,10 @@
    {% if u['video_file'] %}<video controls preload="none" src="/media/p/{{ u['video_file'] }}" style="max-width:100%;border-radius:12px" class="mt"></video>{% endif %}
    {% if u['video_url'] %}<p><a href="{{ u['video_url'] }}" rel="noopener nofollow" target="_blank">▶ {{ _("Vidéo de présentation") }}</a></p>{% endif %}</div>
   {% if n_priv %}<div class="card mt"><h3>🔒 {{ _("Album privé") }} ({{ n_priv }})</h3>
-   {% if priv %}<div class="gallery">{% for t in priv %}<img src="{{ t }}" alt="">{% endfor %}</div>
+   {% if priv %}<div class="gallery nosave">{% for t in priv %}<img src="{{ t }}" alt="" draggable="false">{% endfor %}</div>
+   {% elif u['album_price'] and album_ok and u['id'] != me['id'] %}<p>{{ _("Accès définitif à cet album :") }} <b>{{ u['album_price'] }} AfroCoins</b> <span class="small muted">(≈ {{ (u['album_price'] * coin)|int }} FCFA)</span></p>
+    <form method="post" action="/profile/{{ u['id'] }}/album/buy">{{ hidden() }}<label class="small row" style="gap:6px"><input type="checkbox" name="age18" value="1" style="width:auto" required> {{ _("Je confirme avoir 18 ans ou plus.") }}</label><button class="btn sm mt">{{ _("Débloquer l'album") }}</button></form>
+    <p class="small muted">{{ _("Les photos affichent votre nom en filigrane. Toute capture ou diffusion est interdite et peut entraîner la suspension du compte.") }}</p>
    {% elif acc and acc['status'] == 'pending' %}<p class="muted">{{ _("Demande envoyée, en attente.") }}</p>
    {% elif acc and acc['status'] == 'denied' %}<p class="muted">{{ _("Accès non accordé.") }}</p>
    {% elif u['id'] != me['id'] %}<form method="post" action="/profile/{{ u['id'] }}/album">{{ hidden() }}<button class="btn sm" name="act" value="request">{{ _("Demander l'accès") }}</button></form>{% endif %}</div>{% endif %}

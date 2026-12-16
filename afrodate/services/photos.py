@@ -76,4 +76,4 @@ def pending_count():
 
 
 def pending_list(limit=50):
-    return q("SELECT p.*, u.display_name FROM photos p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.id LIMIT ?", (int(limit),))
+    return q("SELECT p.*, u.display_name, u.album_price FROM photos p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.id LIMIT ?", (int(limit),))

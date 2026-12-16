@@ -343,3 +343,4 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 .gallery small{display:block;text-align:center;color:#888}
 .cp.narrow{margin:0 auto;padding-left:16px;padding-right:16px}
 .phq{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.nosave img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;pointer-events:auto}.nosave{-webkit-touch-callout:none}

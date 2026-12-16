@@ -1103,3 +1103,38 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _LIM.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _LIM.items() if _k not in TR["pt-BR"]})
+
+_ALB = {
+    "0 = accès uniquement sur autorisation. Entre": ("0 = access only on approval. Between", "0 = acesso apenas com autorização. Entre", "0 = acceso solo con autorización. Entre", "0 = الوصول بإذن فقط. بين", "0 = ufikiaji kwa idhini tu. Kati ya"),
+    "Accès définitif à cet album :": ("Permanent access to this album:", "Acesso definitivo a este álbum:", "Acceso definitivo a este álbum:", "وصول دائم إلى هذا الألبوم:", "Ufikiaji wa kudumu wa albamu hii:"),
+    "Album accessible uniquement sur autorisation.": ("Album accessible on approval only.", "Álbum acessível apenas com autorização.", "Álbum accesible solo con autorización.", "الألبوم متاح بإذن فقط.", "Albamu inapatikana kwa idhini tu."),
+    "Album débloqué.": ("Album unlocked.", "Álbum desbloqueado.", "Álbum desbloqueado.", "تم فتح الألبوم.", "Albamu imefunguliwa."),
+    "Conseil : choisissez des photos élégantes et décentes ; vous pouvez cadrer sans montrer votre visage. Chaque photo est vérifiée par un modérateur avant d'être visible, et toute photo non conforme est refusée.": ("Tip: choose elegant, decent photos; you can frame them without showing your face. Every photo is checked by a moderator before it is visible, and any non-compliant photo is refused.", "Dica: escolha fotos elegantes e decentes; você pode enquadrar sem mostrar o rosto. Cada foto é verificada por um moderador antes de ficar visível, e qualquer foto não conforme é recusada.", "Consejo: elige fotos elegantes y decentes; puedes encuadrar sin mostrar tu rostro. Cada foto es revisada por un moderador antes de ser visible, y toda foto no conforme se rechaza.", "نصيحة: اختر صورًا أنيقة ومحتشمة؛ يمكنك التصوير دون إظهار وجهك. تتم مراجعة كل صورة من قبل مشرف قبل ظهورها، وتُرفض أي صورة مخالفة.", "Ushauri: chagua picha za kupendeza na za heshima; unaweza kupiga bila kuonyesha uso wako. Kila picha hukaguliwa na msimamizi kabla ya kuonekana, na picha isiyofaa hukataliwa."),
+    "Copier mon lien": ("Copy my link", "Copiar meu link", "Copiar mi enlace", "نسخ رابطي", "Nakili kiungo changu"),
+    "Débloquer l'album": ("Unlock the album", "Desbloquear o álbum", "Desbloquear el álbum", "فتح الألبوم", "Fungua albamu"),
+    "Gagnez": ("Earn", "Ganhe", "Gana", "اكسب", "Pata"),
+    "Je confirme avoir 18 ans ou plus.": ("I confirm I am 18 or older.", "Confirmo ter 18 anos ou mais.", "Confirmo tener 18 años o más.", "أؤكد أن عمري 18 عامًا أو أكثر.", "Nathibitisha nina umri wa miaka 18 au zaidi."),
+    "La commission est disponible après": ("The commission is available after", "A comissão fica disponível após", "La comisión está disponible después de", "تتوفر العمولة بعد", "Kamisheni inapatikana baada ya"),
+    "La compatibilité astrale": ("Astral compatibility", "A compatibilidade astral", "La compatibilidad astral", "التوافق الفلكي", "Utangamano wa nyota"),
+    "Les photos affichent votre nom en filigrane. Toute capture ou diffusion est interdite et peut entraîner la suspension du compte.": ("Photos show your name as a watermark. Any capture or sharing is forbidden and may lead to account suspension.", "As fotos exibem seu nome como marca d'água. Qualquer captura ou divulgação é proibida e pode levar à suspensão da conta.", "Las fotos muestran tu nombre como marca de agua. Toda captura o difusión está prohibida y puede suspender la cuenta.", "تظهر الصور اسمك كعلامة مائية. يُمنع أي التقاط أو نشر وقد يؤدي إلى تعليق الحساب.", "Picha zinaonyesha jina lako kama alama ya maji. Kunakili au kusambaza ni marufuku na kunaweza kusababisha akaunti kusimamishwa."),
+    "Partagez votre lien pour voir vos filleuls ici.": ("Share your link to see your referrals here.", "Compartilhe seu link para ver seus indicados aqui.", "Comparte tu enlace para ver aquí a tus invitados.", "شارك رابطك لترى المدعوين هنا.", "Shiriki kiungo chako uone walioalikwa hapa."),
+    "Prix de l'album enregistré.": ("Album price saved.", "Preço do álbum salvo.", "Precio del álbum guardado.", "تم حفظ سعر الألبوم.", "Bei ya albamu imehifadhiwa."),
+    "Prix de mon album": ("My album price", "Preço do meu álbum", "Precio de mi álbum", "سعر ألبومي", "Bei ya albamu yangu"),
+    "Veuillez confirmer que vous avez 18 ans ou plus.": ("Please confirm you are 18 or older.", "Confirme que você tem 18 anos ou mais.", "Confirma que tienes 18 años o más.", "يرجى تأكيد أن عمرك 18 عامًا أو أكثر.", "Tafadhali thibitisha una umri wa miaka 18 au zaidi."),
+    "Vous recevez": ("You receive", "Você recebe", "Recibes", "تحصل على", "Unapokea"),
+    "album(s) débloqué(s).": ("album(s) unlocked.", "álbum(ns) desbloqueado(s).", "álbum(es) desbloqueado(s).", "ألبوم مفتوح.", "albamu zilizofunguliwa."),
+    "en AfroCash, disponible après quelques jours.": ("in AfroCash, available after a few days.", "em AfroCash, disponível após alguns dias.", "en AfroCash, disponible tras unos días.", "بالـ AfroCash، متاح بعد أيام قليلة.", "kwa AfroCash, inapatikana baada ya siku chache."),
+    "et": ("and", "e", "y", "و", "na"),
+    "jours (le temps des éventuels remboursements). Aucun gain sur les crédits promotionnels.": ("days (time for any refunds). No earnings on promotional credits.", "dias (tempo para eventuais reembolsos). Nenhum ganho sobre créditos promocionais.", "días (tiempo para posibles reembolsos). Sin ganancias sobre créditos promocionales.", "أيام (مهلة للمبالغ المستردة المحتملة). لا أرباح على الأرصدة الترويجية.", "siku (muda wa marejesho yoyote). Hakuna faida kwenye mikopo ya matangazo."),
+    "mois": ("months", "meses", "meses", "أشهر", "miezi"),
+    "ont acheté": ("purchased", "compraram", "compraron", "اشتروا", "wamenunua"),
+    "recharges d'AfroCoins, pendant": ("AfroCoins top-ups, for", "recargas de AfroCoins, durante", "recargas de AfroCoins, durante", "عمليات شحن AfroCoins، لمدة", "kuongeza AfroCoins, kwa muda wa"),
+    "sur ce que dépensent les membres que vous invitez": ("on what the members you invite spend", "sobre o que os membros que você convida gastam", "de lo que gastan los miembros que invitas", "من إنفاق الأعضاء الذين تدعوهم", "kwa matumizi ya wanachama unaowaalika"),
+    "a acheté": ("purchased", "comprou", "ha comprado", "اشترى", "amenunua"),
+    "vérifié": ("verified", "verificado", "verificado", "موثّق", "amethibitishwa"),
+    "inscrit": ("signed up", "inscrito", "registrado", "مسجّل", "amejisajili"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _ALB.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _ALB.items() if _k not in TR["pt-BR"]})

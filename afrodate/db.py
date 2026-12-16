@@ -70,6 +70,9 @@ CREATE TABLE IF NOT EXISTS ad_events(id INTEGER PRIMARY KEY, campaign_id INTEGER
 CREATE INDEX IF NOT EXISTS ix_adev ON ad_events(campaign_id, kind);
 CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, body TEXT, template TEXT, slug TEXT UNIQUE, status TEXT DEFAULT 'draft', consent INTEGER DEFAULT 0, scheduled_at TEXT, published_at TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS fb_posters(id INTEGER PRIMARY KEY, image TEXT, poster TEXT, headline TEXT, tagline TEXT, caption TEXT, dest_url TEXT, link TEXT, template TEXT, status TEXT DEFAULT 'draft', scheduled_at TEXT, published_at TEXT, http_status INTEGER, response TEXT, created_by INTEGER, created_at TEXT);
+CREATE TABLE IF NOT EXISTS referral_earnings(id INTEGER PRIMARY KEY, referrer_id INTEGER, referred_id INTEGER, payment_id INTEGER UNIQUE, base_xaf INTEGER, amount_xaf INTEGER, status TEXT DEFAULT 'pending', release_at TEXT, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_refearn ON referral_earnings(referrer_id);
+CREATE TABLE IF NOT EXISTS album_purchases(owner_id INTEGER, viewer_id INTEGER, coins INTEGER DEFAULT 0, created_at TEXT, PRIMARY KEY(owner_id, viewer_id));
 CREATE TABLE IF NOT EXISTS premium_features(code TEXT PRIMARY KEY, label TEXT, price_xaf INTEGER DEFAULT 0, mode TEXT DEFAULT 'threshold', vip_included INTEGER DEFAULT 1, enabled INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS feature_unlocks(user_id INTEGER, feature TEXT, target_id INTEGER DEFAULT 0, coins INTEGER DEFAULT 0, created_at TEXT, PRIMARY KEY(user_id, feature, target_id));
 CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY, name TEXT, kind TEXT, country TEXT, city TEXT, active INTEGER DEFAULT 1);
@@ -198,7 +201,7 @@ def lock_user(db, uid):
         db.execute("SELECT id FROM users WHERE id=? FOR UPDATE", (uid,))
 
 
-MIGRATIONS = [("users", "visits_seen_at", "TEXT"), ("users", "visits_notified_at", "TEXT"), ("pageviews", "lang", "TEXT"), ("pageviews", "os", "TEXT"), ("pageviews", "ref_url", "TEXT"), ("pageviews", "utmm", "TEXT"),
+MIGRATIONS = [("users", "album_price", "INTEGER DEFAULT 0"), ("users", "visits_seen_at", "TEXT"), ("users", "visits_notified_at", "TEXT"), ("pageviews", "lang", "TEXT"), ("pageviews", "os", "TEXT"), ("pageviews", "ref_url", "TEXT"), ("pageviews", "utmm", "TEXT"),
               ("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "accepted", "INTEGER DEFAULT 0"), ("events", "invite_only", "INTEGER DEFAULT 0"),
               ("users", "photo_hash", "TEXT"), ("users", "profile_color", "TEXT"), ("users", "last_login_ip", "TEXT"), ("verifications", "file3", "TEXT"), ("verifications", "challenge", "TEXT"), ("verifications", "auto_note", "TEXT"),
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0"),

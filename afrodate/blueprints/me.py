@@ -10,6 +10,7 @@ from ..db import audit, ex, now, q, q1, setting, setting_int, val
 from ..i18n import _
 from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
 from ..services import visits as visits_svc
+from ..services import album as album_svc
 from ..services import notify, tiers, wallet
 from ..services import photos as photos_svc
 from ..services.core import COMMUNITY_LABEL, age_of, compat_breakdown, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
@@ -206,7 +207,7 @@ def profile(uid):
     acc = q1("SELECT status FROM album_access WHERE owner_id=? AND viewer_id=?", (uid, me_id))
     n_priv = val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=1 AND status='ok'", (uid,))
     priv = []
-    if uid == me_id or (acc and acc["status"] == "granted"):
+    if album_svc.has_access(uid, me_id):
         priv = [sign_media(p["file"], me_id) for p in q("SELECT * FROM photos WHERE user_id=? AND private=1 AND status='ok'", (uid,))]
     liked = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (me_id, uid)))
     liked_me = bool(q1("SELECT 1 FROM likes WHERE from_id=? AND to_id=?", (uid, me_id)))
@@ -216,7 +217,7 @@ def profile(uid):
     wa_number = None
     if wa and wa["status"] == "unlocked" and u["wa_enc"]:
         wa_number = decrypt(u["wa_enc"])  # jamais exposé sans déblocage explicite
-    return render_template("profile.html", u=u, photos=photos, priv=priv, n_priv=n_priv, acc=acc, liked=liked, liked_me=liked_me, fav=fav, following=following,
+    return render_template("profile.html", album_ok=album_svc.enabled(), album_bought=bool(q1("SELECT 1 FROM album_purchases WHERE owner_id=? AND viewer_id=?", (uid, me_id))), coin=wallet.coin_value_xaf(), u=u, photos=photos, priv=priv, n_priv=n_priv, acc=acc, liked=liked, liked_me=liked_me, fav=fav, following=following,
                            score=compatibility(g.user, u), cb=(compat_breakdown(g.user, u) if uid != me_id else None), wa=wa, wa_number=wa_number, badges=user_badges(uid), online=is_online(u), age=age_of(u["birthdate"]))
 
 
@@ -230,13 +231,54 @@ def album_request(uid):
     return redirect(url_for("me.profile", uid=uid))
 
 
+@bp.route("/profile/<int:uid>/album/buy", methods=["POST"])
+@login_required
+def album_buy(uid):
+    o = q1("SELECT * FROM users WHERE id=? AND status='active'", (uid,)) or abort(404)
+    if uid == g.user["id"] or q1("SELECT 1 FROM blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)", (g.user["id"], uid, uid, g.user["id"])):
+        abort(404)
+    if not request.form.get("age18"):
+        flash(_("Veuillez confirmer que vous avez 18 ans ou plus."), "error")
+        return redirect(url_for("me.profile", uid=uid))
+    try:
+        album_svc.buy(g.user, o)
+        flash(_("Album débloqué."), "ok")
+    except wallet.InsufficientFunds:
+        flash(_("AfroCoins insuffisants."), "error")
+        return redirect("/wallet")
+    except ValueError as e:
+        flash(_(str(e)), "error")
+    return redirect(url_for("me.profile", uid=uid))
+
+
+@bp.route("/me/album/price", methods=["POST"])
+@login_required
+def album_price():
+    try:
+        price = max(0, int(request.form.get("price") or 0))
+    except ValueError:
+        price = 0
+    if price:
+        ok, why = album_svc.can_sell(g.user)
+        lo, hi = album_svc.price_bounds()
+        if not ok:
+            flash(_(why), "error")
+            return redirect(url_for("me.album_manage"))
+        price = min(max(price, lo), hi)
+    ex("UPDATE users SET album_price=? WHERE id=?", (price, g.user["id"]))
+    flash(_("Prix de l'album enregistré.") if price else _("Album accessible uniquement sur autorisation."), "ok")
+    return redirect(url_for("me.album_manage"))
+
+
 @bp.route("/me/album", methods=["GET", "POST"])
 @login_required
 def album_manage():
     if request.method == "POST":
         ex("UPDATE album_access SET status=? WHERE owner_id=? AND viewer_id=?", ("granted" if request.form.get("act") == "grant" else "denied", g.user["id"], request.form.get("viewer", type=int)))
     rows = q("SELECT a.*, u.display_name FROM album_access a JOIN users u ON u.id=a.viewer_id WHERE a.owner_id=?", (g.user["id"],))
-    return render_template("me/album.html", rows=rows)
+    ok, why = album_svc.can_sell(g.user)
+    return render_template("me/album.html", rows=rows, can_sell=ok, why=why, bounds=album_svc.price_bounds(), n_ok=album_svc.approved_count(g.user["id"]), coin=wallet.coin_value_xaf(),
+                           share=int(float(setting("album.creator_share", 0.7)) * 100), sold=val("SELECT COUNT(*) FROM album_purchases WHERE owner_id=?", (g.user["id"],)))
 
 
 # --------------------------------------------------------------- vérifications
@@ -462,8 +504,8 @@ def referral():
             ex("UPDATE promo_codes SET uses=uses+1 WHERE code=?", (code,))
             wallet.grant_promo(u["id"], p["coins"], "promo", 0, f"promo:{code}:{u['id']}", code)
             flash(_("{n} AfroCoins promotionnels ajoutés.", n=p["coins"]), "ok")
-    refs = q("SELECT r.*, x.display_name, x.phone_verified, x.photo_verified FROM referrals r JOIN users x ON x.id=r.referred_id WHERE r.referrer_id=? ORDER BY r.id DESC", (u["id"],))
-    return render_template("me/referral.html", refs=refs, link=__import__("afrodate.services.shortlinks", fromlist=["x"]).shorten(f"{current_app.config['BASE_URL']}/register?ref={u['referral_code']}"))
+    from ..services import referral as referral_svc
+    return render_template("me/referral.html", d=referral_svc.dashboard(u["id"]), link=__import__("afrodate.services.shortlinks", fromlist=["x"]).shorten(f"{current_app.config['BASE_URL']}/register?ref={u['referral_code']}"))
 
 
 def reward_referrals(uid):

@@ -111,6 +111,11 @@ def settle(pid, status, provider_ref=None, raw=None):
     if status == "success" and p["purpose"] == "coins":
         from .notify import send
         send(p["user_id"], "recharge_ok", name=p["coins"], link="/wallet")
+        try:
+            from . import referral
+            referral.on_payment_success(p)
+        except Exception:  # la commission ne doit jamais bloquer une recharge
+            pass
     return dict(p)
 
 
@@ -132,6 +137,11 @@ def refund(pid, admin_id):
                 wallet.credit(p["user_id"], "cash_available", -cash, "refund", pid, f"refund:{pid}:cash-", db=db)
                 wallet.credit(p["user_id"], "cash_blocked", cash, "refund", pid, f"refund:{pid}:cash+", db=db)
         db.execute("UPDATE payments SET status='refunded', updated_at=? WHERE id=?", (now(), pid))
+    try:
+        from . import referral
+        referral.on_refund(pid)
+    except Exception:
+        pass
     audit(admin_id, "payment.refund", pid, f"coins repris={take}")
     return take
 

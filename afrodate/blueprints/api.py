@@ -422,6 +422,31 @@ def d_limits_set(a):  # SENSIBLE : change les plafonds / désactive les règles
     return tiers.status()
 
 
+def d_referral_stats(a):
+    from ..services import referral
+    return referral.stats()
+
+
+def d_set_referral(a):  # SENSIBLE : taux/durée/plafond de commission
+    from ..db import set_setting
+    for k, key in (("commission_pct", "referral.commission_pct"), ("months", "referral.months"), ("hold_days", "referral.hold_days"), ("monthly_cap_xaf", "referral.monthly_cap_xaf")):
+        if a.get(k) is not None:
+            set_setting(key, str(max(0, float(a[k])) if k == "commission_pct" else max(0, int(a[k]))))
+    from ..services import referral
+    return referral.stats()
+
+
+def d_album_stats(a):
+    from ..services import album
+    return album.stats()
+
+
+def d_album_revoke(a):  # SENSIBLE : retire l'accès d'un visiteur à un album (abus)
+    from ..services import album
+    album.revoke(int(a["owner_id"]), int(a["viewer_id"]))
+    return {"ok": True}
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
     "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
@@ -449,6 +474,10 @@ TOOLS = {
     "set_premium_feature": ("SENSIBLE : modifie une fonctionnalité premium (price_xaf, mode threshold/always/free, enabled, vip_included). Exige scope admin:write et confirm=true.", S({"code": {"type": "string"}, "price_xaf": {"type": "integer"}, "mode": {"type": "string"}, "enabled": {"type": "boolean"}, "vip_included": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("code", "confirm")), d_premium_feature, "admin:write", True),
     "limits_status": ("Paliers de confiance : règles actives, plafonds par jour (sans photo / non vérifié), nombre de membres sans photo et vérifiés.", S({}), d_limits_status, "read", False),
     "set_limits": ("SENSIBLE : change les plafonds (convos_nophoto, convos_unverified, likes_nophoto, likes_unverified, discover_nophoto, discover_unverified ; 0 = illimité) ou désactive les règles (enabled=false). Exige admin:write et confirm=true.", S({"enabled": {"type": "boolean"}, "convos_nophoto": {"type": "integer"}, "convos_unverified": {"type": "integer"}, "likes_nophoto": {"type": "integer"}, "likes_unverified": {"type": "integer"}, "discover_nophoto": {"type": "integer"}, "discover_unverified": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_limits_set, "admin:write", True),
+    "referral_stats": ("Parrainage : nombre de parrains/filleuls, commissions versées et en attente, top parrains.", S({}), d_referral_stats, "read", False),
+    "set_referral": ("SENSIBLE : règle la commission de parrainage (commission_pct, months, hold_days, monthly_cap_xaf). admin:write + confirm=true.", S({"commission_pct": {"type": "number"}, "months": {"type": "integer"}, "hold_days": {"type": "integer"}, "monthly_cap_xaf": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_set_referral, "admin:write", True),
+    "album_stats": ("Albums privés payants : albums en vente, accès débloqués, AfroCoins dépensés.", S({}), d_album_stats, "read", False),
+    "album_revoke_access": ("SENSIBLE : retire l'accès d'un visiteur à l'album d'un membre (signalement/abus). admin:write + confirm=true.", S({"owner_id": {"type": "integer"}, "viewer_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("owner_id", "viewer_id", "confirm")), d_album_revoke, "admin:write", True),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),

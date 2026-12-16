@@ -33,9 +33,41 @@ def private(token):
     name = d["f"]
     if ".." in name or name.startswith("/"):
         abort(403)
+    owner = q1("SELECT user_id FROM photos WHERE file=? AND private=1", (name,))
+    if owner and owner["user_id"] != g.user["id"]:  # visiteur : filigrane à son nom sur chaque photo (dissuade les fuites)
+        wm = _watermarked(os.path.join(current_app.config["UPLOAD_DIR"], "private", name), f"AfroDate · {g.user['display_name']} · #{g.user['id']}")
+        if wm:
+            r = current_app.response_class(wm, mimetype="image/jpeg")
+            r.headers["Cache-Control"] = "private, no-store"
+            r.headers["Content-Disposition"] = "inline"
+            return r
     r = send_from_directory(os.path.join(current_app.config["UPLOAD_DIR"], "private"), name, max_age=0)
     r.headers["Cache-Control"] = "private, no-store"
     return r
+
+
+def _watermarked(path, text):
+    try:
+        import io
+        from PIL import Image, ImageDraw, ImageFont
+        im = Image.open(path).convert("RGBA")
+        lay = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        size = max(14, im.size[0] // 22)
+        try:
+            font = ImageFont.load_default(size=size)
+        except TypeError:
+            font = ImageFont.load_default()
+        step = size * 4
+        for y in range(-im.size[1], im.size[1] * 2, step):
+            d.text((im.size[0] // 8 + (y // step % 2) * size * 3, y // 2 + im.size[1] // 4), text, fill=(255, 255, 255, 70), font=font)
+        lay = lay.rotate(25, resample=Image.BICUBIC)
+        out = Image.alpha_composite(im, lay).convert("RGB")
+        buf = io.BytesIO()
+        out.save(buf, "JPEG", quality=82)
+        return buf.getvalue()
+    except Exception:
+        return None
 
 
 @bp.route("/media/pending/<int:pid>")
