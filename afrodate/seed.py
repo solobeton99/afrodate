@@ -166,8 +166,9 @@ def seed_reference():
         if not q1("SELECT 1 FROM campaigns WHERE utm_campaign=?", (utm,)):
             ex("""INSERT INTO campaigns(name,owner_type,title,body,url,placements,countries,langs,freq_cap,weight,active,status,utm_campaign,created_at)
                   VALUES(?,'admin',?,?,'https://afroly.org',?,'','',3,1,1,'approved',?,?)""", (name, title, body, PLACEMENTS, utm, now()))
+    ex("INSERT OR IGNORE INTO premium_features(code,label,price_xaf,mode,vip_included,enabled) VALUES('astro_full','Compatibilité astrale détaillée',500,'threshold',1,1)")
     defaults = {
-        "site.name": "AfroDate", "site.slogan": "L'amour sans frontières.",
+        "premium.threshold": "1000", "premium.force": "auto", "site.name": "AfroDate", "site.slogan": "L'amour sans frontières.",
         "legal.company": "NexaServe Ltd", "legal.company_no": "16706560", "legal.address": "66 Bastable Avenue, IG11 0LF, Londres",
         "legal.contact_email": "", "payments.mode": "sandbox", "payments.live_enabled": "0",
         "cash.coin_value_xaf": "5", "cash.creator_share": "0.5", "cash.hold_days": "7",

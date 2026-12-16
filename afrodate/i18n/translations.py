@@ -1064,3 +1064,20 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _VIS.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _VIS.items() if _k not in TR["pt-BR"]})
+
+_ZOD = {
+    "Bélier": ("Aries", "Áries", "Aries", "الحمل", "Mapacha"), "Taureau": ("Taurus", "Touro", "Tauro", "الثور", "Fahali"), "Gémeaux": ("Gemini", "Gêmeos", "Géminis", "الجوزاء", "Mapacha pacha"),
+    "Cancer": ("Cancer", "Câncer", "Cáncer", "السرطان", "Kaa"), "Lion": ("Leo", "Leão", "Leo", "الأسد", "Simba"), "Vierge": ("Virgo", "Virgem", "Virgo", "العذراء", "Bikira"),
+    "Balance": ("Libra", "Libra", "Libra", "الميزان", "Mizani"), "Scorpion": ("Scorpio", "Escorpião", "Escorpio", "العقرب", "Nge"), "Sagittaire": ("Sagittarius", "Sagitário", "Sagitario", "القوس", "Mshale"),
+    "Capricorne": ("Capricorn", "Capricórnio", "Capricornio", "الجدي", "Mbuzi"), "Verseau": ("Aquarius", "Aquário", "Acuario", "الدلو", "Ndoo"), "Poissons": ("Pisces", "Peixes", "Piscis", "الحوت", "Samaki"),
+    "Compatibilité astrale": ("Astral compatibility", "Compatibilidade astral", "Compatibilidad astral", "التوافق الفلكي", "Utangamano wa nyota"),
+    "Fonctionnalité débloquée.": ("Feature unlocked.", "Funcionalidade desbloqueada.", "Función desbloqueada.", "تم فتح الميزة.", "Kipengele kimefunguliwa."),
+    "Compatibilité astrale avec": ("Astral compatibility with", "Compatibilidade astral com", "Compatibilidad astral con", "التوافق الفلكي مع", "Utangamano wa nyota na"),
+    "un seul paiement, accès définitif pour cette personne.": ("one payment, permanent access for this person.", "um único pagamento, acesso definitivo para esta pessoa.", "un solo pago, acceso definitivo para esta persona.", "دفعة واحدة، وصول دائم لهذا الشخص.", "malipo moja, ufikiaji wa kudumu kwa mtu huyu."),
+    "Débloquer": ("Unlock", "Desbloquear", "Desbloquear", "فتح", "Fungua"), "Les membres Premium actifs l'ont inclus.": ("Active Premium members have it included.", "Os membros Premium ativos têm incluído.", "Los miembros Premium activos lo tienen incluido.", "الأعضاء المميزون النشطون لديهم ذلك مشمولًا.", "Wanachama Premium hai wanayo bila malipo."),
+    "Voir les offres Premium": ("See Premium offers", "Ver ofertas Premium", "Ver ofertas Premium", "عرض عروض بريميوم", "Tazama ofa za Premium"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _ZOD.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _ZOD.items() if _k not in TR["pt-BR"]})

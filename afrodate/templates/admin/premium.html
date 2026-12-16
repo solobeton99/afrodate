@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}<h2>⭐ Fonctionnalités premium</h2>
+<p class="muted small">Tout est gratuit tant que le site n'a pas atteint le seuil de membres <b>réels</b> actifs (comptes démo/fictifs et suspendus exclus). Une fois le seuil atteint, l'activation est définitive ; vous pouvez aussi la forcer à tout moment.</p>
+<div class="card mb"><div class="row" style="gap:20px;align-items:center;flex-wrap:wrap">
+<div class="stat">{{ st.users }} / {{ st.threshold }}</div><div>membres réels<br><span class="small muted">encore {{ st.remaining }} avant l'activation automatique</span></div>
+<div><span class="pill {{ 'bad' if st.active else 'ok' }}">{{ 'PAYANT actif' if st.active else 'Tout est gratuit' }}</span>{% if st.activated_at %}<div class="small muted">atteint le {{ st.activated_at[:10] }}</div>{% endif %}</div></div>
+<div style="background:#f6eaee;border-radius:8px;height:10px;margin:12px 0"><div style="width:{{ [100, (100*st.users/st.threshold)|int]|min }}%;background:#f51b68;height:10px;border-radius:8px"></div></div>
+<form method="post">{{ hidden() }}
+<label>Seuil de membres réels</label><input type="number" name="threshold" min="1" value="{{ st.threshold }}">
+<label>Mode</label><select name="force"><option value="auto" {{ 'selected' if st.force=='auto' }}>Automatique (actif dès le seuil)</option><option value="on" {{ 'selected' if st.force=='on' }}>Forcer ACTIF (payant maintenant)</option><option value="off" {{ 'selected' if st.force=='off' }}>Forcer INACTIF (tout gratuit)</option></select>
+<label class="small"><input type="checkbox" name="reset" value="1" style="width:auto"> Remettre à zéro l'activation automatique (repart du compteur)</label>
+<button class="btn mt">Enregistrer</button></form></div>
+<h3>Fonctionnalités et prix</h3><div class="card tablewrap"><table><tr><th>Code</th><th>Nom</th><th>Prix</th><th>Mode</th><th>Premium inclus</th><th>Actif</th></tr>
+{% for f in feats %}<tr><td>{{ f['code'] }}</td><td>{{ f['label'] }}</td><td>{{ f['price_xaf'] }} FCFA ≈ {{ coins_for(f['price_xaf']) }} AfroCoins</td><td>{{ modes.get(f['mode'], f['mode']) }}</td><td>{{ 'oui' if f['vip_included'] else 'non' }}</td><td>{{ 'oui' if f['enabled'] else 'non' }}</td></tr>{% endfor %}</table>
+<p class="small muted">1 AfroCoin = {{ coin }} FCFA. Modifier un prix ou un mode : <a href="/admin/m/premium_features">éditeur des fonctionnalités premium</a> (modes : <code>threshold</code> = gratuit jusqu'au seuil, <code>always</code> = toujours payant, <code>free</code> = toujours gratuit).</p></div>{% endblock %}

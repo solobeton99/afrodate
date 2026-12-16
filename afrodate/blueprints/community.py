@@ -11,6 +11,7 @@ import segno
 from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 from PIL import Image, ImageDraw, ImageFont
 
+from ..services import astro, features
 from ..services import profile_share
 from ..db import audit, ex, flag, now, q, q1, setting, setting_int, val
 from ..i18n import CODES, _
@@ -193,19 +194,7 @@ SIGNS = [((1, 20), "Verseau", "air"), ((2, 19), "Poissons", "eau"), ((3, 21), "B
 DISCLAIMER = "Divertissement : l'astrologie et la numérologie ne sont pas des prédictions scientifiquement établies."
 
 
-def sign_of(bd):
-    try:
-        d = datetime.strptime(bd, "%Y-%m-%d")
-    except (TypeError, ValueError):
-        return None
-    names = [("Capricorne", "terre", (12, 22), (1, 19)), ("Verseau", "air", (1, 20), (2, 18)), ("Poissons", "eau", (2, 19), (3, 20)), ("Bélier", "feu", (3, 21), (4, 19)),
-             ("Taureau", "terre", (4, 20), (5, 20)), ("Gémeaux", "air", (5, 21), (6, 20)), ("Cancer", "eau", (6, 21), (7, 22)), ("Lion", "feu", (7, 23), (8, 22)),
-             ("Vierge", "terre", (8, 23), (9, 22)), ("Balance", "air", (9, 23), (10, 22)), ("Scorpion", "eau", (10, 23), (11, 21)), ("Sagittaire", "feu", (11, 22), (12, 21))]
-    md = (d.month, d.day)
-    for n, el, a, b in names:
-        if a <= b and a <= md <= b or a > b and (md >= a or md <= b):
-            return n, el
-    return None
+sign_of = astro.sign_of
 
 
 def life_path(bd):
@@ -265,8 +254,27 @@ def astro_compat(uid):
     a, b = sign_of(g.user["birthdate"]), sign_of(o["birthdate"])
     if not a or not b:
         abort(404)
+    ent = features.entitlement(g.user, "astro_full", uid)
+    if ent["state"] == "locked":  # uniquement une fois le seuil de membres atteint (ou fonctionnalité « toujours payante »)
+        return render_template("community/unlock.html", o=o, ent=ent, code="astro_full", back=request.path)
     key = tuple(sorted((a[1], b[1])))
     return render_template("community/astro_compat.html", o=o, a=a, b=b, score=ELEM_COMPAT.get(key, 60), disclaimer=DISCLAIMER, codex=setting("codexastral.url", "https://codexastral.com"))
+
+
+@bp.route("/features/<code>/unlock/<int:target>", methods=["POST"])
+@login_required
+def feature_unlock(code, target):
+    from ..services.wallet import InsufficientFunds
+    if not features.get(code):
+        abort(404)
+    try:
+        features.unlock(g.user, code, target)
+        flash(_("Fonctionnalité débloquée."), "ok")
+    except InsufficientFunds:
+        flash(_("AfroCoins insuffisants."), "error")
+        return redirect("/wallet")
+    nxt = request.form.get("next") or "/me"
+    return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/me")
 
 
 # ------------------------------------------------------------------ IA

@@ -6,6 +6,8 @@
 <a class="btn sm {{ '' if days==30 else 'alt' }}" href="/me/visitors?days=30">{{ _("30 jours") }} ({{ n30 }})</a>
 {% if new %}<span class="pill ok">{{ new }} {{ _("nouveau(x) depuis votre dernière visite") }}</span>{% endif %}</div>
 {% if not rows %}<div class="empty">{{ _("Pas encore de visiteurs.") }}</div>{% endif %}
-<div class="grid g4">{% for u in rows %}<div>{{ pcard(u) }}<div class="small muted center" style="margin-top:4px">{% if not seen or u['at'] > seen %}<span class="pill ok">{{ _("Nouveau") }}</span> {% endif %}{{ ago(u['at']) }}{% if u['n'] > 1 %} · {{ u['n'] }} {{ _("visites") }}{% endif %}</div></div>{% endfor %}</div>
+<div class="grid g4">{% for u in rows %}{% set z = zodiac(u['birthdate']) %}<div>{{ pcard(u) }}
+<div class="small center" style="margin-top:4px">{% if z %}<b>{{ z[0] }} {{ _(z[1]) }}</b>{% endif %}{% if z and me and zodiac(me['birthdate']) %} · <a href="/play/compat/{{ u['id'] }}">✨ {{ _("Compatibilité astrale") }}</a>{% endif %}</div>
+<div class="small muted center">{% if not seen or u['at'] > seen %}<span class="pill ok">{{ _("Nouveau") }}</span> {% endif %}{{ ago(u['at']) }}{% if u['n'] > 1 %} · {{ u['n'] }} {{ _("visites") }}{% endif %}</div></div>{% endfor %}</div>
 {% if pages > 1 %}<div class="row mt" style="gap:8px;justify-content:center">{% if page > 1 %}<a class="btn sm alt" href="/me/visitors?days={{ days }}&page={{ page - 1 }}">← {{ _("Précédent") }}</a>{% endif %}<span class="muted small">{{ page }} / {{ pages }}</span>{% if page < pages %}<a class="btn sm alt" href="/me/visitors?days={{ days }}&page={{ page + 1 }}">{{ _("Suivant") }} →</a>{% endif %}</div>{% endif %}
 </div>{% endblock %}

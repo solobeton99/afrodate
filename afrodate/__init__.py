@@ -198,7 +198,7 @@ def _hooks(app):
                     me=g.get("user"), on_phone=bool(__import__("re").search(r"mobi|android|iphone|ipad", (request.headers.get("User-Agent") or "").lower())), asset_v=_ASSET_V, is_vip=bool(g.get("user") and g.user["premium_tier"] and g.user["premium_until"] and g.user["premium_until"] > now()), unread_msg=unread_msg, nav_matches=nav_matches, unread_notif=unread_notif, setting=setting, flag=flag,
                     has_perm=has_perm, ad_slot=_ad_slot, money=money, age_of=_age, fmt=fmt_num, site_name=setting("site.name", "AfroDate"),
                     base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, qs_with=_qs_with, online=_online, boosted=_boosted, ustyle=_ustyle,
-                    countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
+                    zodiac=_zodiac, countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
 
     @app.template_filter("dt")
     def _dt(s):
@@ -228,6 +228,11 @@ def _hooks(app):
     @app.template_filter("csvlist")
     def _csvlist(s):
         return [x.strip() for x in (s or "").split(",") if x.strip()]
+
+
+def _zodiac(bd):
+    from .services.astro import zodiac
+    return zodiac(bd)
 
 
 def _is_bot(ua):

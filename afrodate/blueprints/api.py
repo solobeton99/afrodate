@@ -372,6 +372,38 @@ def d_visits_stats(a):
     return visits.stats()
 
 
+def d_premium_status(a):
+    from ..services import features
+    return dict(features.status(), features=[dict(code=r["code"], label=r["label"], price_xaf=r["price_xaf"], coins=features.coins_for(r["price_xaf"]), mode=r["mode"], vip_included=bool(r["vip_included"]), enabled=bool(r["enabled"])) for r in q("SELECT * FROM premium_features ORDER BY code")])
+
+
+def d_premium_set(a):  # SENSIBLE : change quand les fonctionnalités deviennent payantes
+    from ..db import set_setting
+    if a.get("force") is not None:
+        if a["force"] not in ("auto", "on", "off"):
+            raise ValueError("force : auto, on ou off")
+        set_setting("premium.force", a["force"])
+    if a.get("threshold") is not None:
+        set_setting("premium.threshold", str(max(1, int(a["threshold"]))))
+    return d_premium_status({})
+
+
+def d_premium_feature(a):  # SENSIBLE : prix / mode d'une fonctionnalité
+    from ..services import features
+    code = str(a["code"])
+    if not features.get(code):
+        raise ValueError("fonctionnalité inconnue")
+    if a.get("mode") is not None and a["mode"] not in features.MODES:
+        raise ValueError("mode : " + ", ".join(features.MODES))
+    for col, key in (("price_xaf", "price_xaf"), ("mode", "mode")):
+        if a.get(key) is not None:
+            ex(f"UPDATE premium_features SET {col}=? WHERE code=?", (int(a[key]) if col == "price_xaf" else a[key], code))
+    for col in ("enabled", "vip_included"):
+        if a.get(col) is not None:
+            ex(f"UPDATE premium_features SET {col}=? WHERE code=?", (1 if a[col] else 0, code))
+    return d_premium_status({})
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
     "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
@@ -394,6 +426,9 @@ TOOLS = {
     "cancel_fb_poster": ("Annule la programmation d'un poster (retour en brouillon).", S({"poster_id": {"type": "integer"}}, ("poster_id",)), d_poster_cancel, "write", False),
     "web_stats": ("Statistiques web complètes : KPI (visiteurs, pages vues, nouveaux, rebond, inscriptions, conversion) avec variation vs période précédente, tendance, pays, sources/réseaux sociaux/campagnes, heures, pages, appareils, langues, entonnoir. Params : days (1/7/30/90), country (code ISO), source, tz (décalage heures).", S({"days": {"type": "integer"}, "country": {"type": "string"}, "source": {"type": "string"}, "tz": {"type": "integer"}}), d_web_stats, "read", False),
     "profile_visits_stats": ("Visites de profils entre membres : totaux 7/30 jours, membres qui se cachent, notifications envoyées. Chiffres globaux uniquement, jamais de noms.", S({}), d_visits_stats, "read", False),
+    "premium_status": ("Fonctionnalités premium : paiements actifs ou non, membres réels / seuil (1000), prix et modes de chaque fonctionnalité.", S({}), d_premium_status, "read", False),
+    "set_premium_switch": ("SENSIBLE : force l'activation des fonctionnalités payantes (force=on/off/auto) ou change le seuil de membres. Exige scope admin:write et confirm=true.", S({"force": {"type": "string"}, "threshold": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_premium_set, "admin:write", True),
+    "set_premium_feature": ("SENSIBLE : modifie une fonctionnalité premium (price_xaf, mode threshold/always/free, enabled, vip_included). Exige scope admin:write et confirm=true.", S({"code": {"type": "string"}, "price_xaf": {"type": "integer"}, "mode": {"type": "string"}, "enabled": {"type": "boolean"}, "vip_included": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("code", "confirm")), d_premium_feature, "admin:write", True),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),

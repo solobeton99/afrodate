@@ -27,6 +27,7 @@ MODELS = {
     "gifts": dict(table="gifts", pk="id", title="Cadeaux virtuels", perm="admin", fields=[("slug", "text"), ("name", "text"), ("descr", "text"), ("emoji", "text"), ("image", "text"), ("animation", "text"), ("price", "int"), ("convertible", "bool"), ("category", "text"), ("active", "bool"), ("avail_from", "text"), ("avail_to", "text"), ("translations", "area"), ("sort", "int")], list=["id", "emoji", "name", "price", "category", "active"]),
     "badges": dict(table="badges", pk="id", title="Badges (créer sans modifier le code)", perm="admin", fields=[("code", "text"), ("category", "text"), ("name", "text"), ("icon", "text"), ("color", "text"), ("price_xaf", "int"), ("duration_days", "int"), ("threshold_xaf", "int"), ("active", "bool"), ("descr", "text"), ("sort", "int")], list=["id", "icon", "name", "category", "price_xaf", "threshold_xaf", "active"]),
     "boosts": dict(table="boost_products", pk="id", title="Boosts et options premium", perm="admin", fields=[("code", "text"), ("name", "text"), ("price_coins", "int"), ("hours", "int"), ("scope", "text"), ("kind", "text"), ("active", "bool")], list=["id", "name", "price_coins", "hours", "scope", "kind", "active"]),
+    "premium_features": dict(table="premium_features", pk="code", title="Fonctionnalités premium (prix)", perm="*", fields=[("code", "text"), ("label", "text"), ("price_xaf", "int"), ("mode", "text"), ("vip_included", "bool"), ("enabled", "bool")], list=["code", "label", "price_xaf", "mode", "vip_included", "enabled"]),
     "ai_features": dict(table="ai_features", pk="code", title="Fonctionnalités IA", perm="admin", fields=[("code", "text"), ("label", "text"), ("model", "text"), ("fallback_model", "text"), ("system_prompt", "area"), ("daily_free", "int"), ("coin_cost", "int"), ("enabled", "bool")], list=["code", "label", "model", "daily_free", "coin_cost", "enabled"]),
     "campaigns": dict(table="campaigns", pk="id", title="Campagnes publicitaires", perm="admin", fields=[("name", "text"), ("title", "text"), ("body", "text"), ("image", "text"), ("url", "text"), ("placements", "text"), ("countries", "text"), ("langs", "text"), ("starts_at", "text"), ("ends_at", "text"), ("freq_cap", "int"), ("weight", "int"), ("active", "bool"), ("status", "text"), ("budget_xaf", "int"), ("utm_campaign", "text")], list=["id", "name", "owner_type", "status", "active", "placements"]),
     "blog": dict(table="blog_posts", pk="id", title="Blog", perm="blog", fields=[("slug", "text"), ("lang", "text"), ("title", "text"), ("meta_descr", "text"), ("body", "area"), ("published", "bool")], list=["id", "slug", "lang", "title", "published"]),
@@ -582,6 +583,28 @@ def analytics():
     return render_template("admin/analytics.html", aud=aud, countries=top("country"), devices=top("device"), browsers=top("browser"), sources=top("source"), utms=top("utm"),
                            daily=daily, eng=eng, ret=ret, camps=camps, af=af, af_country=af_country,
                            online=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_minutes=-5),)))
+
+
+@bp.route("/premium", methods=["GET", "POST"])
+@needs("*")
+def premium():
+    """Interrupteur central des fonctionnalités premium : seuil de membres réels, activation automatique ou forcée."""
+    from ..services import features
+    if request.method == "POST":
+        force = request.form.get("force", "auto")
+        if force not in ("auto", "on", "off"):
+            force = "auto"
+        set_setting("premium.force", force)
+        try:
+            set_setting("premium.threshold", str(max(1, int(request.form.get("threshold") or 1000))))
+        except ValueError:
+            pass
+        if request.form.get("reset") == "1":
+            set_setting("premium.activated_at", "")
+        audit(g.user["id"], "premium.settings", force, request.form.get("threshold", ""))
+        flash("Réglages premium enregistrés.", "ok")
+        return redirect(url_for("admin.premium"))
+    return render_template("admin/premium.html", st=features.status(), feats=q("SELECT * FROM premium_features ORDER BY code"), modes=features.MODES, coin=features.wallet.coin_value_xaf(), coins_for=features.coins_for)
 
 
 @bp.route("/stats")
