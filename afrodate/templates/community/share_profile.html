@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
+{% block content %}<div class="narrow" style="max-width:640px;padding:24px 16px"><h1>📣 {{ _("Publier mon profil sur Facebook") }}</h1>
+<p class="muted small">{{ _("Votre profil sera publié sur la page Facebook d'AfroDate avec votre photo de profil et un lien pour vous rejoindre. Seules les informations ci-dessous sont publiées : jamais de téléphone, d'e-mail ni de WhatsApp. Un modérateur valide avant publication.") }}</p>
+<div class="card mb center"><img src="/media/p/{{ me['main_photo'] }}" alt="" style="max-width:220px;width:100%;border-radius:16px"></div>
+<form method="post" class="card mb">{{ hidden() }}<label>{{ _("Votre message (modifiable)") }}</label><textarea name="body" rows="6" maxlength="500" required>{{ text }}</textarea>
+<label class="chk"><input type="checkbox" name="consent" value="1" required> {{ _("Je consens à la publication de mon profil (prénom, âge, ville, photo et ce message) sur la page Facebook d'AfroDate. Je peux demander son retrait à tout moment.") }}</label>
+<button class="btn mt">{{ _("Envoyer en modération") }}</button></form>
+{% if mine %}<h3>{{ _("Mes publications de profil") }}</h3>{% for a in mine %}<div class="card mb row between"><span class="small">{{ a['created_at']|dt }}</span><span class="pill">{{ a['status'] }}</span>{% if a['status'] == 'published' %}<a class="btn sm ghost" href="/a/{{ a['slug'] }}" target="_blank">{{ _("Voir") }}</a>{% endif %}</div>{% endfor %}{% endif %}
+{% if fb %}<p class="small muted"><a href="{{ fb }}" rel="noopener" target="_blank">{{ _("Voir la page Facebook d'AfroDate") }}</a></p>{% endif %}</div>{% endblock %}

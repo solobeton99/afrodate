@@ -300,7 +300,7 @@ def ai_run(user, feature, prompt, lang_hint=""):
     sysmsg = (f["system_prompt"] or "") + (f" Réponds en {lang_hint}." if lang_hint else "") + " N'usurpe jamais l'identité d'un membre."
     models = [m for m in (f["model"], f["fallback_model"]) if m]
     last = None
-    for m in models or ["openai/gpt-4o-mini"]:
+    for m in models or [setting("ai.default_model", "") or "openai/gpt-4o-mini"]:
         body = json.dumps({"model": m, "messages": [{"role": "system", "content": sysmsg}, {"role": "user", "content": prompt[:3000]}], "max_tokens": 500}).encode()
         req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions", data=body, method="POST",
                                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})

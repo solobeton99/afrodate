@@ -88,6 +88,7 @@ CREATE INDEX IF NOT EXISTS ix_pv ON pageviews(created_at);
 CREATE TABLE IF NOT EXISTS blog_posts(id INTEGER PRIMARY KEY, slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, meta_descr TEXT, published INTEGER DEFAULT 0, created_at TEXT, UNIQUE(slug, lang));
 CREATE TABLE IF NOT EXISTS pages(slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, PRIMARY KEY(slug, lang));
 CREATE TABLE IF NOT EXISTS seo_pages(slug TEXT PRIMARY KEY, kind TEXT, country TEXT, city TEXT, title TEXT, meta_descr TEXT, intro TEXT, body TEXT, active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS short_links(id INTEGER PRIMARY KEY, code TEXT UNIQUE, url TEXT, clicks INTEGER DEFAULT 0, created_by INTEGER, created_at TEXT);
 CREATE TABLE IF NOT EXISTS api_keys(id INTEGER PRIMARY KEY, name TEXT, key_hash TEXT UNIQUE, scopes TEXT, active INTEGER DEFAULT 1, last_used TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS error_log(id INTEGER PRIMARY KEY, path TEXT, error TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS user_items(user_id INTEGER, code TEXT, kind TEXT, expires_at TEXT, PRIMARY KEY(user_id, code));
@@ -198,7 +199,8 @@ MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "a
               ("users", "community", "TEXT"), ("users", "distance_ok", "INTEGER DEFAULT 0"), ("users", "travel_country", "TEXT"),
               ("events", "lang", "TEXT"), ("speed_sessions", "lang", "TEXT"),
               ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER"), ("users", "extra", "LONGTEXT"), ("photos", "is_main", "INTEGER DEFAULT 0"), ("photos", "reason", "TEXT"), ("photos", "decided_at", "TEXT"),
-              ("users", "is_synthetic", "INTEGER DEFAULT 0"), ("users", "sim_campaign", "INTEGER")]
+              ("users", "is_synthetic", "INTEGER DEFAULT 0"), ("users", "sim_campaign", "INTEGER"),
+              ("announcements", "image", "TEXT"), ("announcements", "kind", "TEXT")]
 
 
 def _decl(d):

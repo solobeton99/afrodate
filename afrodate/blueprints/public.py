@@ -122,3 +122,12 @@ def announcement(slug):
     if not a:
         abort(404)
     return render_template("announcement.html", a=a)
+
+
+@bp.route("/s/<code>")
+def short_link(code):
+    r = q1("SELECT * FROM short_links WHERE code=?", (code,))
+    if not r:
+        abort(404)
+    ex("UPDATE short_links SET clicks=COALESCE(clicks,0)+1 WHERE id=?", (r["id"],))
+    return redirect(r["url"], 302)

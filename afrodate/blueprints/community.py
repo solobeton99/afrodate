@@ -355,6 +355,51 @@ def announcements():
     return render_template("community/announcements.html", rows=rows, templates=list(TEMPLATES), base=current_app.config["BASE_URL"])
 
 
+def _profile_text(u):
+    """Texte d'annonce de profil : uniquement des informations publiques déjà saisies par le membre (jamais de contact)."""
+    who = {"man": "Homme", "woman": "Femme"}.get(u["gender"], "Membre")
+    seek = {"man": "un homme", "woman": "une femme", "both": "une belle rencontre"}.get(u["seeking"], "une belle rencontre")
+    age = None
+    try:
+        b = datetime.strptime(u["birthdate"], "%Y-%m-%d").date()
+        t = date.today()
+        age = t.year - b.year - ((t.month, t.day) < (b.month, b.day))
+    except (TypeError, ValueError):
+        pass
+    place = ", ".join(x for x in (u["city"], u["country_res"]) if x)
+    head = f"{who}{', ' + str(age) + ' ans' if age else ''}{(' — ' + place) if place else ''}."
+    line = f"Je cherche {seek}."
+    bio = (u["bio"] or "").strip()
+    bio = re.sub(r"\+?\d[\d\s().-]{7,}", "", bio)[:240]
+    return f"{head} {line}" + (f"\n\n{bio}" if bio else "")
+
+
+@bp.route("/me/share-profile", methods=["GET", "POST"])
+@login_required
+def share_profile():
+    """Le membre publie son profil sur la page Facebook d'AfroDate : consentement explicite, modération, puis publication."""
+    u = g.user
+    if not u["main_photo"]:
+        flash(_("Ajoutez et faites approuver une photo de profil avant de publier votre profil."), "error")
+        return redirect("/me/profile")
+    if request.method == "POST":
+        body = (request.form.get("body") or "").strip()[:500]
+        if not body:
+            flash(_("Le texte est requis."), "error")
+        elif re.search(r"\+?\d[\d\s().-]{7,}", body) or re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", body):
+            flash(_("N'indiquez aucun numéro de téléphone ni e-mail dans une annonce publique."), "error")
+        elif not request.form.get("consent"):
+            flash(_("Consentement explicite requis avant publication."), "error")
+        else:
+            title = f"{u['display_name']} sur AfroDate"[:80]
+            ex("INSERT INTO announcements(user_id,title,body,template,slug,status,consent,image,kind,created_at) VALUES(?,?,?,?,?, 'pending', 1, ?, 'profile', ?)",
+               (u["id"], title, body, "rose", secrets.token_urlsafe(6), u["main_photo"], now()))
+            flash(_("Votre profil est envoyé en modération. Il sera publié sur la page Facebook d'AfroDate après validation."), "ok")
+            return redirect(url_for("community.announcements"))
+    mine = q("SELECT * FROM announcements WHERE user_id=? AND kind='profile' ORDER BY id DESC LIMIT 5", (u["id"],))
+    return render_template("community/share_profile.html", text=_profile_text(u), mine=mine, fb=setting("social.facebook", ""))
+
+
 @bp.route("/announcements/<int:aid>/<act>", methods=["POST"])
 @login_required
 def announcement_act(aid, act):

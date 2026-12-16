@@ -349,8 +349,11 @@ def publish_announcement(aid):
     base, key, path, tpl = setting("publiax.api_url", ""), setting("publiax.api_key", ""), setting("publiax.publish_path", ""), setting("publiax.payload_template", "")
     if not (a and base and key and path and tpl):
         return False
-    link = f"{current_app.config['BASE_URL']}/a/{a['slug']}"
-    body = tpl.replace("{text}", json.dumps(f"{a['title']} — {a['body']}")[1:-1]).replace("{link}", link).replace("{destinations}", setting("publiax.destinations", ""))
+    from ..services import shortlinks
+    link = shortlinks.shorten(f"{current_app.config['BASE_URL']}/a/{a['slug']}", created_by=a["user_id"])
+    image = f"{current_app.config['BASE_URL']}/media/p/{a['image']}" if a["image"] else ""
+    body = (tpl.replace("{text}", json.dumps(f"{a['title']} — {a['body']}")[1:-1]).replace("{link}", link).replace("{image}", image)
+            .replace("{destinations}", setting("publiax.destinations", "")))
     try:
         req = urllib.request.Request(base.rstrip("/") + path, data=body.encode(), method="POST", headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
         urllib.request.urlopen(req, timeout=20).read()
@@ -632,6 +635,86 @@ def apikeys():
             ex("INSERT INTO api_keys(name,key_hash,scopes,created_at) VALUES(?,?,?,?)", ((request.form.get("name") or "clé")[:40], sha(newkey), scopes, now()))
             audit(g.user["id"], "apikey.create", request.form.get("name"), scopes)
     return render_template("admin/apikeys.html", rows=q("SELECT * FROM api_keys ORDER BY id DESC"), newkey=newkey)
+
+
+INTEG_KEYS = [
+    ("publiax.api_url", "URL de l'API Publiax", "https://…"), ("publiax.api_key", "Clé API Publiax", ""), ("publiax.publish_path", "Chemin de publication", "/…"),
+    ("publiax.payload_template", "Gabarit JSON de publication", '{"text":"{text}\\n{link}","media":["{image}"],"destinations":{destinations}}'), ("publiax.destinations", "Destinations (ex. Facebook AfroDate)", '["…"]'),
+    ("ai.openrouter_key", "Clé OpenRouter (IA)", ""), ("ai.default_model", "Modèle IA par défaut", "openai/gpt-4o-mini"), ("ai.monthly_budget_usd", "Budget IA mensuel (USD, 0 = illimité)", "0"),
+    ("shortlink.enabled", "Liens courts actifs (1/0)", "1"), ("shortlink.base", "Domaine des liens courts (vide = domaine du site)", "https://afrodate.org"),
+]
+INTEG_SECRET = {"publiax.api_key", "ai.openrouter_key"}
+
+
+@bp.route("/integrations", methods=["GET", "POST"])
+@needs("*")
+def integrations():
+    """Page unique : Publiax (réseaux sociaux), IA (OpenRouter) et liens courts."""
+    if request.method == "POST":
+        act = request.form.get("act", "save")
+        if act == "save":
+            for k, _l, _p in INTEG_KEYS:
+                if k not in request.form:
+                    continue
+                v = request.form[k].strip()
+                if k in INTEG_SECRET:
+                    if v:
+                        set_setting(k, v, secret=True)
+                else:
+                    set_setting(k, v)
+            audit(g.user["id"], "integrations.update", "", ",".join(k for k, _l, _p in INTEG_KEYS if k in request.form and k not in INTEG_SECRET))
+            flash("Intégrations enregistrées.", "ok")
+        elif act == "short_new":
+            from ..services import shortlinks
+            try:
+                flash("Lien créé : " + shortlinks.shorten((request.form.get("url") or "").strip(), g.user["id"], request.form.get("code")), "ok")
+            except ValueError as e:
+                flash(str(e), "error")
+        elif act == "short_del":
+            ex("DELETE FROM short_links WHERE id=?", (request.form.get("id", type=int),))
+        return redirect(url_for("admin.integrations") + ("#" + request.form["anchor"] if request.form.get("anchor") else ""))
+    vals = {k: ("" if k in INTEG_SECRET else setting(k, "")) for k, _l, _p in INTEG_KEYS}
+    has_secret = {k: bool(q1("SELECT v FROM settings WHERE k=? AND v IS NOT NULL AND v!=''", (k,))) for k in INTEG_SECRET}
+    ai_set = bool(has_secret["ai.openrouter_key"] or current_app.config.get("OPENROUTER_API_KEY"))
+    return render_template("admin/integrations.html", keys=INTEG_KEYS, secrets=INTEG_SECRET, vals=vals, has_secret=has_secret, ai_set=ai_set,
+                           links=q("SELECT * FROM short_links ORDER BY id DESC LIMIT 100"), base=current_app.config["BASE_URL"])
+
+
+@bp.route("/integrations/test/<what>", methods=["POST"])
+@needs("*")
+def integrations_test(what):
+    """Tests sans effet de bord : aucune publication, aucun message envoyé."""
+    import urllib.error
+    import urllib.request
+    try:
+        if what == "publiax":
+            base, key = setting("publiax.api_url", ""), setting("publiax.api_key", "")
+            if not (base and key):
+                raise ValueError("URL et clé Publiax à renseigner.")
+            req = urllib.request.Request(base, headers={"Authorization": "Bearer " + key})
+            try:
+                code = urllib.request.urlopen(req, timeout=15).status
+            except urllib.error.HTTPError as e:
+                code = e.code
+            ok = code < 500 and code not in (401, 403)
+            flash(f"Publiax : réponse HTTP {code} — " + ("serveur joignable, clé acceptée." if ok else "clé refusée ou serveur en erreur."), "ok" if ok else "error")
+        elif what == "ai":
+            key = setting("ai.openrouter_key", "") or current_app.config.get("OPENROUTER_API_KEY", "")
+            if not key:
+                raise ValueError("Clé OpenRouter à renseigner.")
+            body = json.dumps({"model": setting("ai.default_model", "") or "openai/gpt-4o-mini", "messages": [{"role": "user", "content": "Réponds OK."}], "max_tokens": 5}).encode()
+            req = urllib.request.Request("https://openrouter.ai/api/v1/chat/completions", data=body, method="POST", headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                json.loads(r.read().decode())
+            flash("IA : OpenRouter répond correctement.", "ok")
+        else:
+            abort(404)
+    except ValueError as e:
+        flash(str(e), "error")
+    except Exception as e:  # noqa
+        flash(f"Test {what} échoué : {str(e)[:160]}", "error")
+    audit(g.user["id"], "integrations.test", what)
+    return redirect(url_for("admin.integrations"))
 
 
 @bp.route("/audit")
