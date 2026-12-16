@@ -86,6 +86,7 @@ CREATE TABLE IF NOT EXISTS ai_usage(id INTEGER PRIMARY KEY, user_id INTEGER, fea
 CREATE TABLE IF NOT EXISTS audit_log(id INTEGER PRIMARY KEY, actor_id INTEGER, action TEXT, target TEXT, detail TEXT, ip TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS pageviews(id INTEGER PRIMARY KEY, path TEXT, vid TEXT, user_id INTEGER, country TEXT, device TEXT, browser TEXT, source TEXT, utm TEXT, created_at TEXT);
 CREATE INDEX IF NOT EXISTS ix_pv ON pageviews(created_at);
+CREATE INDEX IF NOT EXISTS ix_pv_vid ON pageviews(vid);
 CREATE TABLE IF NOT EXISTS blog_posts(id INTEGER PRIMARY KEY, slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, meta_descr TEXT, published INTEGER DEFAULT 0, created_at TEXT, UNIQUE(slug, lang));
 CREATE TABLE IF NOT EXISTS pages(slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, PRIMARY KEY(slug, lang));
 CREATE TABLE IF NOT EXISTS seo_pages(slug TEXT PRIMARY KEY, kind TEXT, country TEXT, city TEXT, title TEXT, meta_descr TEXT, intro TEXT, body TEXT, active INTEGER DEFAULT 1);
@@ -194,7 +195,8 @@ def lock_user(db, uid):
         db.execute("SELECT id FROM users WHERE id=? FOR UPDATE", (uid,))
 
 
-MIGRATIONS = [("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "accepted", "INTEGER DEFAULT 0"), ("events", "invite_only", "INTEGER DEFAULT 0"),
+MIGRATIONS = [("pageviews", "lang", "TEXT"), ("pageviews", "os", "TEXT"), ("pageviews", "ref_url", "TEXT"), ("pageviews", "utmm", "TEXT"),
+              ("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "accepted", "INTEGER DEFAULT 0"), ("events", "invite_only", "INTEGER DEFAULT 0"),
               ("users", "photo_hash", "TEXT"), ("users", "profile_color", "TEXT"), ("users", "last_login_ip", "TEXT"), ("verifications", "file3", "TEXT"), ("verifications", "challenge", "TEXT"), ("verifications", "auto_note", "TEXT"),
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0"),
               ("users", "community", "TEXT"), ("users", "distance_ok", "INTEGER DEFAULT 0"), ("users", "travel_country", "TEXT"),

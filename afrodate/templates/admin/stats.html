@@ -1,0 +1,80 @@
+{% extends "admin/base.html" %}{% block admin %}
+<style>
+.sx .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.sx .kpi{background:#fff;border:1px solid #f0dfe4;border-radius:14px;padding:12px 14px}
+.sx .kpi b{display:block;font-size:1.7rem;line-height:1.15;color:#43091f}.sx .kpi span{font-size:.8rem;color:#8a6f78}
+.sx .up{color:#12805c;font-size:.78rem;font-weight:700}.sx .dn{color:#c0392b;font-size:.78rem;font-weight:700}
+.sx .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:12px}
+.sx .box{background:#fff;border:1px solid #f0dfe4;border-radius:14px;padding:14px;overflow:hidden}.sx .box h3{margin:0 0 8px;font-size:1rem}
+.sx .legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px;font-size:.82rem}.sx .lg i,.sx .lgi i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.sx .donutrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.sx .lgi{font-size:.85rem;margin:3px 0}
+.sx .hb{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:8px;align-items:center;margin:6px 0;font-size:.86rem}
+.sx .hbt{background:#f6eaee;border-radius:6px;height:12px}.sx .hbf{height:12px;border-radius:6px}.sx .hbv{white-space:nowrap;font-weight:700}.sx .hbl a{color:inherit;text-decoration:none}.sx .hbl a:hover{color:#f51b68}
+.sx table{width:100%;border-collapse:collapse;font-size:.86rem}.sx th{text-align:left;color:#8a6f78;font-weight:600;padding:6px 4px;border-bottom:1px solid #f0dfe4}.sx td{padding:6px 4px;border-bottom:1px solid #f8eef1}.sx td.r,.sx th.r{text-align:right}
+.sx .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sx .filters a{padding:6px 12px;border-radius:99px;border:1px solid #e9d9de;background:#fff;color:#43091f;text-decoration:none;font-size:.85rem}.sx .filters a.on{background:#f51b68;color:#fff;border-color:#f51b68}
+.sx .sc{overflow-x:auto}.sx .sc svg{min-width:620px}
+.sx .chip{display:inline-flex;gap:6px;align-items:center;background:#fde7ef;border-radius:99px;padding:4px 10px;font-size:.82rem}
+</style>
+<div class="sx">
+<h2>📊 Statistiques web</h2>
+<p class="muted small">Visiteurs anonymes réels, robots exclus. Aucune adresse IP n'est enregistrée (pays, appareil, source seulement). Heures affichées en UTC{{ '%+d' % o.tz if o.tz else '' }}. Période : {{ o.period.start }} → {{ o.period.end }}.</p>
+<div class="filters">
+{% for d, l in [(1,'24 h'),(7,'7 jours'),(30,'30 jours'),(90,'90 jours')] %}<a class="{{ 'on' if o.days==d }}" href="?days={{ d }}{{ '&country=' ~ o.country if o.country }}{{ '&source=' ~ o.source if o.source }}&tz={{ o.tz }}">{{ l }}</a>{% endfor %}
+{% if o.country %}<span class="chip">{{ webstats.flag(o.country) }} {{ webstats.country_name(o.country) }} <a href="?days={{ o.days }}">✕</a></span>{% endif %}
+{% if o.source %}<span class="chip">Source : {{ o.source }} <a href="?days={{ o.days }}">✕</a></span>{% endif %}
+<a href="?days={{ o.days }}&format=csv{{ '&country=' ~ o.country if o.country }}">⬇ CSV pays</a>
+<span class="small muted">· Fuseau : <a href="?days={{ o.days }}&tz=0" class="{{ 'on' if o.tz==0 }}">UTC</a><a href="?days={{ o.days }}&tz=1" class="{{ 'on' if o.tz==1 }}">Londres/Douala (+1)</a></span>
+</div>
+
+<div class="kpis">
+{% macro delta(v) %}{% if v is not none %}<span class="{{ 'up' if v>=0 else 'dn' }}">{{ '▲' if v>=0 else '▼' }} {{ v|abs }} %</span>{% endif %}{% endmacro %}
+<div class="kpi"><b>{{ o.kpi.visitors }}</b><span>Visiteurs uniques</span> {{ delta(o.kpi.visitors_delta) }}</div>
+<div class="kpi"><b>{{ o.kpi.views }}</b><span>Pages vues</span> {{ delta(o.kpi.views_delta) }}</div>
+<div class="kpi"><b>{{ o.kpi.pages_per_visitor }}</b><span>Pages / visiteur</span></div>
+<div class="kpi"><b>{{ o.kpi.new_pct }} %</b><span>Nouveaux visiteurs ({{ o.kpi.new }})</span></div>
+<div class="kpi"><b>{{ o.kpi.bounce_pct }} %</b><span>Visiteurs à 1 seule page</span></div>
+<div class="kpi"><b>{{ o.kpi.signups }}</b><span>Inscriptions</span> {{ delta(o.kpi.signups_delta) }}</div>
+<div class="kpi"><b>{{ o.kpi.conversion }} %</b><span>Visite → inscription</span></div>
+<div class="kpi"><b>🟢 {{ o.kpi.live }}</b><span>En ligne (5 min)</span></div>
+</div>
+<p class="small muted">▲▼ : variation par rapport aux {{ o.days }} jours précédents.</p>
+
+<div class="box"><h3>Trafic {{ 'par heure (24 h)' if o.days==1 else 'par jour' }} <span class="small muted">· le dernier point est la période en cours</span></h3>{{ ch.trend }}</div>
+
+<div class="two">
+<div class="box"><h3>🌍 Visiteurs par pays</h3>{{ ch.countries }}{% if o.kpi.countries_known==0 and o.kpi.visitors %}<p class="small muted">Pays inconnu : l'hébergeur n'envoie pas le pays. Activez Cloudflare (gratuit) ou installez <code>geoip2fast</code> sur le serveur.</p>{% endif %}</div>
+<div class="box"><h3>🧭 D'où vient le trafic</h3>{{ ch.mediums }}</div>
+</div>
+
+<div class="box" style="margin-top:12px"><h3>Détail par pays</h3><div style="overflow-x:auto"><table><tr><th>Pays</th><th class="r">Visiteurs</th><th class="r">Pages vues</th><th class="r">Part</th><th class="r">Inscrits</th><th class="r">Conversion</th></tr>
+{% for c in o.countries %}<tr><td>{{ c.flag }} {% if c.code %}<a href="?days={{ o.days }}&country={{ c.code }}">{{ c.name }}</a>{% else %}Inconnu{% endif %}</td><td class="r">{{ c.visitors }}</td><td class="r">{{ c.views }}</td><td class="r">{{ c.share }} %</td><td class="r">{{ c.signups }}</td><td class="r">{{ c.conv }} %</td></tr>{% else %}<tr><td colspan="6" class="muted">Pas encore de données.</td></tr>{% endfor %}</table></div></div>
+
+<div class="two">
+<div class="box"><h3>🔗 Sources de trafic</h3>{{ ch.sources }}</div>
+<div class="box"><h3>📣 Réseaux sociaux</h3>{{ ch.socials }}
+<h3 style="margin-top:14px">Campagnes (UTM)</h3><table>{% for c in o.campaigns %}<tr><td>{{ c.name }}</td><td class="r">{{ c.visitors }} visiteurs</td></tr>{% else %}<tr><td class="muted">Aucune campagne UTM.</td></tr>{% endfor %}</table></div>
+</div>
+
+<div class="two">
+<div class="box"><h3>↩ Sites référents (pages)</h3><table>{% for r in o.referrers %}<tr><td>{{ r.url }}</td><td class="r">{{ r.visitors }}</td></tr>{% else %}<tr><td class="muted">Aucun référent externe.</td></tr>{% endfor %}</table></div>
+<div class="box"><h3>✂ Liens courts les plus cliqués (total)</h3><table>{% for s in o.short_links %}<tr><td>/s/{{ s.code }}<div class="small muted" style="word-break:break-all">{{ s.url[:70] }}</div></td><td class="r">{{ s.clicks }} clics</td></tr>{% else %}<tr><td class="muted">Aucun clic pour l'instant.</td></tr>{% endfor %}</table></div>
+</div>
+
+<div class="box" style="margin-top:12px"><h3>🕒 À quelle heure ? (pages vues par heure de la journée)</h3>{{ ch.hours }}</div>
+<div class="box" style="margin-top:12px"><h3>🔥 Jour × heure</h3>{{ ch.heat }}</div>
+
+<div class="two">
+<div class="box"><h3>📄 Pages les plus vues</h3>{{ ch.pages }}</div>
+<div class="box"><h3>🎯 Entonnoir (période)</h3>{{ ch.funnel }}</div>
+</div>
+
+<div class="two">
+<div class="box"><h3>📱 Appareils</h3>{{ ch.devices }}</div>
+<div class="box"><h3>🌐 Navigateurs</h3>{{ ch.browsers }}</div>
+<div class="box"><h3>💻 Systèmes</h3>{{ ch.systems }}</div>
+<div class="box"><h3>🗣 Langues</h3>{{ ch.languages }}</div>
+</div>
+
+<div class="box" style="margin-top:12px"><h3>⚡ En direct (dernières pages vues)</h3><div style="overflow-x:auto"><table><tr><th>Heure UTC</th><th>Page</th><th>Pays</th><th>Source</th><th>Appareil</th></tr>
+{% for r in o.live_feed %}<tr><td>{{ r.at }}</td><td>{{ r.path }}</td><td>{{ r.flag }} {{ r.country or '—' }}</td><td>{{ r.source }}</td><td>{{ r.device }}</td></tr>{% else %}<tr><td colspan="5" class="muted">Aucune visite enregistrée.</td></tr>{% endfor %}</table></div></div>
+</div>{% endblock %}

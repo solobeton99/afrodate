@@ -584,6 +584,34 @@ def analytics():
                            online=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_minutes=-5),)))
 
 
+@bp.route("/stats")
+@needs("users:read")
+def stats():
+    from markupsafe import Markup
+    from ..services import charts, webstats
+    try:
+        days, tz = int(request.args.get("days", 30)), max(-12, min(14, int(request.args.get("tz", setting_int("stats.tz", 0)))))
+    except ValueError:
+        days, tz = 30, 0
+    country = (request.args.get("country") or "").strip().upper()[:2]
+    source = (request.args.get("source") or "").strip()[:80]
+    o = webstats.overview(days, country, source, tz)
+    if request.args.get("format") == "csv":
+        return _csv("statistiques-pays", [{"pays": c["name"], "code": c["code"], "visiteurs": c["visitors"], "pages_vues": c["views"], "part_pct": c["share"], "inscrits": c["signups"], "conversion_pct": c["conv"]} for c in o["countries"]])
+    t = o["trend"]
+    ch = dict(
+        trend=charts.line(t["labels"], [("Visiteurs", t["visitors"], "#f51b68"), ("Pages vues", t["views"], "#43091f")]),
+        hours=charts.bars([f"{h:02d}" for h in range(24)], o["hours"]), heat=charts.heatmap(o["heat"]),
+        mediums=charts.donut([(k, v) for k, v in o["mediums"].items() if v]), devices=charts.donut(o["devices"]), browsers=charts.donut(o["browsers"]), systems=charts.donut(o["systems"]),
+        languages=charts.donut(o["languages"]),
+        countries=charts.hbars([(Markup(f'<a href="?days={days}&country={c["code"]}">{c["flag"]} {webstats.escape_name(c["name"])}</a>') if c["code"] else "🌐 Inconnu", c["visitors"], f'· {c["share"]} %') for c in o["countries"][:10]]),
+        socials=charts.hbars([(n, v, "") for n, v in o["socials"]], color="#3b82f6"),
+        sources=charts.hbars([((Markup(f'<a href="?days={days}&source={s["raw"]}">{webstats.escape_name(s["name"])}</a>') if s["raw"] else webstats.escape_name(s["name"])) + Markup(f'<br><span class="muted small">{s["medium"]}</span>'), s["visitors"], "") for s in o["sources"]], color="#1fa89a"),
+        pages=charts.hbars([(webstats.escape_name(p["path"]), p["views"], f'· {p["visitors"]} visiteurs') for p in o["pages"]], color="#8b5cf6"),
+        funnel=charts.hbars([(n, v, "") for n, v in o["funnel"]], color="#f59e0b"))
+    return render_template("admin/stats.html", o=o, ch=ch, webstats=webstats)
+
+
 # ------------------------------------------------------------------- réglages
 KNOWN = [
     ("site.name", "Nom du site"), ("site.slogan", "Slogan"), ("legal.company", "Société"), ("legal.company_no", "N° d'entreprise"), ("legal.address", "Adresse légale"),

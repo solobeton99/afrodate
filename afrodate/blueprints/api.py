@@ -358,6 +358,15 @@ def d_poster_cancel(a):
     return {"ok": True}
 
 
+def d_web_stats(a):
+    """Statistiques web : visiteurs, pages vues, pays, sources, heures, pages, appareils, entonnoir (période 1/7/30/90 j, filtres country/source)."""
+    from ..services import webstats
+    o = webstats.overview(int(a.get("days") or 30), str(a.get("country") or ""), str(a.get("source") or ""), int(a.get("tz") or 0))
+    for k in ("heat", "live_feed"):
+        o.pop(k, None)
+    return o
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
     "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
@@ -378,6 +387,7 @@ TOOLS = {
     "create_fb_poster": ("Crée un poster publicitaire Facebook depuis une image (image_base64 ou image_url https), avec titre/sous-titre/légende variés automatiquement et un lien court NEUF unique. Option scheduled_at (UTC). Ne publie pas.", S({"image_base64": {"type": "string"}, "image_url": {"type": "string"}, "headline": {"type": "string"}, "tagline": {"type": "string"}, "caption": {"type": "string"}, "dest_url": {"type": "string"}, "template": {"type": "string"}, "scheduled_at": {"type": "string"}}), d_poster_create, "write", False),
     "publish_fb_poster": ("SENSIBLE (publication publique Facebook via Publiax) : publie un poster. Plafond quotidien anti-spam (force=true pour passer outre). Exige scope write et confirm=true. Rapporte le statut réel ; ne renvoie jamais après un statut incertain sans vérification.", S({"poster_id": {"type": "integer"}, "force": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("poster_id", "confirm")), d_poster_publish, "write", True),
     "cancel_fb_poster": ("Annule la programmation d'un poster (retour en brouillon).", S({"poster_id": {"type": "integer"}}, ("poster_id",)), d_poster_cancel, "write", False),
+    "web_stats": ("Statistiques web complètes : KPI (visiteurs, pages vues, nouveaux, rebond, inscriptions, conversion) avec variation vs période précédente, tendance, pays, sources/réseaux sociaux/campagnes, heures, pages, appareils, langues, entonnoir. Params : days (1/7/30/90), country (code ISO), source, tz (décalage heures).", S({"days": {"type": "integer"}, "country": {"type": "string"}, "source": {"type": "string"}, "tz": {"type": "integer"}}), d_web_stats, "read", False),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),

@@ -13,7 +13,7 @@ import time as _time
 _ASSET_V = str(int(_time.time()))
 from .db import get_db, q, q1, ex, now, setting, flag, close_db, init_db
 from .i18n import _, best_lang, CODES, RTL, LANGS, fmt_num
-from .security import check_csrf, csrf_token, has_perm, sha
+from .security import check_csrf, client_ip, csrf_token, has_perm, sha
 
 _schema_ready = set()
 
@@ -147,13 +147,15 @@ def _hooks(app):
                 new = False
                 if not vid:
                     vid, new = secrets.token_hex(8), True
-                ref = urlparse(request.referrer or "").netloc
+                from .services import webstats as _ws
+                ref = _ws.host_of(request.referrer)
                 src = request.args.get("utm_source") or (ref if ref and ref not in request.host else "direct")
                 ua = request.headers.get("User-Agent", "")
-                country = request.headers.get("CF-IPCountry") or request.headers.get("X-Vercel-IP-Country") or request.headers.get("X-Country")
+                country = _ws.country_of(request.headers, client_ip())
                 if not _is_bot(ua):
-                    ex("INSERT INTO pageviews(path,vid,user_id,country,device,browser,source,utm,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-                       (p[:200], vid, g.user["id"] if g.user else None, country, _device(ua), _browser(ua), src[:80], request.args.get("utm_campaign"), now()))
+                    ex("INSERT INTO pageviews(path,vid,user_id,country,device,browser,source,utm,created_at,lang,os,ref_url,utmm) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       (p[:200], vid, g.user["id"] if g.user else None, country, _device(ua), _browser(ua), src[:80], request.args.get("utm_campaign"), now(),
+                        _ws.lang_of(request.headers.get("Accept-Language")), _ws.os_of(ua), None if src == "direct" else _ws.ref_url_of(request.referrer), (request.args.get("utm_medium") or "")[:30] or None))
                 if new:
                     resp.set_cookie("vid", vid, max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax")
         except Exception:
