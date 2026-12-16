@@ -328,18 +328,33 @@ def event_decide(eid, act):
     return redirect(url_for("admin.moderation"))
 
 
-@bp.route("/moderation/announcement/<int:aid>/<act>", methods=["POST"])
-@needs("moderation")
-def ann_decide(aid, act):
-    a = q1("SELECT * FROM announcements WHERE id=?", (aid,)) or abort(404)
+def decide_announcement(aid, act, actor_id=None):
+    """Approuve (publie ou programme) ou refuse une annonce ; utilisé par l'interface admin et par le MCP."""
+    a = q1("SELECT * FROM announcements WHERE id=?", (aid,))
+    if not a:
+        raise ValueError("annonce introuvable")
+    published = None
     if act == "approve":
+        if not a["consent"]:
+            raise ValueError("pas de consentement du membre : publication impossible")
         sched = a["scheduled_at"] and a["scheduled_at"] > now()
         ex("UPDATE announcements SET status=?, published_at=? WHERE id=?", ("scheduled" if sched else "published", None if sched else now(), aid))
         if not sched:
-            publish_announcement(aid)
+            published = publish_announcement(aid)
     else:
         ex("UPDATE announcements SET status='draft' WHERE id=?", (aid,))
-    audit(g.user["id"], f"announcement.{act}", aid)
+    audit(actor_id, f"announcement.{act}", aid)
+    return {"ok": True, "status": q1("SELECT status FROM announcements WHERE id=?", (aid,))["status"], "sent_to_publiax": published}
+
+
+@bp.route("/moderation/announcement/<int:aid>/<act>", methods=["POST"])
+@needs("moderation")
+def ann_decide(aid, act):
+    q1("SELECT 1 FROM announcements WHERE id=?", (aid,)) or abort(404)
+    try:
+        decide_announcement(aid, act, g.user["id"])
+    except ValueError as e:
+        flash(str(e), "error")
     return redirect(url_for("admin.moderation"))
 
 

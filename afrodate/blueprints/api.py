@@ -212,12 +212,127 @@ def d_photo_reject(a):
     return ps.reject(int(a["photo_id"]), str(a.get("reason") or "")[:300])
 
 
+# ---- Facebook / profils publics / intégrations / liens courts -------------------------
+def _ann(r):
+    return dict(id=r["id"], kind=r["kind"], status=r["status"], title=r["title"], body=r["body"], member=r["display_name"], consent=bool(r["consent"]),
+                has_image=bool(r["image"]), created_at=r["created_at"])
+
+
+def d_ann_list(a):
+    st = str(a.get("status") or "pending")
+    rows = q("SELECT a.*, u.display_name FROM announcements a LEFT JOIN users u ON u.id=a.user_id WHERE a.status=? ORDER BY a.id DESC LIMIT ?", (st, min(int(a.get("limit") or 30), 100)))
+    return [_ann(r) for r in rows]
+
+
+def d_ann_view(a):
+    """Texte + image de l'annonce (réduite) pour que l'humain voie exactement ce qui sera publié."""
+    import base64
+    import io
+    import os
+
+    from flask import current_app
+    from PIL import Image
+    r = q1("SELECT a.*, u.display_name FROM announcements a LEFT JOIN users u ON u.id=a.user_id WHERE a.id=?", (int(a["announcement_id"]),))
+    if not r:
+        raise ValueError("annonce introuvable")
+    out = _ann(r)
+    imgs = []
+    if r["image"]:
+        try:
+            for sub in ("pending", "photos", "public"):
+                fp = os.path.join(current_app.config["UPLOAD_DIR"], sub, os.path.basename(r["image"]))
+                if os.path.exists(fp):
+                    im = Image.open(fp).convert("RGB")
+                    im.thumbnail((640, 640))
+                    b = io.BytesIO()
+                    im.save(b, "JPEG", quality=70)
+                    imgs.append(base64.b64encode(b.getvalue()).decode())
+                    break
+        except OSError:
+            pass
+    out["__images__"] = imgs
+    return out
+
+
+def d_ann_approve(a):
+    from .admin import decide_announcement
+    return decide_announcement(int(a["announcement_id"]), "approve", None)
+
+
+def d_ann_reject(a):
+    from .admin import decide_announcement
+    return decide_announcement(int(a["announcement_id"]), "reject", None)
+
+
+def d_share_stats(a):
+    return {"fb_optin_oui": val("SELECT COUNT(*) FROM users WHERE fb_optin=1") or 0, "fb_optin_non": val("SELECT COUNT(*) FROM users WHERE fb_optin=0") or 0,
+            "sans_reponse": val("SELECT COUNT(*) FROM users WHERE fb_optin IS NULL AND role='user'") or 0,
+            "profils_publics": val("SELECT COUNT(*) FROM users WHERE public_profile=1") or 0,
+            "annonces": {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) n FROM announcements GROUP BY status")}}
+
+
+def d_integ_status(a):
+    from .admin import INTEG_KEYS, INTEG_SECRET
+    from ..services import shortlinks
+    out = {k: (bool(setting(k, "")) if k in INTEG_SECRET else setting(k, "")) for k, _l, _p in INTEG_KEYS}
+    out["_secrets_note"] = "Les clés secrètes ne sont jamais renvoyées : true = définie."
+    out["shortio_actif"] = shortlinks.shortio_ready() and shortlinks.enabled()
+    return out
+
+
+def d_integ_set(a):  # SENSIBLE
+    from .admin import INTEG_KEYS, INTEG_SECRET
+    from ..db import set_setting
+    allowed = {k for k, _l, _p in INTEG_KEYS}
+    done = []
+    for k, v in (a.get("values") or {}).items():
+        if k not in allowed:
+            raise ValueError(f"réglage inconnu : {k}")
+        v = str(v).strip()
+        if k in INTEG_SECRET:
+            if v:
+                set_setting(k, v, secret=True)
+                done.append(k)
+        else:
+            set_setting(k, v)
+            done.append(k)
+    return {"ok": True, "mis_a_jour": done}
+
+
+def d_short_list(a):
+    return [dict(id=r["id"], code=r["code"], url=r["url"], short=r["ext"] or f"{__import__('afrodate.services.shortlinks', fromlist=['x']).base()}/s/{r['code']}", clicks=r["clicks"], created_at=r["created_at"])
+            for r in q("SELECT * FROM short_links ORDER BY id DESC LIMIT ?", (min(int(a.get("limit") or 30), 100),))]
+
+
+def d_short_new(a):
+    from ..services import shortlinks
+    return {"short": shortlinks.shorten(str(a["url"]).strip(), None, a.get("code") or None, force=False)}
+
+
+def d_short_test(a):
+    from ..services import shortlinks
+    if not shortlinks.shortio_ready():
+        raise ValueError("Clé API et domaine Short.io à renseigner (set_integrations).")
+    from flask import current_app
+    return {"short": shortlinks._shortio(current_app.config["BASE_URL"] + "/?t=test")}
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
     "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
     "view_pending_photos": ("Affiche les images des photos en attente (5 max par appel, ou photo_ids). Vérifier : pas de nudité, ni contenu sexuel, pornographique ou violent.", S({"photo_ids": {"type": "array", "items": {"type": "integer"}}}), d_photos_view, "read", False),
     "approve_photo": ("Approuve une photo en attente (elle devient visible). Exige scope write.", S({"photo_id": {"type": "integer"}}, ("photo_id",)), d_photo_approve, "write", False),
     "reject_photo": ("Refuse une photo en attente (supprimée, membre notifié). Exige scope write.", S({"photo_id": {"type": "integer"}, "reason": {"type": "string"}}, ("photo_id",)), d_photo_reject, "write", False),
+    "list_announcements": ("Annonces / publications Facebook de membres par statut (pending par défaut, aussi published, scheduled, draft).", S({"status": {"type": "string"}, "limit": {"type": "integer"}}), d_ann_list, "read", False),
+    "view_announcement": ("Texte et image exacts d'une annonce, avant décision. Vérifier : pas de coordonnées privées, pas de contenu inapproprié.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_ann_view, "read", False),
+    "approve_announcement": ("SENSIBLE (publication publique Facebook via Publiax) : approuve et publie une annonce / un profil. Exige scope write et confirm=true après accord explicite de l'humain.", S({"announcement_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("announcement_id", "confirm")), d_ann_approve, "write", True),
+    "reject_announcement": ("Refuse une annonce (retour en brouillon). Exige scope write.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_ann_reject, "write", False),
+    "facebook_share_stats": ("Statistiques du partage de profils : réponses Oui/Non, profils publics, annonces par statut.", S({}), d_share_stats, "read", False),
+    "get_integrations": ("Configuration des intégrations (Publiax, OpenRouter, Short.io, liens courts). Les clés secrètes ne sont jamais renvoyées.", S({}), d_integ_status, "read", False),
+    "set_integrations": ("SENSIBLE : modifie des réglages d'intégration (values = {clé: valeur}, ex. shortio.api_key, shortio.domain, publiax.api_url…). Clé secrète vide = inchangée. Exige scope admin:write et confirm=true.", S({"values": {"type": "object"}, "confirm": {"type": "boolean"}}, ("values", "confirm")), d_integ_set, "admin:write", True),
+    "list_short_links": ("Liens courts créés (code, destination, clics).", S({"limit": {"type": "integer"}}), d_short_list, "read", False),
+    "create_short_link": ("Crée un lien court (Short.io si configuré, sinon interne). Les liens de sécurité (reset, vérification, paiement) ne sont jamais raccourcis.", S({"url": {"type": "string"}, "code": {"type": "string"}}, ("url",)), d_short_new, "write", False),
+    "test_shortio": ("Teste Short.io en créant un lien court d'essai vers le site.", S({}), d_short_test, "write", False),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),
@@ -322,7 +437,7 @@ def mcp():
         try:
             data = fn(args)
             if scope != "read":
-                audit(None, f"mcp.{name}", key["name"], json.dumps(args, ensure_ascii=False)[:400])
+                audit(None, f"mcp.{name}", key["name"], json.dumps({k: (list(v) if k == "values" else v) for k, v in args.items()}, ensure_ascii=False)[:400])  # jamais les valeurs (clés secrètes)
             imgs = data.pop("__images__", []) if isinstance(data, dict) else []
             content = [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}] + [{"type": "image", "data": b, "mimeType": "image/jpeg"} for b in imgs]
             return _mcp_result(id_, {"content": content})
