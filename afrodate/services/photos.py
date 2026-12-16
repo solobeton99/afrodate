@@ -29,7 +29,14 @@ def submit(uid, file_storage, private=False, main=False):
         for old in q("SELECT * FROM photos WHERE user_id=? AND status='pending' AND is_main=1", (uid,)):
             remove_files(old)
             ex("DELETE FROM photos WHERE id=?", (old["id"],))
-    return ex("INSERT INTO photos(user_id,file,private,status,is_main,created_at) VALUES(?,?,?,'pending',?,?)", (uid, name, 1 if private else 0, 1 if main else 0, now()))
+    risk = 0
+    try:
+        from . import nsfw
+        with open(os.path.join(_dir("pending"), name), "rb") as fh:
+            risk = nsfw.score(fh.read())
+    except Exception:  # noqa — la pré-analyse ne bloque jamais l'envoi
+        risk = 0
+    return ex("INSERT INTO photos(user_id,file,private,status,is_main,created_at,risk) VALUES(?,?,?,'pending',?,?,?)", (uid, name, 1 if private else 0, 1 if main else 0, now(), risk))
 
 
 def location(p):
@@ -76,4 +83,4 @@ def pending_count():
 
 
 def pending_list(limit=50):
-    return q("SELECT p.*, u.display_name, u.album_price FROM photos p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.id LIMIT ?", (int(limit),))
+    return q("SELECT p.*, u.display_name, u.album_price FROM photos p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.risk DESC, p.id LIMIT ?", (int(limit),))

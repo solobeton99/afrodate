@@ -422,6 +422,27 @@ def d_limits_set(a):  # SENSIBLE : change les plafonds / désactive les règles
     return tiers.status()
 
 
+def d_community_health(a):
+    from ..services import health
+    s = health.snapshot()
+    return dict(s, advice=health.advice(s))
+
+
+def d_safety_status(a):
+    from ..db import setting_int, val, now
+    return dict(contact_block=setting_int("safety.contact_block", 1), scam_repeat=setting_int("safety.scam_repeat", 3),
+                digest_min_days=setting_int("digest.min_days", 3), scam_flags_7d=val("SELECT COUNT(*) FROM messages WHERE flagged=1 AND created_at>?", (now(delta_days=-7),)),
+                photos_high_risk_pending=val("SELECT COUNT(*) FROM photos WHERE status='pending' AND risk>=40"))
+
+
+def d_set_safety(a):  # SENSIBLE : règles de sécurité des conversations
+    from ..db import set_setting
+    for k, key in (("contact_block", "safety.contact_block"), ("scam_repeat", "safety.scam_repeat"), ("digest_min_days", "digest.min_days")):
+        if a.get(k) is not None:
+            set_setting(key, str(max(0, int(a[k]))))
+    return d_safety_status({})
+
+
 def d_referral_stats(a):
     from ..services import referral
     return referral.stats()
@@ -474,6 +495,9 @@ TOOLS = {
     "set_premium_feature": ("SENSIBLE : modifie une fonctionnalité premium (price_coins en AfroCoins, mode threshold/always/free, enabled, vip_included). Exige scope admin:write et confirm=true.", S({"code": {"type": "string"}, "price_coins": {"type": "integer"}, "mode": {"type": "string"}, "enabled": {"type": "boolean"}, "vip_included": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("code", "confirm")), d_premium_feature, "admin:write", True),
     "limits_status": ("Paliers de confiance : règles actives, plafonds par jour (sans photo / non vérifié), nombre de membres sans photo et vérifiés.", S({}), d_limits_status, "read", False),
     "set_limits": ("SENSIBLE : change les plafonds (convos_nophoto, convos_unverified, likes_nophoto, likes_unverified, discover_nophoto, discover_unverified ; 0 = illimité) ou désactive les règles (enabled=false). Exige admin:write et confirm=true.", S({"enabled": {"type": "boolean"}, "convos_nophoto": {"type": "integer"}, "convos_unverified": {"type": "integer"}, "likes_nophoto": {"type": "integer"}, "likes_unverified": {"type": "integer"}, "discover_nophoto": {"type": "integer"}, "discover_unverified": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_limits_set, "admin:write", True),
+    "community_health": ("Santé de la communauté : membres réels, ratio H/F, % photos et vérifiés, messages/jour, avancement vers le seuil premium, conseils.", S({}), d_community_health, "read", False),
+    "safety_status": ("Sécurité : blocage des coordonnées, seuil d'arnaque répétée, relances, signaux récents, photos à risque en attente.", S({}), d_safety_status, "read", False),
+    "set_safety": ("Régler la sécurité (contact_block 0/1, scam_repeat, digest_min_days).", S({"contact_block": {"type": "integer"}, "scam_repeat": {"type": "integer"}, "digest_min_days": {"type": "integer"}}), d_set_safety, "write", True),
     "referral_stats": ("Parrainage : nombre de parrains/filleuls, commissions versées et en attente, top parrains.", S({}), d_referral_stats, "read", False),
     "set_referral": ("SENSIBLE : règle la commission de parrainage (commission_pct, months, hold_days, monthly_cap_xaf). admin:write + confirm=true.", S({"commission_pct": {"type": "number"}, "months": {"type": "integer"}, "hold_days": {"type": "integer"}, "monthly_cap_xaf": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_set_referral, "admin:write", True),
     "album_stats": ("Albums privés payants : albums en vente, accès débloqués, AfroCoins dépensés.", S({}), d_album_stats, "read", False),

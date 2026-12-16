@@ -201,7 +201,7 @@ def lock_user(db, uid):
         db.execute("SELECT id FROM users WHERE id=? FOR UPDATE", (uid,))
 
 
-MIGRATIONS = [("users", "album_price", "INTEGER DEFAULT 0"), ("users", "visits_seen_at", "TEXT"), ("users", "visits_notified_at", "TEXT"), ("pageviews", "lang", "TEXT"), ("pageviews", "os", "TEXT"), ("pageviews", "ref_url", "TEXT"), ("pageviews", "utmm", "TEXT"),
+MIGRATIONS = [("photos", "risk", "INTEGER DEFAULT 0"), ("users", "digest_at", "TEXT"), ("users", "album_price", "INTEGER DEFAULT 0"), ("users", "visits_seen_at", "TEXT"), ("users", "visits_notified_at", "TEXT"), ("pageviews", "lang", "TEXT"), ("pageviews", "os", "TEXT"), ("pageviews", "ref_url", "TEXT"), ("pageviews", "utmm", "TEXT"),
               ("conv_flags", "declined", "INTEGER DEFAULT 0"), ("conv_flags", "accepted", "INTEGER DEFAULT 0"), ("events", "invite_only", "INTEGER DEFAULT 0"),
               ("users", "photo_hash", "TEXT"), ("users", "profile_color", "TEXT"), ("users", "last_login_ip", "TEXT"), ("verifications", "file3", "TEXT"), ("verifications", "challenge", "TEXT"), ("verifications", "auto_note", "TEXT"),
               ("posts", "featured_until", "TEXT"), ("users", "video_file", "TEXT"), ("users", "newsletter", "INTEGER DEFAULT 0"),

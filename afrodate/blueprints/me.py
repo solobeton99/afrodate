@@ -494,7 +494,7 @@ def referral():
             wallet.grant_promo(u["id"], p["coins"], "promo", 0, f"promo:{code}:{u['id']}", code)
             flash(_("{n} AfroCoins promotionnels ajoutés.", n=p["coins"]), "ok")
     from ..services import referral as referral_svc
-    return render_template("me/referral.html", d=referral_svc.dashboard(u["id"]), link=__import__("afrodate.services.shortlinks", fromlist=["x"]).shorten(f"{current_app.config['BASE_URL']}/register?ref={u['referral_code']}"))
+    return render_template("me/referral.html", board=referral_svc.leaderboard(), d=referral_svc.dashboard(u["id"]), link=__import__("afrodate.services.shortlinks", fromlist=["x"]).shorten(f"{current_app.config['BASE_URL']}/register?ref={u['referral_code']}"))
 
 
 def reward_referrals(uid):

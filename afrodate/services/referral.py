@@ -102,3 +102,12 @@ def stats():
                 commissions_xaf=val("SELECT COALESCE(SUM(amount_xaf),0) FROM referral_earnings WHERE status!='cancelled'") or 0,
                 en_attente_xaf=val("SELECT COALESCE(SUM(amount_xaf),0) FROM referral_earnings WHERE status='pending'") or 0,
                 top=[dict(parrain=r["display_name"], filleuls=r["n"], commissions_xaf=r["c"]) for r in q("SELECT u.display_name, COUNT(DISTINCT r.referred_id) n, (SELECT COALESCE(SUM(amount_xaf),0) FROM referral_earnings e WHERE e.referrer_id=r.referrer_id AND e.status!='cancelled') c FROM referrals r JOIN users u ON u.id=r.referrer_id GROUP BY r.referrer_id ORDER BY n DESC LIMIT 10")])
+
+
+def leaderboard(limit=10):
+    """Classement des parrains : prénom + nombre de filleuls actifs. Jamais de gains ni de coordonnées."""
+    if setting_int("referral.leaderboard", 1) != 1:
+        return []
+    rows = q("""SELECT u.id, u.display_name, COUNT(r.id) n FROM users u JOIN users r ON r.referred_by=u.id AND r.status='active'
+                WHERE u.status='active' AND COALESCE(u.is_synthetic,0)=0 GROUP BY u.id, u.display_name ORDER BY n DESC, u.id LIMIT ?""", (int(limit),))
+    return [dict(name=(r["display_name"] or "").split(" ")[0], n=r["n"], uid=r["id"]) for r in rows]

@@ -625,6 +625,14 @@ def premium():
     return render_template("admin/premium.html", st=features.status(), feats=q("SELECT * FROM premium_features ORDER BY code"), modes=features.MODES)
 
 
+@bp.route("/health")
+@needs("*")
+def health():
+    from ..services import health as h
+    s = h.snapshot()
+    return render_template("admin/health.html", s=s, advice=h.advice(s))
+
+
 @bp.route("/stats")
 @needs("users:read")
 def stats():
@@ -986,6 +994,13 @@ def run_jobs():
     out = []
     wallet.release_due()
     out.append("AfroCash libéré")
+    try:
+        from ..services import digest as _dg
+        k = _dg.run()
+        if k:
+            out.append(f"{k} relance(s) envoyée(s)")
+    except Exception as e:  # noqa
+        out.append(f"relances : {str(e)[:80]}")
     days = setting_int("verif.retention_days", 7)
     n = 0
     for v in q("SELECT id FROM verifications WHERE status!='pending' AND purged=0 AND decided_at<?", (now(delta_days=-days),)):

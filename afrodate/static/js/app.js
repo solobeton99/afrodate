@@ -134,3 +134,5 @@ document.addEventListener("change", function (e) {
   var on = document.getElementById("idname-" + other), oi = document.getElementById("idprev-" + other);
   if (on) on.textContent = ""; if (oi) oi.hidden = true;
 });
+
+(function(){var ev=null,b=document.getElementById("installapp");window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;if(b)b.hidden=false});if(b)b.addEventListener("click",function(e){e.preventDefault();if(ev){ev.prompt();ev=null;b.hidden=true}})})();

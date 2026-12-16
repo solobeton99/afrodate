@@ -1138,3 +1138,27 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _ALB.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _ALB.items() if _k not in TR["pt-BR"]})
+
+_SAF = {
+    "Installer l'appli": ("Install the app", "Instalar o app", "Instalar la app", "تثبيت التطبيق", "Sakinisha programu"),
+    "Meilleurs parrains": ("Top referrers", "Melhores padrinhos", "Mejores padrinos", "أفضل المُحيلين", "Wadhamini bora"),
+    "filleuls": ("referrals", "indicados", "referidos", "محالون", "walioalikwa"),
+    "Rejoins-moi sur AfroDate :": ("Join me on AfroDate:", "Junte-se a mim no AfroDate:", "Únete a mí en AfroDate:", "انضم إليّ على AfroDate:", "Jiunge nami kwenye AfroDate:"),
+    "Rejoins-moi sur AfroDate": ("Join me on AfroDate", "Junte-se a mim no AfroDate", "Únete a mí en AfroDate", "انضم إليّ على AfroDate", "Jiunge nami kwenye AfroDate"),
+    "Ne donnez jamais d'argent ni de code reçu par SMS. Les numéros et liens sont bloqués avant la première réponse : restez sur AfroDate tant que vous ne connaissez pas la personne.": (
+        "Never send money or SMS codes. Numbers and links are blocked until the first reply: stay on AfroDate until you know the person.",
+        "Nunca envie dinheiro nem códigos recebidos por SMS. Números e links são bloqueados até a primeira resposta: fique no AfroDate até conhecer a pessoa.",
+        "Nunca envíes dinero ni códigos recibidos por SMS. Los números y enlaces se bloquean hasta la primera respuesta: quédate en AfroDate hasta conocer a la persona.",
+        "لا ترسل المال أو رموز الرسائل أبدًا. الأرقام والروابط محظورة حتى أول رد: ابقَ على AfroDate حتى تعرف الشخص.",
+        "Usitume pesa wala misimbo ya SMS. Namba na viungo vimezuiwa hadi jibu la kwanza: baki AfroDate hadi umjue mtu huyo."),
+    "Pour votre sécurité, les numéros, liens et pseudos ne peuvent pas être envoyés avant que l'autre personne ait répondu. Utilisez la demande WhatsApp intégrée.": (
+        "For your safety, numbers, links and handles can't be sent before the other person has replied. Use the built-in WhatsApp request.",
+        "Por segurança, números, links e perfis não podem ser enviados antes de a outra pessoa responder. Use o pedido de WhatsApp integrado.",
+        "Por seguridad, no se pueden enviar números, enlaces ni usuarios antes de que la otra persona responda. Usa la solicitud de WhatsApp integrada.",
+        "لأمانك، لا يمكن إرسال الأرقام والروابط والمعرّفات قبل أن يرد الطرف الآخر. استخدم طلب واتساب المدمج.",
+        "Kwa usalama, namba, viungo na majina ya mitandao havitumwi kabla mwingine kujibu. Tumia ombi la WhatsApp lililopo."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _SAF.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _SAF.items() if _k not in TR["pt-BR"]})

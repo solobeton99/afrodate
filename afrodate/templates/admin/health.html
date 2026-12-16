@@ -1,0 +1,15 @@
+{% extends "admin/base.html" %}{% block admin %}<h2>📈 Santé de la communauté</h2>
+<p class="small muted">Vrais membres uniquement (profils de test exclus). Aucun nom : seulement des chiffres.</p>
+<div class="card mb"><b>Seuil premium : {{ s.total }} / {{ s.threshold }}</b> <span class="small muted">({{ s.to_threshold }} restants)</span>
+<div style="background:#eee;border-radius:8px;height:12px;margin-top:8px"><div style="width:{{ s.threshold_pct }}%;height:12px;border-radius:8px;background:#2e7d32"></div></div></div>
+<div class="grid g4 mb">
+<div class="card center"><div class="stat">{{ s.signups_7d }}</div><div class="small muted">inscrits (7 j)</div></div>
+<div class="card center"><div class="stat">{{ s.active_7d }}</div><div class="small muted">actifs (7 j)</div></div>
+<div class="card center"><div class="stat">{{ s.messages_per_day }}</div><div class="small muted">messages / jour</div></div>
+<div class="card center"><div class="stat">{{ s.matches_7d }}</div><div class="small muted">matchs (7 j)</div></div>
+<div class="card center"><div class="stat">{{ s.with_photo_pct }} %</div><div class="small muted">avec photo</div></div>
+<div class="card center"><div class="stat">{{ s.verified_pct }} %</div><div class="small muted">vérifiés</div></div>
+<div class="card center"><div class="stat">{{ s.reports_open }}</div><div class="small muted">signalements ouverts</div></div>
+<div class="card center"><div class="stat">{{ s.photos_pending }}{% if s.high_risk_pending %} <small style="color:#b71c1c">({{ s.high_risk_pending }} à risque)</small>{% endif %}</div><div class="small muted">photos en attente</div></div></div>
+<div class="card mb"><b>Répartition</b>{% for g, n in s.genders.items() %}<div class="row between mt"><span>{{ g }}</span><span>{{ n }}</span></div>{% endfor %}</div>
+<div class="card"><b>Conseils</b><ul>{% for a in advice %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endblock %}

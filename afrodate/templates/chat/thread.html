@@ -5,6 +5,7 @@
  <div class="row"><a href="/gifts?to={{ other['id'] }}" class="btn sm alt">🎁</a><a href="/cards/new/{{ other['id'] }}" class="btn sm alt" title="{{ _('Carte romantique') }}">💌</a>
   <form method="post" action="/messages/{{ other['id'] }}/flag">{{ hidden() }}<button name="what" value="favorite" class="btn sm ghost">★</button><button name="what" value="archive" class="btn sm ghost">🗄</button></form></div></div>
 <div class="chat" id="chat" data-uid="{{ other['id'] }}" data-last="{{ last_id }}" data-typing="{{ _('écrit…') }}">
+ {% if msgs|length < 12 %}<p class="small muted" style="background:#eef6ff;border-radius:10px;padding:8px 12px">🛡️ {{ _("Ne donnez jamais d'argent ni de code reçu par SMS. Les numéros et liens sont bloqués avant la première réponse : restez sur AfroDate tant que vous ne connaissez pas la personne.") }}</p>{% endif %}
  <div class="msgs" id="msgs">{% for m in msgs %}{% include "partials/msg.html" %}{% endfor %}</div>
  <div class="typing" id="typing"></div>
  {% if quota and quota.active %}<p class="small" style="background:#fff3cd;border-radius:10px;padding:8px 12px">{% if quota.convos_cap %}{{ _("Plus que") }} <b>{{ quota.convos_left }}</b> {{ _("nouvelle(s) conversation(s) aujourd'hui.") }} {% endif %}{% if quota.tier == 'nophoto' %}<a href="/me/profile">{{ _("Ajoutez une photo pour en envoyer 20 par jour") }}</a>{% else %}<a href="/me/verify">{{ _("Faites vérifier votre photo pour lever les limites et envoyer photos et vocaux") }}</a>{% endif %}</p>{% endif %}

@@ -28,6 +28,8 @@ KINDS = {
     "album_sold": ("Album débloqué", "{name} a débloqué votre album privé.", False),
     "badge": ("Badge obtenu", "Vous avez obtenu le badge « {name} ».", False),
     "visits": ("Visites de votre profil", "{name}", False),
+    "digest_unread": ("Messages en attente", "{name}", True),
+    "digest_inactive": ("Vous nous manquez", "{name}", True),
     "invite": ("Invitation", "{name} vous invite sur AfroDate.", False),
     "announce": ("Annonce", "{name}", False),
     "security": ("Alerte de sécurité", "{name}", True),

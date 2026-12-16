@@ -5,6 +5,7 @@ from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, re
 
 from ..db import ex, now, parse_dt, q, q1, setting_int, val
 from ..i18n import _
+from ..services import safety
 from ..security import login_required, save_audio, save_image, scam_signal, throttle
 from ..services import notify, tiers
 from ..services.core import is_online, ai_run, AIError
@@ -152,6 +153,8 @@ def _send(me, other):
         sent = val("SELECT COUNT(*) FROM messages WHERE sender_id=? AND recipient_id=?", (me["id"], uid))
         if not replied and sent >= setting_int("msg.unanswered_cap", 3):
             return _resp({"ok": False, "error": _("Attendez une réponse avant d'envoyer d'autres messages.")}, 429)
+    if kind == "text" and safety.contact_info(body) and safety.must_block_contact(me, uid):
+        return _resp({"ok": False, "error": _("Pour votre sécurité, les numéros, liens et pseudos ne peuvent pas être envoyés avant que l'autre personne ait répondu. Utilisez la demande WhatsApp intégrée.")}, 400)
     flagged = 1 if (kind == "text" and scam_signal(body)) else 0
     reply = f.get("reply_to", type=int)
     if reply and not q1("SELECT 1 FROM messages WHERE id=? AND ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?))", (reply, me["id"], uid, uid, me["id"])):
@@ -159,6 +162,7 @@ def _send(me, other):
     mid = ex("INSERT INTO messages(sender_id,recipient_id,body,kind,media,reply_to,created_at,flagged) VALUES(?,?,?,?,?,?,?,?)", (me["id"], uid, body, kind, media, reply, now(), flagged))
     if flagged:
         ex("INSERT INTO reports(reporter_id,target_type,target_id,reason,detail,created_at) VALUES(0,'message',?,?,?,?)", (mid, "scam_signal", "Signal automatique : demande d'argent suspecte", now()))
+        safety.register_scam_flag(me["id"])
     # notification (une seule en attente par conversation, pour ne pas spammer)
     if not q1("SELECT 1 FROM notifications WHERE user_id=? AND kind='message' AND `read`=0 AND link=?", (uid, f"/messages/{me['id']}")):
         notify.send(uid, "message", name=me["display_name"], link=f"/messages/{me['id']}")
