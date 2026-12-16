@@ -585,6 +585,24 @@ def analytics():
                            online=val("SELECT COUNT(*) FROM users WHERE COALESCE(is_synthetic,0)=0 AND last_seen>?", (now(delta_minutes=-5),)))
 
 
+@bp.route("/limits", methods=["GET", "POST"])
+@needs("*")
+def limits():
+    """Paliers de confiance : plafonds par jour pour les profils sans photo / photo non vérifiée + interrupteur d'urgence."""
+    from ..services import tiers
+    if request.method == "POST":
+        set_setting("limits.enabled", "1" if request.form.get("enabled") else "0")
+        for k, _l, _a, _b in tiers.LIMITS:
+            for t in (tiers.NOPHOTO, tiers.UNVERIFIED):
+                v = request.form.get(f"{k}.{t}")
+                if v is not None and v.strip().isdigit():
+                    set_setting(f"limits.{k}.{t}", v.strip())
+        audit(g.user["id"], "limits.settings", "enabled" if request.form.get("enabled") else "disabled", "")
+        flash("Limites enregistrées.", "ok")
+        return redirect(url_for("admin.limits"))
+    return render_template("admin/limits.html", st=tiers.status(), limits=tiers.LIMITS, tiers_=(tiers.NOPHOTO, tiers.UNVERIFIED), labels=tiers.LABEL)
+
+
 @bp.route("/premium", methods=["GET", "POST"])
 @needs("*")
 def premium():

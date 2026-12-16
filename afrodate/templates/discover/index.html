@@ -17,6 +17,7 @@
 </form>
 {% if saved %}<div class="row mb">{% for s, qs in saved %}<span class="pill"><a href="/discover?{{ qs|urlencode }}">{{ s['name'] }}</a></span>{% endfor %}</div>{% endif %}
 <p class="muted">{{ total }} {{ _("profils") }} · <a href="?{{ qs_with(mode='grid') }}">▦ {{ _("Grille") }}</a> · <a href="?{{ qs_with(mode='list') }}">☰ {{ _("Liste") }}</a></p>
+{% if limited %}<div class="card mb center" style="background:#fff3cd"><b>📸 {{ _("Ajoutez votre photo pour voir tous les profils et utiliser les filtres.") }}</b><br><a class="btn sm mt" href="/me/profile">{{ _("Ajouter ma photo") }}</a></div>{% endif %}
 {% if not rows %}<div class="empty">{{ _("Aucun profil ne correspond. Élargissez votre recherche.") }}</div>{% endif %}
 <div class="grid {{ 'g1' if mode == 'list' else 'g4' }}">{% for u in rows %}{{ pcard(u, score(u), u['id'] in liked) }}{% if loop.index == 8 %}</div><div class="mt mb">{{ ad_slot('discover') }}</div><div class="grid g4">{% endif %}{% endfor %}</div>
 {% if pages > 1 %}<div class="row center mt" style="justify-content:center">{% for p in range(1, pages + 1) %}{% if p <= 10 %}<a class="btn sm {{ '' if p == page else 'ghost' }}" href="/discover?{{ (a|dictsort|selectattr(0, 'ne', 'page')|list)|map('join', '=')|join('&') }}&page={{ p }}">{{ p }}</a>{% endif %}{% endfor %}</div>{% endif %}

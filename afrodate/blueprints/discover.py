@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template
 from ..db import ex, now, q, q1, val, setting_int
 from ..i18n import _
 from ..security import login_required, throttle
-from ..services import notify, wallet
+from ..services import notify, tiers, wallet
 from ..services.core import compatibility, age_of, refresh_badges, is_online
 from .me import gender_clause, suggestions, visible_filter
 
@@ -81,7 +81,7 @@ def search_users(viewer, a, page=1):
     boost = ("CASE WHEN u.boost_until>? AND (u.boost_scope='global' OR u.boost_scope IS NULL OR (u.boost_scope='city' AND u.city=?) OR (u.boost_scope='country' AND u.country_res=?) "
              "OR (u.boost_scope='diaspora' AND ?=1)) THEN 0 ELSE 1 END")
     total = val("SELECT COUNT(*) " + sql, args)
-    rows = q(f"SELECT u.* {sql} ORDER BY {boost}, {order} LIMIT ? OFFSET ?",
+    rows = q(f"SELECT u.* {sql} ORDER BY {boost}, CASE WHEN u.photo_verified=1 OR u.identity_verified=1 THEN 0 ELSE 1 END, {order} LIMIT ? OFFSET ?",
              args + [now(), viewer["city"], viewer["country_res"], viewer["diaspora"], PER_PAGE, (page - 1) * PER_PAGE])
     return rows, total
 
@@ -91,15 +91,22 @@ def search_users(viewer, a, page=1):
 def index():
     a = {k: v for k, v in request.args.items() if v}
     page = max(1, request.args.get("page", 1, type=int))
+    dcap = tiers.cap(g.user, "discover")
+    if dcap:  # sans photo : filtres de base seulement, une seule page limitée
+        a = {k: v for k, v in a.items() if k in ("country", "mode", "gender")}
+        page = 1
     if request.args.get("save") and request.args.get("name"):
         qs = {k: v for k, v in a.items() if k not in ("save", "name", "page")}
         ex("INSERT INTO saved_searches(user_id,name,query) VALUES(?,?,?)", (g.user["id"], request.args["name"][:40], json.dumps(qs)))
         flash(_("Recherche enregistrée."), "ok")
     rows, total = search_users(g.user, a, page)
+    limited = bool(dcap and total > dcap)
+    if dcap:
+        rows, total = rows[:dcap], min(total, dcap)
     liked = {r["to_id"] for r in q("SELECT to_id FROM likes WHERE from_id=?", (g.user["id"],))}
     saved = q("SELECT * FROM saved_searches WHERE user_id=?", (g.user["id"],))
     return render_template("discover/index.html", rows=rows, total=total, a=a, page=page, pages=(total + PER_PAGE - 1) // PER_PAGE, liked=liked,
-                           saved=[(s, json.loads(s["query"])) for s in saved], mode=a.get("mode", "grid"), score=lambda r: compatibility(g.user, r))
+                           limited=limited, tier=tiers.tier(g.user), saved=[(s, json.loads(s["query"])) for s in saved], mode=a.get("mode", "grid"), score=lambda r: compatibility(g.user, r))
 
 
 @bp.route("/discover/saved/<int:sid>/delete", methods=["POST"])
@@ -135,6 +142,8 @@ def swipe_next():
 def _json_or_back(data, ok=True):
     if request.headers.get("X-Requested-With") == "fetch":
         return jsonify(data)
+    if not data.get("ok", True) and data.get("error"):
+        flash(data["error"], "error")
     return redirect(request.referrer or url_for("discover.index"))
 
 
@@ -154,6 +163,9 @@ def like(uid):
         ex("INSERT OR IGNORE INTO passes(from_id,to_id) VALUES(?,?)", (me["id"], uid))
         return _json_or_back({"ok": True})
     already = q1("SELECT kind FROM likes WHERE from_id=? AND to_id=?", (me["id"], uid))
+    lcap = tiers.cap(me, "likes")
+    if not already and lcap and tiers.likes_today(me["id"]) >= lcap:
+        return _json_or_back({"ok": False, "error": _("Limite de %(n)s likes par jour atteinte. Ajoutez une photo pour en envoyer davantage.") % {"n": lcap}, "upgrade": "/me/profile"})
     if kind == "super":
         p = q1("SELECT * FROM boost_products WHERE kind='superlike' AND active=1")
         if not p:

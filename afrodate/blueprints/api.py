@@ -404,6 +404,24 @@ def d_premium_feature(a):  # SENSIBLE : prix / mode d'une fonctionnalité
     return d_premium_status({})
 
 
+def d_limits_status(a):
+    from ..services import tiers
+    return tiers.status()
+
+
+def d_limits_set(a):  # SENSIBLE : change les plafonds / désactive les règles
+    from ..db import set_setting
+    from ..services import tiers
+    if a.get("enabled") is not None:
+        set_setting("limits.enabled", "1" if a["enabled"] else "0")
+    for k, _l, _x, _y in tiers.LIMITS:
+        for t in (tiers.NOPHOTO, tiers.UNVERIFIED):
+            v = a.get(f"{k}_{t}")
+            if v is not None:
+                set_setting(f"limits.{k}.{t}", str(max(0, int(v))))
+    return tiers.status()
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
     "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
@@ -429,6 +447,8 @@ TOOLS = {
     "premium_status": ("Fonctionnalités premium : paiements actifs ou non, membres réels / seuil (1000), prix et modes de chaque fonctionnalité.", S({}), d_premium_status, "read", False),
     "set_premium_switch": ("SENSIBLE : force l'activation des fonctionnalités payantes (force=on/off/auto) ou change le seuil de membres. Exige scope admin:write et confirm=true.", S({"force": {"type": "string"}, "threshold": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_premium_set, "admin:write", True),
     "set_premium_feature": ("SENSIBLE : modifie une fonctionnalité premium (price_xaf, mode threshold/always/free, enabled, vip_included). Exige scope admin:write et confirm=true.", S({"code": {"type": "string"}, "price_xaf": {"type": "integer"}, "mode": {"type": "string"}, "enabled": {"type": "boolean"}, "vip_included": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("code", "confirm")), d_premium_feature, "admin:write", True),
+    "limits_status": ("Paliers de confiance : règles actives, plafonds par jour (sans photo / non vérifié), nombre de membres sans photo et vérifiés.", S({}), d_limits_status, "read", False),
+    "set_limits": ("SENSIBLE : change les plafonds (convos_nophoto, convos_unverified, likes_nophoto, likes_unverified, discover_nophoto, discover_unverified ; 0 = illimité) ou désactive les règles (enabled=false). Exige admin:write et confirm=true.", S({"enabled": {"type": "boolean"}, "convos_nophoto": {"type": "integer"}, "convos_unverified": {"type": "integer"}, "likes_nophoto": {"type": "integer"}, "likes_unverified": {"type": "integer"}, "discover_nophoto": {"type": "integer"}, "discover_unverified": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_limits_set, "admin:write", True),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),

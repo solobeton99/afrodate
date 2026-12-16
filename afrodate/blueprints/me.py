@@ -10,7 +10,7 @@ from ..db import audit, ex, now, q, q1, setting, setting_int, val
 from ..i18n import _
 from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
 from ..services import visits as visits_svc
-from ..services import notify, wallet
+from ..services import notify, tiers, wallet
 from ..services import photos as photos_svc
 from ..services.core import COMMUNITY_LABEL, age_of, compat_breakdown, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
 
@@ -51,7 +51,7 @@ def visible_filter(viewer):
     return ("u.status='active' AND u.invisible=0 AND u.id!=? AND u.birthdate IS NOT NULL "
             "AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) AND u.id NOT IN (SELECT user_id FROM blocks WHERE blocked_id=?) "
             "AND (u.email IS NULL OR u.email NOT LIKE '%@demo.afrodate.org' OR ? LIKE '%@demo.afrodate.org') "
-            "AND COALESCE(u.is_synthetic,0)=?", [viewer["id"]] * 3 + [viewer["email"] or "", viewer["is_synthetic"] or 0])
+            "AND COALESCE(u.is_synthetic,0)=?" + tiers.hidden_sql(), [viewer["id"]] * 3 + [viewer["email"] or "", viewer["is_synthetic"] or 0])
 
 
 def gender_clause(viewer):
@@ -501,5 +501,5 @@ def visitors():
     total = visits_svc.count(me, days)
     if page == 1:
         ex("UPDATE users SET visits_seen_at=? WHERE id=?", (now(), me["id"]))  # le badge « Nouveau » porte sur ce qui est arrivé depuis la dernière consultation
-    return render_template("me/visitors.html", rows=rows, days=days, page=page, total=total, seen=seen, pages=(total + 23) // 24, ago=visits_svc.ago,
+    return render_template("me/visitors.html", blur=tiers.tier(g.user) == tiers.NOPHOTO and not tiers.exempt(g.user), rows=rows, days=days, page=page, total=total, seen=seen, pages=(total + 23) // 24, ago=visits_svc.ago,
                            n7=visits_svc.count(me, 7), n30=visits_svc.count(me, 30), new=visits_svc.count(me, 30, seen) if seen else total)

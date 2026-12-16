@@ -7,6 +7,7 @@
 <div class="chat" id="chat" data-uid="{{ other['id'] }}" data-last="{{ last_id }}" data-typing="{{ _('écrit…') }}">
  <div class="msgs" id="msgs">{% for m in msgs %}{% include "partials/msg.html" %}{% endfor %}</div>
  <div class="typing" id="typing"></div>
+ {% if quota and quota.active %}<p class="small" style="background:#fff3cd;border-radius:10px;padding:8px 12px">{% if quota.convos_cap %}{{ _("Plus que") }} <b>{{ quota.convos_left }}</b> {{ _("nouvelle(s) conversation(s) aujourd'hui.") }} {% endif %}{% if quota.tier == 'nophoto' %}<a href="/me/profile">{{ _("Ajoutez une photo pour en envoyer 20 par jour") }}</a>{% else %}<a href="/me/verify">{{ _("Faites vérifier votre photo pour lever les limites et envoyer photos et vocaux") }}</a>{% endif %}</p>{% endif %}
  {% if not match %}<p class="small muted">{{ _("Sans match, le nombre de messages sans réponse est limité.") }}</p>{% endif %}
  <details><summary class="small">😊 Stickers</summary><div class="stk">{% for s in stickers %}<button type="button" data-sticker="{{ s }}">{{ s }}</button>{% endfor %}</div></details>
  <form id="composer" class="composer" method="post" action="/messages/{{ other['id'] }}" enctype="multipart/form-data">{{ hidden() }}

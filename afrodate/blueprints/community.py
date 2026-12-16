@@ -11,7 +11,7 @@ import segno
 from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 from PIL import Image, ImageDraw, ImageFont
 
-from ..services import astro, features
+from ..services import astro, features, tiers
 from ..services import profile_share
 from ..db import audit, ex, flag, now, q, q1, setting, setting_int, val
 from ..i18n import CODES, _
@@ -254,6 +254,8 @@ def astro_compat(uid):
     a, b = sign_of(g.user["birthdate"]), sign_of(o["birthdate"])
     if not a or not b:
         abort(404)
+    if tiers.tier(g.user) == tiers.NOPHOTO and tiers.cap(g.user, "convos"):
+        return render_template("community/need_photo.html", what=_("La compatibilité astrale"))
     ent = features.entitlement(g.user, "astro_full", uid)
     if ent["state"] == "locked":  # uniquement une fois le seuil de membres atteint (ou fonctionnalité « toujours payante »)
         return render_template("community/unlock.html", o=o, ent=ent, code="astro_full", back=request.path)

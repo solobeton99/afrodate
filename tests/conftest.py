@@ -28,6 +28,7 @@ def app(tmp_path):
         _reset_mysql()
     a = create_app({"TESTING": True, "DATABASE": str(tmp_path / "t.sqlite3"), "UPLOAD_DIR": str(tmp_path / "up"), "SECRET_KEY": "test-secret", "OTP_ECHO": True})
     os.makedirs(a.config["UPLOAD_DIR"], exist_ok=True)
+    a.config["LIMITS_OFF_FOR_TESTS"] = True
     return a
 
 

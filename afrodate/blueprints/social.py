@@ -9,7 +9,7 @@ from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, rende
 from ..db import audit, ex, flag, now, parse_dt, q, q1, setting_int, val
 from ..i18n import _
 from ..security import has_perm, login_required, scam_signal, throttle
-from ..services import notify, wallet
+from ..services import notify, tiers, wallet
 
 bp = Blueprint("social", __name__)
 LINK_RE = re.compile(r"https?://|www\.", re.I)
@@ -38,6 +38,15 @@ def _blocked_ids(me):
 
 
 # ------------------------------------------------------------------ forums
+@bp.before_request
+def _verified_zone():
+    """Événements (billets), speed dating, salons et lives : profils vérifiés uniquement (admins exemptés)."""
+    p = request.path
+    if g.get("user") and (p.startswith(("/rooms", "/lives", "/speed")) or (p.startswith("/events/") and p.endswith("/ticket"))) and not tiers.can_use_verified_zone(g.user):
+        flash(_("Cette zone est réservée aux profils vérifiés. Faites vérifier votre photo pour y accéder."), "error")
+        return redirect("/me/verify")
+
+
 @bp.route("/forum")
 @login_required
 def forum():

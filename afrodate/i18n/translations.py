@@ -1081,3 +1081,25 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _ZOD.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _ZOD.items() if _k not in TR["pt-BR"]})
+
+_LIM = {
+    "Ajoutez une photo pour en envoyer 20 par jour.": ("Add a photo to send 20 per day.", "Adicione uma foto para enviar 20 por dia.", "Añade una foto para enviar 20 al día.", "أضف صورة لإرسال 20 يوميًا.", "Weka picha utume 20 kwa siku."),
+    "Faites vérifier votre photo pour les débloquer.": ("Get your photo verified to unlock them.", "Verifique sua foto para desbloqueá-las.", "Verifica tu foto para desbloquearlas.", "وثّق صورتك لفتحها.", "Thibitisha picha yako kuzifungua."),
+    "Les photos, vocaux et vidéos sont réservés aux profils vérifiés. Faites vérifier votre photo pour en envoyer.": ("Photos, voice notes and videos are for verified profiles. Get your photo verified to send them.", "Fotos, áudios e vídeos são para perfis verificados. Verifique sua foto para enviá-los.", "Fotos, audios y vídeos son para perfiles verificados. Verifica tu foto para enviarlos.", "الصور والرسائل الصوتية والفيديو للملفات الموثقة. وثّق صورتك لإرسالها.", "Picha, sauti na video ni kwa wasifu uliothibitishwa. Thibitisha picha yako ili kuzituma."),
+    "Limite du jour atteinte : %(n)s nouvelles conversations. ": ("Daily limit reached: %(n)s new conversations. ", "Limite diário atingido: %(n)s novas conversas. ", "Límite diario alcanzado: %(n)s conversaciones nuevas. ", "تم بلوغ الحد اليومي: %(n)s محادثات جديدة. ", "Kikomo cha leo kimefikiwa: mazungumzo mapya %(n)s. "),
+    "Limite de %(n)s likes par jour atteinte. Ajoutez une photo pour en envoyer davantage.": ("Limit of %(n)s likes per day reached. Add a photo to send more.", "Limite de %(n)s curtidas por dia atingido. Adicione uma foto para enviar mais.", "Límite de %(n)s me gusta al día alcanzado. Añade una foto para enviar más.", "تم بلوغ حد %(n)s إعجابات يوميًا. أضف صورة لإرسال المزيد.", "Kikomo cha likes %(n)s kwa siku kimefikiwa. Weka picha utume zaidi."),
+    "Ajoutez votre photo": ("Add your photo", "Adicione sua foto", "Añade tu foto", "أضف صورتك", "Weka picha yako"),
+    "Ajouter ma photo": ("Add my photo", "Adicionar minha foto", "Añadir mi foto", "إضافة صورتي", "Weka picha yangu"),
+    "est disponible dès que votre profil a une photo.": ("is available as soon as your profile has a photo.", "está disponível assim que seu perfil tiver uma foto.", "está disponible en cuanto tu perfil tenga una foto.", "متاح بمجرد أن يحتوي ملفك على صورة.", "inapatikana mara tu wasifu wako ukiwa na picha."),
+    "Ajoutez votre photo pour voir qui a visité votre profil.": ("Add your photo to see who visited your profile.", "Adicione sua foto para ver quem visitou seu perfil.", "Añade tu foto para ver quién visitó tu perfil.", "أضف صورتك لترى من زار ملفك.", "Weka picha yako uone aliyetembelea wasifu wako."),
+    "Ajoutez votre photo pour voir tous les profils et utiliser les filtres.": ("Add your photo to see all profiles and use filters.", "Adicione sua foto para ver todos os perfis e usar filtros.", "Añade tu foto para ver todos los perfiles y usar filtros.", "أضف صورتك لرؤية كل الملفات واستخدام المرشحات.", "Weka picha yako uone wasifu wote na utumie vichujio."),
+    "Plus que": ("Only", "Apenas", "Solo", "بقي فقط", "Zimebaki tu"),
+    "nouvelle(s) conversation(s) aujourd'hui.": ("new conversation(s) left today.", "nova(s) conversa(s) hoje.", "conversación(es) nueva(s) hoy.", "محادثة جديدة اليوم.", "mazungumzo mapya leo."),
+    "Ajoutez une photo pour en envoyer 20 par jour": ("Add a photo to send 20 per day", "Adicione uma foto para enviar 20 por dia", "Añade una foto para enviar 20 al día", "أضف صورة لإرسال 20 يوميًا", "Weka picha utume 20 kwa siku"),
+    "Faites vérifier votre photo pour lever les limites et envoyer photos et vocaux": ("Get your photo verified to remove limits and send photos and voice notes", "Verifique sua foto para remover limites e enviar fotos e áudios", "Verifica tu foto para quitar límites y enviar fotos y audios", "وثّق صورتك لإزالة الحدود وإرسال الصور والرسائل الصوتية", "Thibitisha picha yako kuondoa vikomo na kutuma picha na sauti"),
+    "Cette zone est réservée aux profils vérifiés. Faites vérifier votre photo pour y accéder.": ("This area is for verified profiles. Get your photo verified to access it.", "Esta área é para perfis verificados. Verifique sua foto para acessar.", "Esta zona es para perfiles verificados. Verifica tu foto para acceder.", "هذه المنطقة للملفات الموثقة. وثّق صورتك للدخول.", "Eneo hili ni la wasifu uliothibitishwa. Thibitisha picha yako ili ufikie."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _LIM.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _LIM.items() if _k not in TR["pt-BR"]})

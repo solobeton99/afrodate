@@ -6,7 +6,7 @@ from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, re
 from ..db import ex, now, parse_dt, q, q1, setting_int, val
 from ..i18n import _
 from ..security import login_required, save_audio, save_image, scam_signal, throttle
-from ..services import notify
+from ..services import notify, tiers
 from ..services.core import is_online, ai_run, AIError
 
 bp = Blueprint("chat", __name__)
@@ -102,7 +102,7 @@ def thread(uid):
     if q_:
         msgs = [m for m in msgs if q_ in (m["body"] or "").lower()]
     fl = q1("SELECT * FROM conv_flags WHERE user_id=? AND other_id=?", (me["id"], uid))
-    return render_template("chat/thread.html", other=other, msgs=msgs, stickers=STICKERS, reactions=REACTIONS, fl=fl, match=_is_match(me["id"], uid), is_req=_is_request(me["id"], uid, fl),
+    return render_template("chat/thread.html", quota=tiers.quota(me), other=other, msgs=msgs, stickers=STICKERS, reactions=REACTIONS, fl=fl, match=_is_match(me["id"], uid), is_req=_is_request(me["id"], uid, fl),
                            online=is_online(other), q=q_, last_id=msgs[-1]["id"] if msgs else 0, render_msg=True)
 
 
@@ -137,10 +137,19 @@ def _send(me, other):
         kind, body = "sticker", f["sticker"]
     elif f.get("gif", "").startswith("https://") and f["gif"].lower().split("?")[0].endswith(".gif"):
         kind, body = "gif", f["gif"][:300]
+    if kind in ("photo", "voice", "video") and not tiers.can_attach(me):
+        return _resp({"ok": False, "error": _("Les photos, vocaux et vidéos sont réservés aux profils vérifiés. Faites vérifier votre photo pour en envoyer.")}, 403)
     if kind in ("photo", "voice", "video") and not media:
         return _resp({"ok": False, "error": _("Fichier invalide ou trop volumineux.")}, 400)
     if kind == "text" and not body:
         return _resp({"ok": False, "error": "vide"}, 400)
+    # Paliers : nombre de nouvelles conversations par jour (sans photo / photo non vérifiée)
+    if not q1("SELECT 1 FROM messages WHERE sender_id=? AND recipient_id=?", (me["id"], uid)) and not q1("SELECT 1 FROM messages WHERE sender_id=? AND recipient_id=?", (uid, me["id"])):
+        cap = tiers.cap(me, "convos")
+        if cap and tiers.convos_today(me["id"]) >= cap:
+            msg = _("Limite du jour atteinte : %(n)s nouvelles conversations. ") % {"n": cap}
+            msg += _("Ajoutez une photo pour en envoyer 20 par jour.") if tiers.tier(me) == tiers.NOPHOTO else _("Faites vérifier votre photo pour les débloquer.")
+            return _resp({"ok": False, "error": msg, "upgrade": "/me/profile" if tiers.tier(me) == tiers.NOPHOTO else "/me/verify"}, 429)
     # Anti-spam : demandes de conversation — limite de messages sans réponse hors match
     if not _is_match(me["id"], uid):
         replied = q1("SELECT 1 FROM messages WHERE sender_id=? AND recipient_id=?", (uid, me["id"]))
