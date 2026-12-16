@@ -17,6 +17,14 @@ def public(name):
     return r
 
 
+@bp.route("/media/poster/<name>")
+def poster(name):
+    """Posters publicitaires finis (jamais les images d'origine) : Publiax/Facebook doivent pouvoir les télécharger."""
+    if not name.startswith("poster_") or "/" in name or ".." in name:
+        abort(404)
+    return send_from_directory(os.path.join(current_app.config["UPLOAD_DIR"], "posters"), name, max_age=86400)
+
+
 @bp.route("/media/private/<token>")
 def private(token):
     d = unsign_media(token)

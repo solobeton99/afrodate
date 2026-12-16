@@ -68,6 +68,7 @@ CREATE TABLE IF NOT EXISTS campaigns(id INTEGER PRIMARY KEY, name TEXT, owner_ty
 CREATE TABLE IF NOT EXISTS ad_events(id INTEGER PRIMARY KEY, campaign_id INTEGER, kind TEXT, placement TEXT, country TEXT, click_id TEXT, value_xaf INTEGER DEFAULT 0, created_at TEXT);
 CREATE INDEX IF NOT EXISTS ix_adev ON ad_events(campaign_id, kind);
 CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, body TEXT, template TEXT, slug TEXT UNIQUE, status TEXT DEFAULT 'draft', consent INTEGER DEFAULT 0, scheduled_at TEXT, published_at TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS fb_posters(id INTEGER PRIMARY KEY, image TEXT, poster TEXT, headline TEXT, tagline TEXT, caption TEXT, dest_url TEXT, link TEXT, template TEXT, status TEXT DEFAULT 'draft', scheduled_at TEXT, published_at TEXT, http_status INTEGER, response TEXT, created_by INTEGER, created_at TEXT);
 CREATE TABLE IF NOT EXISTS groups(id INTEGER PRIMARY KEY, name TEXT, kind TEXT, country TEXT, city TEXT, active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS group_members(group_id INTEGER, user_id INTEGER, PRIMARY KEY(group_id, user_id));
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY, user_id INTEGER, group_id INTEGER, body TEXT, image TEXT, kind TEXT DEFAULT 'post', status TEXT DEFAULT 'ok', expires_at TEXT, created_at TEXT);

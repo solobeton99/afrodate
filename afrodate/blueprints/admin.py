@@ -747,6 +747,74 @@ def integrations_test(what):
     return redirect(url_for("admin.integrations"))
 
 
+# --------------------------------------------------- posters publicitaires Facebook
+@bp.route("/posters", methods=["GET", "POST"])
+@needs("*")
+def posters():
+    from datetime import datetime, timedelta
+
+    from ..services import fb_posters, publiax
+    if request.method == "POST":
+        files = [f for f in request.files.getlist("images") if f and f.filename][:20]
+        if not files:
+            flash("Choisissez au moins une image.", "error")
+            return redirect(url_for("admin.posters"))
+        mode, force = request.form.get("mode", "draft"), request.form.get("force") == "1"
+        when = (request.form.get("when") or "").replace("T", " ")
+        try:
+            gap = max(1, int(request.form.get("gap_hours") or 24))
+        except ValueError:
+            gap = 24
+        start = datetime.strptime(when[:16], "%Y-%m-%d %H:%M") if when else datetime.utcnow()
+        ok = bad = 0
+        for i, f in enumerate(files):
+            try:
+                pid = fb_posters.create(f.read(), request.form.get("headline", ""), request.form.get("tagline", ""), request.form.get("caption", ""), request.form.get("dest", ""),
+                                        request.form.get("template", "rose"), g.user["id"])
+                if mode == "now":
+                    r = fb_posters.publish(pid, force=force, user_id=g.user["id"])
+                    flash(f"Poster #{pid} : {_poster_msg(r)}", "ok" if r["status"] == "published" else "error")
+                elif mode == "schedule":
+                    ex("UPDATE fb_posters SET status='scheduled', scheduled_at=? WHERE id=?", ((start + timedelta(hours=gap * i)).strftime("%Y-%m-%d %H:%M:00"), pid))
+                ok += 1
+            except ValueError as e:
+                bad += 1
+                flash(str(e), "error")
+        if ok and mode != "now":
+            flash(f"{ok} poster(s) créé(s)" + (" et programmé(s)." if mode == "schedule" else " (brouillons à vérifier)."), "ok")
+        return redirect(url_for("admin.posters"))
+    rows = q("SELECT * FROM fb_posters ORDER BY id DESC LIMIT 60")
+    clicks = {r["url"]: r["clicks"] for r in q("SELECT url, clicks FROM short_links")}
+    return render_template("admin/posters.html", rows=rows, clicks=clicks, today=fb_posters.today_count(), cap=setting_int("posters.max_per_day", 3), tpls=list(fb_posters.TEMPLATES),
+                           configured=publiax.configured(), base=current_app.config["BASE_URL"])
+
+
+def _poster_msg(r):
+    return {"published": "accepté par Publiax (HTTP %s) — à vérifier sur Facebook." % r["http"], "uncertain": "réponse incertaine de Publiax (HTTP %s) : la publication est peut-être partie, vérifiez sur Facebook AVANT de republier." % r["http"],
+            "failed": "refusé par Publiax (HTTP %s) : %s" % (r["http"], (r["detail"] or "")[:120]), "draft": "Publiax non configuré (Admin › Intégrations)."}[r["status"]]
+
+
+@bp.route("/posters/<int:pid>/<act>", methods=["POST"])
+@needs("*")
+def poster_act(pid, act):
+    from ..services import fb_posters
+    p = q1("SELECT * FROM fb_posters WHERE id=?", (pid,)) or abort(404)
+    if act == "publish":
+        try:
+            r = fb_posters.publish(pid, force=request.form.get("force") == "1", user_id=g.user["id"])
+            flash(f"Poster #{pid} : {_poster_msg(r)}", "ok" if r["status"] == "published" else "error")
+        except ValueError as e:
+            flash(str(e), "error")
+    elif act == "cancel":
+        ex("UPDATE fb_posters SET status='draft', scheduled_at=NULL WHERE id=? AND status='scheduled'", (pid,))
+    elif act == "mark_published":
+        ex("UPDATE fb_posters SET status='published' WHERE id=?", (pid,))
+    elif act == "delete":
+        ex("DELETE FROM fb_posters WHERE id=?", (pid,))
+    audit(g.user["id"], f"poster.{act}", pid)
+    return redirect(url_for("admin.posters"))
+
+
 @bp.route("/audit")
 @needs("*")
 def audit_log():
@@ -863,6 +931,13 @@ def run_jobs():
     for a in q("SELECT * FROM announcements WHERE status='scheduled' AND scheduled_at<=?", (now(),)):
         ex("UPDATE announcements SET status='published', published_at=? WHERE id=?", (now(), a["id"]))
         publish_announcement(a["id"])
+    try:
+        from ..services import fb_posters
+        k = fb_posters.run_scheduled()
+        if k:
+            out.append(f"{k} poster(s) Facebook publié(s)")
+    except Exception as e:  # noqa
+        out.append(f"posters : {str(e)[:80]}")
     ex("UPDATE campaigns SET status='expired', active=0 WHERE ends_at<? AND ends_at!='' AND status='approved' AND owner_type='merchant'", (now(),))
     out.append("nettoyage terminé")
     # sauvegarde automatique quotidienne (la restauration est décrite et testée : docs/DEPLOY.md, tests/test_ops.py)

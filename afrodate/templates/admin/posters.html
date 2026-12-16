@@ -1,0 +1,31 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}<h2>Posters publicitaires Facebook</h2>
+<p class="muted small">Envoyez vos images : AfroDate crée un poster (texte + bouton) et un <b>lien court neuf et unique pour chaque poster</b>, puis le publie sur Facebook via Publiax. Aujourd'hui : <b>{{ today }}</b>{% if cap %} / {{ cap }} publication(s) max (anti-spam){% endif %}.
+{% if not configured %}<br><b style="color:#c0392b">Publiax n'est pas configuré</b> : renseignez-le dans <a href="/admin/integrations">Intégrations</a> pour publier (les brouillons fonctionnent déjà).{% endif %}</p>
+<form method="post" enctype="multipart/form-data" class="card mb">{{ hidden() }}
+<label>Images (jusqu'à 20, JPEG/PNG/WebP)</label><input type="file" name="images" accept="image/*" multiple required>
+<label>Titre sur le poster <span class="small muted">(vide = texte varié automatique)</span></label><input name="headline" maxlength="90" placeholder="ex. Trouvez l'amour sans frontières">
+<label>Sous-titre <span class="small muted">(vide = automatique)</span></label><input name="tagline" maxlength="90">
+<label>Texte du post Facebook <span class="small muted">(le lien court est ajouté automatiquement)</span></label><input name="caption" maxlength="300">
+<label>Lien de destination <span class="small muted">(vide = {{ base }}/register)</span></label><input name="dest" placeholder="{{ base }}/register">
+<label>Style</label><select name="template">{% for t in tpls %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select>
+<label>Action</label><select name="mode"><option value="draft">Créer les brouillons (je vérifie)</option><option value="now">Publier maintenant</option><option value="schedule">Programmer</option></select>
+<div class="row"><div><label>Première publication <span class="small muted">(heure UTC, si programmé)</span></label><input type="datetime-local" name="when"></div>
+<div><label>Écart entre posters (heures)</label><input type="number" name="gap_hours" value="24" min="1"></div></div>
+<label class="small"><input type="checkbox" name="force" value="1" style="width:auto"> Forcer (ignorer le plafond quotidien)</label>
+<button class="btn mt">Créer les posters</button></form>
+{% for p in rows %}<div class="card mb"><div class="row" style="gap:14px;align-items:flex-start">
+{% if p['poster'] %}<a href="/media/poster/{{ p['poster'] }}" target="_blank"><img src="/media/poster/{{ p['poster'] }}" alt="" style="width:150px;border-radius:10px"></a>{% endif %}
+<div style="flex:1;min-width:200px"><b>#{{ p['id'] }} · {{ p['headline'] }}</b>
+<div class="small muted">{{ p['tagline'] }}</div>
+<div class="small">Statut : <span class="pill {{ 'ok' if p['status']=='published' else ('bad' if p['status'] in ('failed','uncertain') else '') }}">{{ {'draft':'brouillon','scheduled':'programmé','published':'publié (accepté)','uncertain':'INCERTAIN — vérifier sur Facebook','failed':'refusé'}[p['status']] }}</span>
+{% if p['scheduled_at'] and p['status']=='scheduled' %} · {{ p['scheduled_at'] }} UTC{% endif %}{% if p['http_status'] %} · HTTP {{ p['http_status'] }}{% endif %}</div>
+<div class="small">Lien : <a href="{{ p['link'] }}" target="_blank" rel="noopener">{{ p['link'] }}</a> · {{ clicks.get(p['dest_url'], 0) }} clic(s)</div>
+<div class="small muted">{{ p['caption'] }}</div>
+<div class="row mt" style="gap:6px;flex-wrap:wrap">
+{% if p['status'] in ('draft','scheduled','failed') %}<form method="post" action="/admin/posters/{{ p['id'] }}/publish">{{ hidden() }}<button class="btn sm">Publier maintenant</button></form>{% endif %}
+{% if p['status'] in ('draft','scheduled','failed') %}<form method="post" action="/admin/posters/{{ p['id'] }}/publish">{{ hidden() }}<input type="hidden" name="force" value="1"><button class="btn sm alt">Forcer</button></form>{% endif %}
+{% if p['status']=='scheduled' %}<form method="post" action="/admin/posters/{{ p['id'] }}/cancel">{{ hidden() }}<button class="btn sm alt">Annuler la programmation</button></form>{% endif %}
+{% if p['status']=='uncertain' %}<form method="post" action="/admin/posters/{{ p['id'] }}/mark_published">{{ hidden() }}<button class="btn sm">Je confirme : bien publié</button></form>
+<form method="post" action="/admin/posters/{{ p['id'] }}/publish">{{ hidden() }}<input type="hidden" name="force" value="1"><button class="btn sm alt">Pas publié : renvoyer</button></form>{% endif %}
+<form method="post" action="/admin/posters/{{ p['id'] }}/delete">{{ hidden() }}<button class="btn sm alt">Supprimer</button></form></div></div></div></div>
+{% else %}<p class="muted">Aucun poster pour l'instant.</p>{% endfor %}{% endblock %}

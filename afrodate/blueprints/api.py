@@ -317,6 +317,47 @@ def d_short_test(a):
     return {"short": shortlinks._shortio(current_app.config["BASE_URL"] + "/?t=test")}
 
 
+# ---- Posters publicitaires Facebook ------------------------------------------------
+def _poster(r):
+    return dict(id=r["id"], status=r["status"], headline=r["headline"], caption=r["caption"], link=r["link"], poster_url=f"{__import__('flask').current_app.config['BASE_URL']}/media/poster/{r['poster']}",
+                scheduled_at=r["scheduled_at"], published_at=r["published_at"], http_status=r["http_status"])
+
+
+def d_poster_list(a):
+    st = a.get("status")
+    rows = q("SELECT * FROM fb_posters WHERE (?='' OR status=?) ORDER BY id DESC LIMIT ?", (st or "", st or "", min(int(a.get("limit") or 30), 100)))
+    return [_poster(r) for r in rows]
+
+
+def d_poster_create(a):
+    """Crée un poster à partir d'une image (image_base64 ou image_url https), avec lien court unique. Peut le programmer (scheduled_at UTC 'AAAA-MM-JJ HH:MM')."""
+    import base64
+    import urllib.request
+
+    from ..services import fb_posters
+    if a.get("image_base64"):
+        raw = base64.b64decode(a["image_base64"].split(",")[-1])
+    elif str(a.get("image_url") or "").startswith("https://"):
+        with urllib.request.urlopen(urllib.request.Request(a["image_url"], headers={"User-Agent": "AfroDate"}), timeout=20) as r:
+            raw = r.read(13 * 1024 * 1024)
+    else:
+        raise ValueError("image_base64 ou image_url (https) requis")
+    pid = fb_posters.create(raw, a.get("headline", ""), a.get("tagline", ""), a.get("caption", ""), a.get("dest_url", ""), a.get("template", "rose"), None)
+    if a.get("scheduled_at"):
+        ex("UPDATE fb_posters SET status='scheduled', scheduled_at=? WHERE id=?", (str(a["scheduled_at"])[:16].replace("T", " ") + ":00", pid))
+    return _poster(q1("SELECT * FROM fb_posters WHERE id=?", (pid,)))
+
+
+def d_poster_publish(a):  # SENSIBLE : publication publique
+    from ..services import fb_posters
+    return fb_posters.publish(int(a["poster_id"]), force=bool(a.get("force")))
+
+
+def d_poster_cancel(a):
+    ex("UPDATE fb_posters SET status='draft', scheduled_at=NULL WHERE id=? AND status='scheduled'", (int(a["poster_id"]),))
+    return {"ok": True}
+
+
 S = lambda props, req=(): {"type": "object", "properties": props, "required": list(req)}
 TOOLS = {
     "list_pending_photos": ("Photos de profil en attente d'approbation (métadonnées).", S({"limit": {"type": "integer"}}), d_photos_pending, "read", False),
@@ -333,6 +374,10 @@ TOOLS = {
     "list_short_links": ("Liens courts créés (code, destination, clics).", S({"limit": {"type": "integer"}}), d_short_list, "read", False),
     "create_short_link": ("Crée un lien court (Short.io si configuré, sinon interne). Les liens de sécurité (reset, vérification, paiement) ne sont jamais raccourcis.", S({"url": {"type": "string"}, "code": {"type": "string"}}, ("url",)), d_short_new, "write", False),
     "test_shortio": ("Teste Short.io en créant un lien court d'essai vers le site.", S({}), d_short_test, "write", False),
+    "list_fb_posters": ("Posters publicitaires Facebook (statut, lien court unique, programmation). Statut 'uncertain' = Publiax a répondu 5xx/délai : vérifier sur Facebook, ne jamais renvoyer avant.", S({"status": {"type": "string"}, "limit": {"type": "integer"}}), d_poster_list, "read", False),
+    "create_fb_poster": ("Crée un poster publicitaire Facebook depuis une image (image_base64 ou image_url https), avec titre/sous-titre/légende variés automatiquement et un lien court NEUF unique. Option scheduled_at (UTC). Ne publie pas.", S({"image_base64": {"type": "string"}, "image_url": {"type": "string"}, "headline": {"type": "string"}, "tagline": {"type": "string"}, "caption": {"type": "string"}, "dest_url": {"type": "string"}, "template": {"type": "string"}, "scheduled_at": {"type": "string"}}), d_poster_create, "write", False),
+    "publish_fb_poster": ("SENSIBLE (publication publique Facebook via Publiax) : publie un poster. Plafond quotidien anti-spam (force=true pour passer outre). Exige scope write et confirm=true. Rapporte le statut réel ; ne renvoie jamais après un statut incertain sans vérification.", S({"poster_id": {"type": "integer"}, "force": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("poster_id", "confirm")), d_poster_publish, "write", True),
+    "cancel_fb_poster": ("Annule la programmation d'un poster (retour en brouillon).", S({"poster_id": {"type": "integer"}}, ("poster_id",)), d_poster_cancel, "write", False),
     "get_stats": ("Statistiques générales (inscriptions, activité, files d'attente).", S({}), d_stats, "read", False),
     "list_new_users": ("Nouvelles inscriptions (sans données de contact).", S({"limit": {"type": "integer"}}), d_new_users, "read", False),
     "list_reports": ("Profils et contenus signalés ouverts.", S({}), d_reports, "read", False),
