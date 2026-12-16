@@ -62,7 +62,7 @@ def media_items(u):
     return [
         dict(label="Photo principale", done=bool(u["main_photo"])),
         dict(label="Au moins une photo supplémentaire", done=nphotos >= 2),
-        dict(label="Présentation vocale ou vidéo, ou téléphone / selfie vérifié", done=bool(u["voice_file"] or u["video_file"] or u["phone_verified"] or u["photo_verified"])),
+        dict(label="Téléphone ou selfie vérifié", done=bool(u["phone_verified"] or u["photo_verified"])),
     ]
 
 

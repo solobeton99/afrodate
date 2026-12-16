@@ -23,8 +23,6 @@
 <div class="fld"><label>{{ _("Photo principale") }}</label><input type="file" name="photo" accept="image/*"></div>
 <div class="fld"><label>{{ _("Photos supplémentaires (10 max)") }}</label><input type="file" name="gallery" accept="image/*" multiple></div>
 <div class="fld"><label>🔒 {{ _("Album privé (visible seulement par les membres que vous autorisez)") }}</label><input type="file" name="private_album" accept="image/*" multiple></div>
-<div class="fld"><label>🎙️ {{ _("Présentation vocale (30 secondes)") }}</label><input type="file" name="voice" accept="audio/*">{% if me['voice_file'] %}<small class="muted">✓ {{ _("Déjà ajoutée") }}</small>{% endif %}</div>
-<div class="fld"><label>🎬 {{ _("Présentation vidéo (30 à 60 secondes, MP4/WebM, 10 Mo max)") }}</label><input type="file" name="video" accept="video/mp4,video/webm">{% if me['video_file'] %}<small class="muted">✓ {{ _("Déjà ajoutée") }}</small>{% endif %}</div>
 <div class="gallery">{% for p in photos %}<div><img src="/media/p/{{ p['file'] }}" alt=""></div>{% endfor %}{% for p, tok in priv %}<div><img src="{{ tok }}" alt="🔒"></div>{% endfor %}</div>
 <div class="trust"><a class="btn ghost sm" href="/me/verify">🛡️ {{ _("Vérifier mon téléphone / mon selfie") }}</a> <a class="btn ghost sm" href="/me/settings">📲 {{ _("Confidentialité de mon WhatsApp") }}</a><p class="muted small">{{ _("La vérification d'identité est facultative et n'est jamais nécessaire pour atteindre 100 %. Votre numéro WhatsApp reste privé.") }}</p></div>
 {% endif %}

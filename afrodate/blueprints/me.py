@@ -159,17 +159,6 @@ def profile_edit():
         sent += [photos_svc.submit(u["id"], fl, private=True) for fl in request.files.getlist("private_album")[:10]]
         if any(sent):
             flash(_("Photos envoyées : elles seront visibles après approbation par un modérateur."), "ok")
-        v = save_audio(request.files.get("voice"), subdir="public")
-        if v:
-            ex("UPDATE users SET voice_file=? WHERE id=?", (v, u["id"]))
-        vf = request.files.get("video")
-        if vf and vf.filename:
-            from .chat import _save_video
-            data_name = _save_video_public(vf)
-            if data_name:
-                ex("UPDATE users SET video_file=? WHERE id=?", (data_name, u["id"]))
-            else:
-                flash(_("Vidéo invalide (MP4 ou WebM, 10 Mo maximum)."), "error")
         refresh_badges(u["id"])
         flash(_("Profil enregistré."), "ok")
         return redirect(url_for("me.profile_edit"))

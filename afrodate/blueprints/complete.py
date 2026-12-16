@@ -71,13 +71,3 @@ def _save_media(u):
     sent += [photos_svc.submit(uid, fl, private=True) for fl in request.files.getlist("private_album")[:10]]
     if any(sent):
         flash(_("Photos envoyées : elles seront visibles après approbation par un modérateur."), "ok")
-    v = save_audio(request.files.get("voice"), subdir="public")
-    if v:
-        ex("UPDATE users SET voice_file=? WHERE id=?", (v, uid))
-    vf = request.files.get("video")
-    if vf and vf.filename:
-        name = _save_video_public(vf)
-        if name:
-            ex("UPDATE users SET video_file=? WHERE id=?", (name, uid))
-        else:
-            flash(_("Vidéo invalide (MP4 ou WebM, 10 Mo maximum)."), "error")

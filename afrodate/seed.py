@@ -64,7 +64,6 @@ BOOSTS = [("boost_1h", "Boost 1 heure", 20, 1, "global", "boost"), ("boost_24h",
           ("country_24h", "Mise en avant dans mon pays (24 h)", 300, 24, "country", "boost"), ("diaspora_24h", "Mise en avant diaspora (24 h)", 300, 24, "diaspora", "boost"),
           ("superlike", "Super Like", 20, 0, "", "superlike"), ("frame_gold", "Cadre photo doré (30 j)", 80, 720, "", "frame"),
           ("theme_rose", "Thème de profil Rose Royal (30 j)", 60, 720, "", "theme"), ("featured_post", "Publication mise en avant (24 h)", 100, 24, "", "post"),
-          ("promo_video", "Vidéo promotionnelle de profil (7 j)", 200, 168, "", "video"),
           ("frame_rose", "Cadre photo rose (30 j)", 60, 720, "", "frame"), ("frame_diamond", "Cadre photo diamant (30 j)", 150, 720, "", "frame"),
           ("theme_night", "Thème de profil Nuit étoilée (30 j)", 60, 720, "", "theme"), ("theme_gold", "Thème de profil Or africain (30 j)", 80, 720, "", "theme"),
           ("anim_hearts", "Animation de profil : cœurs (30 j)", 70, 720, "", "animation"), ("anim_glow", "Animation de profil : halo lumineux (30 j)", 70, 720, "", "animation"),
@@ -151,6 +150,7 @@ def seed_reference():
         ex("INSERT OR IGNORE INTO badges(code,category,name,icon,color,price_xaf,duration_days,threshold_xaf,sort) VALUES(?,?,?,?,?,?,?,?,?)", (*b, i))
     for b in BOOSTS:
         ex("INSERT OR IGNORE INTO boost_products(code,name,price_coins,hours,scope,kind) VALUES(?,?,?,?,?,?)", b)
+    ex("UPDATE boost_products SET active=0 WHERE kind=?", ("video",))  # pas de vidéo dans AfroDate
     from .services.core import DEFAULT_AI
     for code, label, prompt in DEFAULT_AI:
         ex("INSERT OR IGNORE INTO ai_features(code,label,model,fallback_model,system_prompt,daily_free,coin_cost) VALUES(?,?,?,?,?,3,10)",

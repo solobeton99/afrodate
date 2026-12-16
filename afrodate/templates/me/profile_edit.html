@@ -18,12 +18,9 @@
 <label>{{ _("Langues parlées") }}</label><div class="row">{% set mine = (me['languages'] or '').split(',') %}{% for l in spoken %}<label class="chk" style="margin:0"><input type="checkbox" name="languages" value="{{ l }}" {{ 'checked' if l in mine }}> {{ l }}</label>{% endfor %}</div>
 <label>{{ _("Centres d'intérêt") }}</label><input name="interests" value="{{ me['interests'] or '' }}" maxlength="300">
 <label>{{ _("À propos de moi") }}</label><textarea name="bio" maxlength="800">{{ me['bio'] or '' }}</textarea>
-<label>{{ _("Vidéo de présentation (lien https)") }}</label><input type="url" name="video_url" value="{{ me['video_url'] or '' }}">
 {% include "partials/photo_rules.html" %}{% include "partials/photo_waiting.html" %}<label>{{ _("Photo principale") }}</label><input type="file" name="photo" accept="image/*">
 <label>{{ _("Photos publiques supplémentaires (6 max)") }}</label><input type="file" name="gallery" accept="image/*" multiple>
 <label>{{ _("Album privé (visible seulement par les membres que vous autorisez)") }}</label><input type="file" name="private_album" accept="image/*" multiple>
-<label>{{ _("Vidéo de présentation (fichier MP4/WebM, 10 Mo max)") }}</label><input type="file" name="video" accept="video/mp4,video/webm">{% if me['video_file'] %}<video controls preload="none" src="/media/p/{{ me['video_file'] }}" style="max-width:260px;display:block;margin:6px 0"></video>{% endif %}
-<label>{{ _("Présentation vocale") }}</label><input type="file" name="voice" accept="audio/*">
 <button class="btn block mt" type="submit">{{ _("Enregistrer") }}</button></form>
 <h3 class="mt">{{ _("Mes photos") }}</h3><div class="gallery">{% for p in photos %}<div><img src="/media/p/{{ p['file'] }}" alt=""><form method="post" action="/me/photo/{{ p['id'] }}/delete" data-confirm="{{ _('Supprimer cette photo ?') }}">{{ hidden() }}<button class="btn sm danger block">✕</button></form></div>{% endfor %}
 {% for p, tok in priv %}<div><img src="{{ tok }}" alt="🔒"><form method="post" action="/me/photo/{{ p['id'] }}/delete" data-confirm="{{ _('Supprimer cette photo ?') }}">{{ hidden() }}<button class="btn sm danger block">🔒 ✕</button></form></div>{% endfor %}</div>

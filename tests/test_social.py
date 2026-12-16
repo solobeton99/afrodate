@@ -11,7 +11,7 @@ def T(c, path="/community"):
 
 def test_social_pages_load(app, make_user):
     c, _ = make_user("s1@test.io")
-    for p in ("/forum", "/polls", "/rooms", "/lives", "/speed", "/testimonials", "/me/tickets", "/community", "/events", "/play"):
+    for p in ("/forum", "/polls", "/rooms", "/speed", "/testimonials", "/me/tickets", "/community", "/events", "/play"):
         assert c.get(p).status_code == 200, p
     with app.app_context():
         assert val("SELECT COUNT(*) FROM forum_cats") >= 5 and val("SELECT COUNT(*) FROM rooms") >= 3
@@ -74,30 +74,10 @@ def test_room_chat_blocks_links_and_polls(app, make_user):
     assert [m["body"] for m in rows] == ["Bonsoir tout le monde"]
 
 
-def test_live_needs_verification_validation_and_embed(app, make_user):
-    h, hid = make_user("l1@test.io", "Hôte")
-    t = T(h, "/lives")
-    h.post("/lives/new", data=dict(csrf_token=t, title="Live", starts_at="2030-01-01T20:00"))
-    with app.app_context():
-        assert val("SELECT COUNT(*) FROM lives") == 0  # photo non vérifiée
-        ex("UPDATE users SET photo_verified=1 WHERE id=?", (hid,))
-    h.post("/lives/new", data=dict(csrf_token=t, title="Live", starts_at="2030-01-01T20:00", stream_url="https://evil.example.com/x"))
-    with app.app_context():
-        assert val("SELECT COUNT(*) FROM lives") == 0  # hôte de diffusion non autorisé
-    h.post("/lives/new", data=dict(csrf_token=t, title="Live", starts_at="2030-01-01T20:00", stream_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
-    with app.app_context():
-        lid = q1("SELECT id, status FROM lives")["id"]
-    other, _ = make_user("l2@test.io")
-    assert other.get(f"/lives/{lid}").status_code == 404  # pas encore validé
-    m, _ = make_user("lm@test.io", role="moderator")
-    m.post(f"/lives/{lid}", data=dict(csrf_token=T(m, "/lives"), act="approve"))
-    h.post(f"/lives/{lid}", data=dict(csrf_token=t, act="go"))
-    html = other.get(f"/lives/{lid}").get_data(as_text=True)
-    assert "youtube-nocookie.com/embed/dQw4w9WgXcQ" in html
-    to = T(other, f"/lives/{lid}")
-    other.post(f"/lives/{lid}", data=dict(csrf_token=to, act="chat", body="Bravo !"))
-    assert other.get(f"/lives/{lid}/poll?after=0").get_json()[0]["body"] == "Bravo !"
-
+def test_lives_removed(app, make_user):
+    # AfroDate n'a ni vidéo ni direct : /lives n'existe plus
+    c = app.test_client()
+    assert c.get("/lives").status_code == 404
 
 def test_speed_dating_flow_and_match(app, make_user):
     a, aid = make_user("sd1@test.io", "Adam", gender="man", seeking="woman")

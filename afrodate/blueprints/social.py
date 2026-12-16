@@ -42,6 +42,8 @@ def _blocked_ids(me):
 def _verified_zone():
     """Événements (billets), speed dating, salons et lives : profils vérifiés uniquement (admins exemptés)."""
     p = request.path
+    if p.startswith("/lives"):
+        abort(404)  # pas de vidéo ni de direct dans AfroDate
     if g.get("user") and (p.startswith(("/rooms", "/lives", "/speed")) or (p.startswith("/events/") and p.endswith("/ticket"))) and not tiers.can_use_verified_zone(g.user):
         flash(_("Cette zone est réservée aux profils vérifiés. Faites vérifier votre photo pour y accéder."), "error")
         return redirect("/me/verify")

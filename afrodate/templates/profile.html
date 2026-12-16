@@ -24,9 +24,6 @@
   <div class="card mt"><h3>{{ _("À propos") }}</h3><p>{{ (u['bio'] or '—')|nl2br }}</p>
    <table>{% for label, v in [(_('Profession'), u['profession']), (_('Religion'), u['religion']), (_('Taille'), (u['height'] ~ ' cm') if u['height'] else ''), (_('Langues'), u['languages']), (_('Pays d\'origine'), country_name(u['country_origin'])), (_('Communauté'), _(COMMUNITY_LABEL.get(u['community'], '')) if u['community'] else ''), (_('Voyage prévu'), country_name(u['travel_country']) if u['travel_country'] else ''), (_('Relations à distance'), '✓' if u['distance_ok'] else '')] %}{% if v %}<tr><th>{{ label }}</th><td>{{ v }}</td></tr>{% endif %}{% endfor %}</table>
    {% if u['interests'] %}<div class="mt">{% for i in u['interests']|csvlist %}<span class="tag">{{ i }}</span>{% endfor %}</div>{% endif %}
-   {% if u['voice_file'] %}<audio controls preload="none" src="/media/p/{{ u['voice_file'] }}" class="mt"></audio>{% endif %}
-   {% if u['video_file'] %}<video controls preload="none" src="/media/p/{{ u['video_file'] }}" style="max-width:100%;border-radius:12px" class="mt"></video>{% endif %}
-   {% if u['video_url'] %}<p><a href="{{ u['video_url'] }}" rel="noopener nofollow" target="_blank">▶ {{ _("Vidéo de présentation") }}</a></p>{% endif %}</div>
   {% if n_priv %}<div class="card mt"><h3>🔒 {{ _("Album privé") }} ({{ n_priv }})</h3>
    {% if priv %}<div class="gallery nosave">{% for t in priv %}<img src="{{ t }}" alt="" draggable="false">{% endfor %}</div>
    {% elif u['album_price'] and album_ok and u['id'] != me['id'] %}<p>{{ _("Accès définitif à cet album :") }} <b>{{ u['album_price'] }} AfroCoins</b></p>

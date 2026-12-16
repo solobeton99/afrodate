@@ -129,10 +129,6 @@ def _send(me, other):
     if request.files.get("photo") and request.files["photo"].filename:
         media = save_image(request.files["photo"], subdir="chat", max_side=960, quality=72)  # compressé pour la data mobile
         kind = "photo"
-    elif request.files.get("voice") and request.files["voice"].filename:
-        media, kind = save_audio(request.files["voice"], subdir="chat"), "voice"
-    elif request.files.get("video") and request.files["video"].filename:
-        media, kind = _save_video(request.files["video"]), "video"
     elif f.get("sticker") in STICKERS:
         kind, body = "sticker", f["sticker"]
     elif f.get("gif", "").startswith("https://") and f["gif"].lower().split("?")[0].endswith(".gif"):

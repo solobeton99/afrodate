@@ -13,8 +13,6 @@
  <form id="composer" class="composer" method="post" action="/messages/{{ other['id'] }}" enctype="multipart/form-data">{{ hidden() }}
   <textarea id="body" name="body" rows="1" placeholder="{{ _('Votre message…') }}" maxlength="2000"></textarea>
   <label class="btn ghost sm" style="margin:0">📷<input type="file" name="photo" accept="image/*" hidden data-autosend></label>
-  <label class="btn ghost sm" style="margin:0">🎬<input type="file" name="video" accept="video/mp4,video/webm" hidden data-autosend></label>
-  <button type="button" id="recbtn" class="btn ghost sm">🎤</button>
   <button class="btn" type="submit">➤</button></form>
 </div>
 </div>{% endblock %}
