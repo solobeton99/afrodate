@@ -30,6 +30,14 @@ def live_allowed():
     return mode() == "production" and setting("payments.live_enabled", "0") == "1"
 
 
+def may_test(user_id):
+    """Sandbox et clés de test : réservés aux admins (et aux comptes synthétiques du laboratoire)."""
+    u = q1("SELECT role, is_synthetic FROM users WHERE id=?", (user_id,)) if user_id else None
+    if not u:
+        return False
+    return u["role"] == "admin" or bool(u["is_synthetic"] and current_app.config.get("SIMLAB_ENABLED"))
+
+
 def currency_for(country_code):
     c = q1("SELECT currency FROM countries WHERE code=?", (country_code,))
     return c["currency"] if c else "XAF"
@@ -41,13 +49,17 @@ def to_local(amount_xaf, cur):
     return round(amount_xaf * rate, (r["decimals"] if r else 0))
 
 
-def providers_available(country_code):
-    out = [("sandbox", "Mode test (sandbox)")] if mode() == "sandbox" else []
-    if stripe_ok():
+def providers_available(country_code, user_id=None):
+    tester = may_test(user_id)
+
+    def usable(code):
+        return tester or (live_allowed() and not PROVIDERS[code].is_test())
+    out = [("sandbox", "Mode test (sandbox)")] if mode() == "sandbox" and tester else []
+    if stripe_ok() and usable("stripe"):
         out.append(("stripe", "Carte bancaire (Stripe)"))
-    if paypal_ok():
+    if paypal_ok() and usable("paypal"):
         out.append(("paypal", "PayPal"))
-    if setting("saaspay.enabled", "0") == "1" and setting("saaspay.api_key", ""):
+    if setting("saaspay.enabled", "0") == "1" and setting("saaspay.api_key", "") and usable("saaspay"):
         c = q1("SELECT active, finance_enabled FROM countries WHERE code=?", (country_code,))
         if c and c["active"] and c["finance_enabled"]:
             out.append(("saaspay", "Mobile Money / Carte (SaaSPay)"))
@@ -67,6 +79,8 @@ def validate_msisdn(msisdn):
 def create(user, pack, provider, operator, msisdn, purpose="coins", ref_id=None, amount_xaf=None, coins=None):
     if provider == "sandbox" and mode() != "sandbox":
         raise PaymentError("Le mode test est désactivé.")
+    if (provider == "sandbox" or (provider in PROVIDERS and PROVIDERS[provider].is_test())) and not may_test(user["id"]):
+        raise PaymentError("Le mode test est réservé aux administrateurs.")
     if provider != "sandbox":
         if provider not in PROVIDERS:
             raise PaymentError("Prestataire inconnu.")

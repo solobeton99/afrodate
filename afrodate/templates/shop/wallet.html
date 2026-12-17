@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
 {% block title %}{{ _("Portefeuille") }} — {{ site_name }}{% endblock %}
 {% block content %}<div class="wrap" style="padding:24px 16px"><h1>👛 {{ _("Portefeuille") }}</h1>
-{% if mode == 'sandbox' %}<div class="flash info">🧪 {{ _("Mode test : aucun paiement réel n'est effectué.") }}</div>{% endif %}
+{% if mode == 'sandbox' and tester %}<div class="flash info">🧪 {{ _("Mode test : aucun paiement réel n'est effectué.") }}</div>{% endif %}
 <p class="muted">{{ _("Tout reste gratuit : inscription, recherche, messagerie. Les AfroCoins servent uniquement aux extras facultatifs (cadeaux, boosts, badges).") }}</p>
 <div class="grid g3 mb">
  <div class="card center"><div class="stat coin">{{ s['coins'] }}</div>AfroCoins<div class="small muted">{{ s['coins_promo'] }} {{ _("promo") }} · {{ s['coins_bought'] }} {{ _("achetés") }}</div></div>

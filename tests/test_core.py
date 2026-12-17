@@ -109,7 +109,7 @@ def _pack(app):
 
 
 def test_sandbox_payment_credits_once(app, make_user):
-    c, uid = make_user("pay@test.io")
+    c, uid = make_user("pay@test.io", role="admin")
     t = csrf_of(c, "/wallet")
     pack = _pack(app)
     r = c.post("/wallet/buy", data=dict(csrf_token=t, pack=pack["id"], provider="sandbox", operator="x", msisdn=""))
@@ -247,3 +247,31 @@ def test_withdrawal_disabled_by_default(app, make_user):
     with app.app_context():
         assert val("SELECT COUNT(*) FROM withdrawals") == 0
         assert wallet.balance(uid, "cash_available") == 20000
+
+
+def test_sandbox_reserved_to_admins(app, make_user):
+    c, uid = make_user("member@test.io")
+    pack = _pack(app)
+    html = c.get("/wallet").get_data(as_text=True)
+    assert "Mode test" not in html
+    t = csrf_of(c, "/wallet")
+    c.post("/wallet/buy", data=dict(csrf_token=t, pack=pack["id"], provider="sandbox", operator="x", msisdn=""))
+    with app.app_context():
+        assert not q1("SELECT 1 FROM payments WHERE user_id=?", (uid,))
+        # ancien paiement sandbox en attente : ne peut plus être validé par le membre
+        pid = ex("INSERT INTO payments(user_id,purpose,provider,operator,amount_xaf,currency,amount_local,coins,status,mode,created_at) VALUES(?,'coins','sandbox','',500,'XAF',500,100,'pending','sandbox','2026-01-01')", (uid,))
+    c.post(f"/pay/sandbox/{pid}", data=dict(csrf_token=t, result="success"))
+    with app.app_context():
+        assert wallet.coins(uid) == 0
+
+
+def test_test_keys_reserved_to_admins(app, make_user):
+    _c, uid = make_user("m2@test.io")
+    _a, aid = make_user("boss@test.io", role="admin")
+    with app.app_context():
+        from afrodate.db import set_setting
+        set_setting("stripe.enabled", "1"); set_setting("stripe.secret_key", "sk_test_x", secret=True)
+        assert "stripe" not in [p for p, _ in payments.providers_available("CM", uid)]
+        assert "stripe" in [p for p, _ in payments.providers_available("CM", aid)]
+        with pytest.raises(payments.PaymentError):
+            payments.create({"id": uid, "country_res": "CM"}, {"price_xaf": 500, "coins": 1, "bonus": 0}, "stripe", "", "")

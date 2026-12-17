@@ -29,7 +29,7 @@ def wallet_page():
     uid = g.user["id"]
     s = wallet.summary(uid)
     packs = q("SELECT * FROM packs WHERE active=1 ORDER BY sort, coins")
-    provs = payments.providers_available(g.user["country_res"])
+    provs = payments.providers_available(g.user["country_res"], g.user["id"])
     hist = q("SELECT * FROM ledger WHERE user_id=? AND bucket IN ('coins_bought','coins_promo') ORDER BY id DESC LIMIT 40", (uid,))
     pays = q("SELECT * FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20", (uid,))
     sent = q("SELECT gs.*, g.emoji, g.name gname, u.display_name FROM gift_sends gs JOIN gifts g ON g.id=gs.gift_id JOIN users u ON u.id=gs.to_id WHERE gs.from_id=? ORDER BY gs.id DESC LIMIT 20", (uid,))
@@ -40,7 +40,7 @@ def wallet_page():
     can_withdraw = flag("feature.withdrawals", False) and bool(cty and cty["finance_enabled"])
     ident = q1("SELECT * FROM verifications WHERE user_id=? AND kind='identity' ORDER BY id DESC LIMIT 1", (uid,))
     return render_template("shop/wallet.html", ident=ident, s=s, packs=packs, provs=provs, hist=hist, pays=pays, sent=sent, recv=recv, wds=wds, accts=accts,
-                           can_withdraw=can_withdraw, ops=payments.operators(g.user["country_res"]), mode=payments.mode(),
+                           can_withdraw=can_withdraw, ops=payments.operators(g.user["country_res"]), mode=payments.mode(), tester=payments.may_test(g.user["id"]),
                            min_wd=setting_int("withdraw.min_xaf", 5000), pct=setting("withdraw.commission_pct", "10"))
 
 
@@ -50,7 +50,7 @@ def buy():
     throttle("buy", 10, 3600, per="user")
     pack = q1("SELECT * FROM packs WHERE id=? AND active=1", (request.form.get("pack", type=int),))
     prov = request.form.get("provider", "")
-    if not pack or prov not in [p for p, _l in payments.providers_available(g.user["country_res"])]:
+    if not pack or prov not in [p for p, _l in payments.providers_available(g.user["country_res"], g.user["id"])]:
         flash(_("Moyen de paiement indisponible."), "error")
         return redirect(url_for("shop.wallet_page"))
     msisdn = payments.validate_msisdn(request.form.get("msisdn"))
@@ -69,7 +69,7 @@ def buy():
 @login_required
 def sandbox_pay(pid):
     p = q1("SELECT * FROM payments WHERE id=? AND user_id=? AND provider='sandbox'", (pid, g.user["id"]))
-    if not p or payments.mode() != "sandbox":
+    if not p or payments.mode() != "sandbox" or not payments.may_test(g.user["id"]):
         abort(404)
     if request.method == "POST" and p["status"] == "pending":
         payments.settle(pid, "success" if request.form.get("result") == "success" else "failed", provider_ref=f"SBX-{pid}")
@@ -84,7 +84,7 @@ def paypal_return():
     p = q1("SELECT * FROM payments WHERE id=? AND user_id=? AND provider='paypal'", (request.args.get("pid", type=int), g.user["id"]))
     if not p:
         abort(404)
-    if p["status"] == "pending":
+    if p["status"] == "pending" and (not payments.PROVIDERS["paypal"].is_test() or payments.may_test(g.user["id"])):
         try:
             st, raw = payments.PROVIDERS["paypal"].capture(p)
             if st in ("success", "failed"):

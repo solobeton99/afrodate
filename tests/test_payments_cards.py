@@ -42,23 +42,24 @@ def test_dev_login_with_key(app):
 
 def test_providers_and_guard(app, monkeypatch):
     with app.app_context():
-        assert ("stripe", "Carte bancaire (Stripe)") not in payments.providers_available("CM")
+        aid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at,role) VALUES('ad@t.io','x','A','CM','2026-01-01','admin')")
+        assert ("stripe", "Carte bancaire (Stripe)") not in payments.providers_available("CM", aid)
         set_setting("stripe.enabled", "1"); set_setting("stripe.secret_key", "sk_test_abc", secret=True)
         set_setting("paypal.enabled", "1"); set_setting("paypal.client_id", "cid"); set_setting("paypal.client_secret", "sec", secret=True)
-        codes = [c for c, _l in payments.providers_available("CM")]
+        codes = [c for c, _l in payments.providers_available("CM", aid)]
         assert "stripe" in codes and "paypal" in codes
         # clé RÉELLE sans validation => refus
         set_setting("stripe.secret_key", "sk_live_abc", secret=True)
         pack = {"price_xaf": 6560, "coins": 100, "bonus": 0}
         with pytest.raises(payments.PaymentError):
-            payments.create({"id": 1, "country_res": "CM"}, pack, "stripe", "", "")
+            payments.create({"id": aid, "country_res": "CM"}, pack, "stripe", "", "")
 
 
 def test_stripe_flow_and_webhook(app, monkeypatch):
     c = app.test_client()
     with app.app_context():
         set_setting("stripe.enabled", "1"); set_setting("stripe.secret_key", "sk_test_abc", secret=True); set_setting("stripe.webhook_secret", "whsec_x", secret=True)
-        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('s@t.io','x','S','CM','2026-01-01')")
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at,role) VALUES('s@t.io','x','S','CM','2026-01-01','admin')")
         user = q1("SELECT * FROM users WHERE id=?", (uid,))
         calls = []
         monkeypatch.setattr(payments, "_http", lambda m, u, h=None, d=None, timeout=20: (calls.append((m, u, d)) or {"id": "cs_1", "url": "https://checkout.stripe.com/c/pay/cs_1"}))
@@ -83,7 +84,7 @@ def test_stripe_amount_mismatch_never_credits(app, monkeypatch):
     c = app.test_client()
     with app.app_context():
         set_setting("stripe.enabled", "1"); set_setting("stripe.secret_key", "sk_test_abc", secret=True); set_setting("stripe.webhook_secret", "whsec_x", secret=True)
-        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('m@t.io','x','M','CM','2026-01-01')")
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at,role) VALUES('m@t.io','x','M','CM','2026-01-01','admin')")
         user = q1("SELECT * FROM users WHERE id=?", (uid,))
         monkeypatch.setattr(payments, "_http", lambda *a, **k: {"id": "cs_2", "url": "https://x"})
         with app.test_request_context():
@@ -100,7 +101,7 @@ def test_stripe_amount_mismatch_never_credits(app, monkeypatch):
 def test_paypal_capture(app, monkeypatch):
     with app.app_context():
         set_setting("paypal.enabled", "1"); set_setting("paypal.client_id", "cid"); set_setting("paypal.client_secret", "sec", secret=True)
-        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('pp@t.io','x','P','CM','2026-01-01')")
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at,role) VALUES('pp@t.io','x','P','CM','2026-01-01','admin')")
         user = q1("SELECT * FROM users WHERE id=?", (uid,))
         seq = []
         def fake(m, u, h=None, d=None, timeout=20):
@@ -124,7 +125,7 @@ def test_saaspay_checkout_and_signed_webhook(app, monkeypatch):
     c = app.test_client()
     with app.app_context():
         set_setting("saaspay.enabled", "1"); set_setting("saaspay.api_key", "sk_test_abc", secret=True); set_setting("saaspay.webhook_secret", "sec_w", secret=True)
-        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at) VALUES('sp@t.io','x','Sp','CM','2026-01-01')")
+        uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at,role) VALUES('sp@t.io','x','Sp','CM','2026-01-01','admin')")
         user = q1("SELECT * FROM users WHERE id=?", (uid,))
         seen = {}
         def fake(m, u, h=None, d=None, timeout=20):
@@ -132,7 +133,7 @@ def test_saaspay_checkout_and_signed_webhook(app, monkeypatch):
             return {"id": "sess-uuid", "checkout_url": "https://pay.saspay.me/c/sess"}
         monkeypatch.setattr(payments, "_http", fake)
         ex("UPDATE countries SET finance_enabled=1 WHERE code='CM'")
-        assert "saaspay" in [x for x, _l in payments.providers_available("CM")]
+        assert "saaspay" in [x for x, _l in payments.providers_available("CM", uid)]
         with app.test_request_context():
             p, url = payments.create(user, {"price_xaf": 6560, "coins": 100, "bonus": 0}, "saaspay", "", "")
         assert url == "https://pay.saspay.me/c/sess" or url.endswith("/c/sess")

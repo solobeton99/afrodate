@@ -454,7 +454,7 @@ def advertise():
         flash(_("Campagne créée : réglez-la pour l'envoyer en validation."), "ok")
         return redirect(url_for("community.advertise"))
     rows = q("SELECT * FROM campaigns WHERE owner_type='merchant' AND owner_id=? ORDER BY id DESC", (g.user["id"],))
-    return render_template("community/advertise.html", rows=rows, stats=ad_stats(), provs=payments.providers_available(g.user["country_res"]))
+    return render_template("community/advertise.html", rows=rows, stats=ad_stats(), provs=payments.providers_available(g.user["country_res"], g.user["id"]))
 
 
 @bp.route("/advertise/<int:cid>/pay", methods=["POST"])
@@ -462,7 +462,7 @@ def advertise():
 def advertise_pay(cid):
     c = q1("SELECT * FROM campaigns WHERE id=? AND owner_id=? AND status='pending_payment'", (cid, g.user["id"])) or abort(404)
     prov = request.form.get("provider", "sandbox")
-    if prov not in [p for p, _l in payments.providers_available(g.user["country_res"])]:
+    if prov not in [p for p, _l in payments.providers_available(g.user["country_res"], g.user["id"])]:
         flash(_("Moyen de paiement indisponible."), "error")
         return redirect(url_for("community.advertise"))
     try:
