@@ -185,7 +185,7 @@ class MyConn:
             except self._pm.err.Error as e:
                 if e.args and e.args[0] in (1061, 1050):  # index / table déjà présents
                     continue
-                raise
+                raise RuntimeError("schéma MySQL : %s -> %s" % (st[:300], e)) from e
 
     def columns(self, table):
         return [r["COLUMN_NAME"] for r in self.execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?", (table,)).fetchall()]
