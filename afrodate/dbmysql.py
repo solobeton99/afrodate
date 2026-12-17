@@ -185,6 +185,8 @@ class MyConn:
             except self._pm.err.Error as e:
                 if e.args and e.args[0] in (1061, 1050):  # index / table déjà présents
                     continue
+                if st.upper().startswith("CREATE INDEX") and e.args and e.args[0] in (1071, 1170, 1069):
+                    continue  # un index de confort trop large : on l'ignore, l'appli fonctionne sans
                 raise RuntimeError("schéma MySQL : %s -> %s" % (st[:300], e)) from e
 
     def columns(self, table):
