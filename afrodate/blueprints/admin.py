@@ -789,16 +789,29 @@ def integrations_test(what):
     import urllib.request
     try:
         if what == "publiax":
-            base, key = setting("publiax.api_url", ""), setting("publiax.api_key", "")
-            if not (base and key):
-                raise ValueError("URL et clé Publiax à renseigner.")
-            req = urllib.request.Request(base, headers={"Authorization": "Bearer " + key})
+            base, key, path = setting("publiax.api_url", ""), setting("publiax.api_key", ""), setting("publiax.publish_path", "")
+            if not (base and key and path):
+                raise ValueError("URL, clé et chemin de publication Publiax à renseigner.")
+            # GET sur le chemin de publication : Publiax vérifie la clé et liste les pages autorisées, sans rien publier.
+            req = urllib.request.Request(base.rstrip("/") + path, headers={"Authorization": "Bearer " + key, "Accept": "application/json"})
             try:
-                code = urllib.request.urlopen(req, timeout=15).status
+                with urllib.request.urlopen(req, timeout=15) as r:
+                    code, raw = r.status, r.read()
             except urllib.error.HTTPError as e:
-                code = e.code
-            ok = code < 500 and code not in (401, 403)
-            flash(f"Publiax : réponse HTTP {code} — " + ("serveur joignable, clé acceptée." if ok else "clé refusée ou serveur en erreur."), "ok" if ok else "error")
+                code, raw = e.code, b""
+            try:
+                data = json.loads(raw.decode() or "{}")
+            except ValueError:
+                data = {}
+            if code == 200 and isinstance(data, dict) and data.get("ok") is True and data.get("destinations"):
+                pages = ", ".join(str(d.get("name") or d.get("id")) for d in data["destinations"])
+                flash(f"Publiax : clé acceptée. Page(s) autorisée(s) : {pages}", "ok")
+            elif code in (401, 403):
+                flash(f"Publiax : clé refusée (HTTP {code}).", "error")
+            elif code == 200 and isinstance(data, dict) and data.get("ok") is True:
+                flash("Publiax : clé acceptée, mais sa page n'est plus connectée dans Publiax.", "error")
+            else:
+                flash(f"Publiax : réponse inattendue (HTTP {code}). Vérifiez l'URL et le chemin de publication (/api/v1/publish).", "error")
         elif what == "ai":
             key = setting("ai.openrouter_key", "") or current_app.config.get("OPENROUTER_API_KEY", "")
             if not key:
