@@ -29,8 +29,12 @@ def _dir():
     return d
 
 
+# Police embarquée en premier : le cPanel de production n'a aucune police système (sinon Pillow retombe sur un texte minuscule).
+FONT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fonts", "DejaVuSans-Bold.ttf")
+
+
 def _font(size):
-    for p in ("/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/Library/Fonts/Arial Bold.ttf"):
+    for p in (FONT_FILE, "/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/Library/Fonts/Arial Bold.ttf"):
         if os.path.exists(p):
             try:
                 return ImageFont.truetype(p, size)
