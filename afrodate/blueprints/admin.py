@@ -9,7 +9,7 @@ import tempfile
 import urllib.request
 from datetime import datetime
 
-from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, url_for)
+from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for)
 
 from ..db import audit, ex, flag, get_db, is_mysql, now, q, q1, set_setting, setting, setting_int, val, tx
 from ..security import _fernet, decrypt, has_perm, needs, sha, EMAIL_RE
@@ -186,6 +186,30 @@ def users():
     if request.args.get("format") == "csv":
         return _csv("users", [{k: r[k] for k in ("id", "display_name", "email", "country_res", "status", "role", "created_at")} for r in rows]) if False else _csv("users", rows)
     return render_template("admin/users.html", rows=rows, term=term)
+
+
+@bp.route("/users/<int:uid>/impersonate", methods=["POST"])
+@needs("*")
+def impersonate(uid):
+    """Se connecter comme un membre (support). Journalisé ; jamais vers un autre membre du staff."""
+    u = q1("SELECT * FROM users WHERE id=?", (uid,)) or abort(404)
+    if u["id"] == g.user["id"] or u["status"] == "deleted":
+        flash("Compte indisponible.", "error")
+        return redirect(url_for("admin.user_detail", uid=uid))
+    if u["role"] != "user":
+        flash("Impossible de se connecter comme un autre membre du staff.", "error")
+        return redirect(url_for("admin.user_detail", uid=uid))
+    admin_id, admin_sid = g.user["id"], session.get("sid")
+    token = secrets.token_urlsafe(24)
+    ex("INSERT INTO user_sessions(token,user_id,ua,ip,created_at,last_seen) VALUES(?,?,?,?,?,?)",
+       (token, uid, "impersonation (admin #%s)" % admin_id, request.remote_addr or "", now(), now()))
+    audit(admin_id, "user.impersonate", uid, request.form.get("reason", "")[:200])
+    session.clear()
+    session["sid"] = token
+    session["imp_admin"] = admin_id
+    session["imp_sid"] = admin_sid
+    session.permanent = False
+    return redirect("/me")
 
 
 @bp.route("/users/<int:uid>", methods=["GET", "POST"])

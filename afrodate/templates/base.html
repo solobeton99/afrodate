@@ -24,6 +24,7 @@
 <meta property="og:image" content="{{ base_url }}/static/img/hero-couple.jpg">
 </head>
 <body class="{{ 'app' if me else 'pub' }}">
+{% if session.get('imp_admin') %}<div style="position:sticky;top:0;z-index:9999;background:#b91c1c;color:#fff;padding:8px 12px;display:flex;gap:12px;align-items:center;justify-content:center;font-size:14px;flex-wrap:wrap">Mode admin : vous êtes connecté comme <b>{{ me['display_name'] if me else '' }}</b> (#{{ me['id'] if me else '' }}).<form method="post" action="/impersonate/stop" style="margin:0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm" style="background:#fff;color:#b91c1c">Retour admin</button></form></div>{% endif %}
 {% from "partials/icons.html" import ic %}
 {% if me %}
 <div class="shell" id="shell">

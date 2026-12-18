@@ -216,8 +216,29 @@ def login_2fa():
     return render_template("auth/twofa.html")
 
 
+@bp.route("/impersonate/stop", methods=["POST"])
+def impersonate_stop():
+    """Quitte le compte emprunté et retrouve la session admin d'origine."""
+    admin_id, admin_sid = session.get("imp_admin"), session.get("imp_sid")
+    if not admin_id:
+        return redirect(url_for("public.home"))
+    target = g.user["id"] if g.user else None
+    if session.get("sid"):
+        ex("UPDATE user_sessions SET revoked=1 WHERE token=?", (session["sid"],))
+    session.clear()
+    ok = admin_sid and q1("SELECT 1 FROM user_sessions WHERE token=? AND user_id=? AND revoked=0", (admin_sid, admin_id))
+    if ok:
+        session["sid"] = admin_sid
+        session.permanent = True
+        audit(admin_id, "user.impersonate_end", target or "")
+        return redirect(url_for("admin.user_detail", uid=target) if target else "/admin/")
+    return redirect(url_for("auth.login"))
+
+
 @bp.route("/logout", methods=["POST", "GET"])
 def logout():
+    if session.get("imp_admin") and request.method == "POST":
+        return impersonate_stop()
     if g.user and session.get("sid"):
         ex("UPDATE user_sessions SET revoked=1 WHERE token=?", (session["sid"],))
     session.clear()

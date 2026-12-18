@@ -5,7 +5,7 @@ import secrets
 from urllib.parse import urlparse
 
 import click
-from flask import Flask, g, render_template, request, session, redirect, url_for
+from flask import Flask, flash, g, render_template, request, session, redirect, url_for
 from markupsafe import Markup
 
 from . import db as dbm
@@ -102,6 +102,9 @@ def _browser(ua):
     return "autre"
 
 
+IMP_BLOCKED = {"me.delete_account", "me.settings", "shop.withdraw", "shop.payout_account", "shop.buy", "shop.sandbox_pay"}
+
+
 def _hooks(app):
     @app.before_request
     def _before():
@@ -126,6 +129,11 @@ def _hooks(app):
         g.lang = best_lang()
         g.dir = "rtl" if g.lang in RTL else "ltr"
         check_csrf()
+        if session.get("imp_admin") and request.method == "POST":
+            ep = request.endpoint or ""
+            if ep in IMP_BLOCKED or (ep.startswith("auth.") and ep not in ("auth.impersonate_stop", "auth.logout")):
+                flash("Action bloquée en mode « connecté comme ». Quittez ce compte d'abord.", "error")
+                return redirect(request.referrer or "/me")
         if g.user and g.user["status"] == "suspended" and request.endpoint not in ("auth.appeal", "auth.logout", "static", "public.page", None) \
                 and not (request.endpoint or "").startswith("media"):
             return redirect(url_for("auth.appeal"))

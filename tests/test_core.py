@@ -310,3 +310,29 @@ def test_smtp_form_saves_from_card(app, make_user):
     c.post("/admin/settings", data=dict(csrf_token=t, **{"smtp.host": "smtp.gmail.com", "smtp.port": "587", "smtp.user": "a@gmail.com", "smtp.password": "abcd", "google.client_id": "gid", "google.client_secret": "sec"}))
     with app.app_context():
         assert setting("smtp.host") == "smtp.gmail.com" and setting("smtp.password") == "abcd" and setting("google.client_secret") == "sec"
+
+
+def test_admin_can_impersonate_member(app, make_user):
+    import re
+    from afrodate.db import q1
+    c, _aid = make_user("aaaaaa1@x.org", role="admin")
+    _m, member = make_user("bbbbbb2@x.org")
+    _o, other_admin = make_user("cccccc3@x.org", role="admin")
+    tok = lambda html: re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+    page = c.get(f"/admin/users/{member}").get_data(as_text=True)
+    assert "Se connecter comme" in page
+    c.post(f"/admin/users/{other_admin}/impersonate", data={"csrf_token": tok(page)})   # refusé : autre admin
+    with c.session_transaction() as s:
+        assert "imp_admin" not in s
+    r = c.post(f"/admin/users/{member}/impersonate", data={"csrf_token": tok(page), "reason": "test"})
+    assert r.status_code == 302
+    me = c.get("/me")
+    assert me.status_code == 200 and "Retour admin" in me.get_data(as_text=True)
+    assert c.get("/admin/").status_code == 403           # on est le membre, plus l'admin
+    t = tok(me.get_data(as_text=True))
+    assert c.post("/me/delete", data={"csrf_token": t, "password": "x"}).status_code == 302
+    with app.app_context():
+        assert q1("SELECT status FROM users WHERE id=?", (member,))["status"] == "active"   # suppression bloquée
+        assert q1("SELECT 1 FROM audit_log WHERE action='user.impersonate' AND target=?", (str(member),))
+    assert c.post("/impersonate/stop", data={"csrf_token": t}).status_code == 302
+    assert c.get("/admin/").status_code == 200           # retour admin
