@@ -50,6 +50,11 @@ def to_local(amount_xaf, cur):
     return round(amount_xaf * rate, (r["decimals"] if r else 0))
 
 
+def momo_countries():
+    """Pays où le Mobile Money (SaaSPay) est proposé : actifs et ouverts à la finance."""
+    return q("SELECT code, name FROM countries WHERE active=1 AND finance_enabled=1 ORDER BY name")
+
+
 def providers_available(country_code, user_id=None):
     tester = may_test(user_id)
 

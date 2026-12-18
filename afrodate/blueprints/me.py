@@ -358,7 +358,8 @@ def verify():
                 else:
                     ex("INSERT INTO verifications(user_id,kind,file1,file2,file3,status,created_at) VALUES(?,?,?,?,?,'pending',?)", (u["id"], "identity", files[0], files[1], files[2], now()))
                     flash(_("Demande envoyée. Vos documents sont chiffrés et supprimés après examen."), "ok")
-        return redirect("/wallet" if request.form.get("next") == "wallet" else url_for("me.verify"))
+        nxt = request.form.get("next")
+        return redirect("/wallet" if nxt == "wallet" else "/wallet/cash?tab=verification" if nxt == "cash" else url_for("me.verify"))
     if "challenge" not in session:
         session["challenge"] = random.choice(CHALLENGES)
     vs = {r["kind"]: r for r in q("SELECT * FROM verifications WHERE user_id=? ORDER BY id", (u["id"],))}

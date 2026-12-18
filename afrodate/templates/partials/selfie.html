@@ -1,0 +1,7 @@
+{% from "partials/macros.html" import hidden with context %}<div class="card mb"><h3>🤳 {{ _("Photo (selfie)") }} {% if me['photo_verified'] %}<span class="pill ok">{{ _("vérifié") }}</span>{% elif vs.get('photo') %}<span class="pill warn">{{ vs['photo']['status'] }}</span>{% endif %}</h3>
+{% if not me['photo_verified'] %}<p>{{ _("Prenez un selfie en direct en réalisant ce geste :") }} <strong id="challenge">{{ challenge }}</strong></p>
+<div id="camwrap" hidden><video id="cam" autoplay playsinline muted style="width:100%;max-width:320px;border-radius:12px;transform:scaleX(-1)"></video><canvas id="snap" hidden></canvas></div>
+<form method="post" action="/me/verify" enctype="multipart/form-data" id="selfieform">{{ hidden() }}<input type="hidden" name="next" value="{{ next or '' }}"><input type="hidden" name="kind" value="photo">
+<div class="row"><button type="button" class="btn sm alt" id="opencam">📷 {{ _("Ouvrir la caméra") }}</button><button type="button" class="btn sm" id="takeshot" hidden>{{ _("Capturer") }}</button></div>
+<details class="mt"><summary class="small">{{ _("Pas de caméra ? Alternative manuelle") }}</summary><input type="file" name="selfie" id="selfiefile" accept="image/*" capture="user"></details>
+<button class="btn sm mt" id="sendselfie">{{ _("Envoyer") }}</button></form><p class="small muted">{{ _("Votre selfie est chiffré et comparé à votre photo de profil. En cas de doute, un modérateur le relit.") }}</p>{% endif %}</div>

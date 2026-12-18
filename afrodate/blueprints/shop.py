@@ -2,7 +2,7 @@ import json
 import math
 import re
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 
 from ..db import lock_user, audit, ex, flag, now, q, q1, setting, setting_int, tx, val
 from ..i18n import _
@@ -29,10 +29,11 @@ def wallet_page():
     uid = g.user["id"]
     s = wallet.summary(uid)
     packs = q("SELECT * FROM packs WHERE active=1 ORDER BY sort, coins")
-    pays_ok = q("SELECT code, name FROM countries WHERE active=1 ORDER BY name")
+    pays_ok = payments.momo_countries()
+    codes = [c["code"] for c in pays_ok] + ["ZZ"]
     pc = (request.args.get("pays") or g.user["country_res"] or "").upper()
-    if pc not in [c["code"] for c in pays_ok]:
-        pc = g.user["country_res"]
+    if pc not in codes:
+        pc = "ZZ"
     provs = payments.providers_available(pc, g.user["id"])
     hist = q("SELECT * FROM ledger WHERE user_id=? AND bucket IN ('coins_bought','coins_promo') ORDER BY id DESC LIMIT 40", (uid,))
     pays = q("SELECT * FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20", (uid,))
@@ -55,18 +56,14 @@ def buy():
     pack = q1("SELECT * FROM packs WHERE id=? AND active=1", (request.form.get("pack", type=int),))
     prov = request.form.get("provider", "")
     pcode = (request.form.get("country") or g.user["country_res"] or "").upper()
-    if not q1("SELECT 1 FROM countries WHERE code=? AND active=1", (pcode,)):
-        pcode = g.user["country_res"]
+    if pcode != "ZZ" and not q1("SELECT 1 FROM countries WHERE code=? AND active=1 AND finance_enabled=1", (pcode,)):
+        pcode = "ZZ"
     if not pack or prov not in [p for p, _l in payments.providers_available(pcode, g.user["id"])]:
         flash(_("Moyen de paiement indisponible."), "error")
         return redirect(url_for("shop.wallet_page"))
     msisdn = payments.validate_msisdn(request.form.get("msisdn"))
     if prov not in ("sandbox", "saaspay") + payments.CARD_PROVIDERS and not msisdn:
         flash(_("Numéro de paiement invalide."), "error")
-        return redirect(url_for("shop.wallet_page"))
-    ok, why = fraud.buy_check(g.user, pack["price_xaf"])
-    if not ok:
-        flash(why, "error")
         return redirect(url_for("shop.wallet_page"))
     try:
         p, target = payments.create(g.user, pack, prov, request.form.get("operator", ""), msisdn, country=pcode)
@@ -361,6 +358,27 @@ def wa_confirm(wid):
 
 
 # ------------------------------------------------------------------ retraits
+
+@bp.route("/wallet/cash")
+@login_required
+def cash_page():
+    """Vérification + retrait en deux onglets (?tab=verification | retrait)."""
+    import random
+    from .me import CHALLENGES
+    uid, u = g.user["id"], g.user
+    tab = "retrait" if request.args.get("tab") == "retrait" else "verification"
+    if "challenge" not in session:
+        session["challenge"] = random.choice(CHALLENGES)
+    vs = {r["kind"]: r for r in q("SELECT * FROM verifications WHERE user_id=? ORDER BY id", (uid,))}
+    accts = q("SELECT * FROM payout_accounts WHERE user_id=?", (uid,))
+    cty = q1("SELECT * FROM countries WHERE code=?", (u["country_res"],))
+    can_withdraw = flag("feature.withdrawals", False) and bool(cty and cty["finance_enabled"])
+    wallet.release_due(uid)
+    return render_template("shop/cash.html", tab=tab, vs=vs, ident=vs.get("identity"), next="cash", challenge=session["challenge"], s=wallet.summary(uid), accts=accts,
+                           can_withdraw=can_withdraw, ops=payments.operators(u["country_res"]), wds=q("SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC LIMIT 20", (uid,)),
+                           min_wd=setting_int("withdraw.min_xaf", 5000), pct=setting("withdraw.commission_pct", "10"), hold=setting_int("cash.hold_days", 30))
+
+
 @bp.route("/wallet/payout-account", methods=["POST"])
 @login_required
 def payout_account():
@@ -370,7 +388,7 @@ def payout_account():
     else:
         ex("INSERT INTO payout_accounts(user_id,operator,msisdn,holder,created_at) VALUES(?,?,?,?,?)", (g.user["id"], request.form.get("operator", "")[:40], ph, request.form["holder"][:80], now()))
         flash(_("Compte enregistré ; il sera vérifié avant tout retrait."), "ok")
-    return redirect(url_for("shop.wallet_page"))
+    return redirect(url_for("shop.cash_page", tab="retrait"))
 
 
 @bp.route("/wallet/withdraw", methods=["POST"])
@@ -380,7 +398,7 @@ def withdraw():
     cty = q1("SELECT * FROM countries WHERE code=?", (u["country_res"],))
     if not (flag("feature.withdrawals", False) and cty and cty["finance_enabled"]):
         flash(_("Les retraits ne sont pas encore disponibles dans votre pays."), "error")
-        return redirect(url_for("shop.wallet_page"))
+        return redirect(url_for("shop.cash_page", tab="retrait"))
     errs = []
     gross = request.form.get("amount", type=int) or 0
     acct = q1("SELECT * FROM payout_accounts WHERE id=? AND user_id=?", (request.form.get("account", type=int), u["id"]))
@@ -395,7 +413,7 @@ def withdraw():
     if errs:
         for e in errs:
             flash(e, "error")
-        return redirect(url_for("shop.wallet_page"))
+        return redirect(url_for("shop.cash_page", tab="retrait"))
     comm, net = wallet.commission(gross)
     wallet.release_due(u["id"])
     with tx() as db:
@@ -415,7 +433,7 @@ def withdraw():
     else:
         notify.send(u["id"], "withdraw_req", name=gross, link="/wallet")
         flash(_("Demande de retrait enregistrée."), "ok")
-    return redirect(url_for("shop.wallet_page"))
+    return redirect(url_for("shop.cash_page", tab="retrait"))
 
 
 def _fraud_flags(u):

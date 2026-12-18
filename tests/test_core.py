@@ -380,8 +380,6 @@ def test_new_buyer_limits(app, make_user):
     with app.app_context():
         u = q1("SELECT * FROM users WHERE id=?", (uid,))
         assert fraud.is_new(u)
-        assert fraud.buy_check(u, 20000)[0]
-        assert not fraud.buy_check(u, 40000)[0]                       # > 30 000 FCFA / jour
         assert not fraud.gift_check(u, 999, 2500)[0]
 
 
@@ -398,3 +396,28 @@ def test_wallet_shows_operators_per_country(app, make_user):
     cm = c.get("/wallet?pays=CM").get_data(as_text=True)
     assert "Wave" in ci and "Moov Money" in ci
     assert "Wave" not in cm and "MTN Mobile Money" in cm
+
+
+def test_country_list_is_momo_countries_plus_other(app, make_user):
+    from afrodate.db import ex
+    c, _u = make_user("cty1@x.org")
+    with app.app_context():
+        ex("UPDATE countries SET finance_enabled=0")
+        ex("UPDATE countries SET finance_enabled=1, active=1 WHERE code IN ('CM','CI')")
+    h = c.get("/wallet").get_data(as_text=True)
+    assert "Mobile Money</option>" in h and "Autre pays (PayPal / carte)" in h
+    assert h.count("— Mobile Money</option>") == 2          # seulement les pays Mobile Money
+    assert c.get("/wallet/cash?tab=retrait").status_code == 200 and c.get("/wallet/cash?tab=verification").status_code == 200
+
+
+def test_buying_needs_no_verification(app, make_user):
+    from afrodate.db import set_setting, q1
+    c, uid = make_user("buy1@x.org")
+    with app.app_context():
+        set_setting("payments.mode", "sandbox")
+    import re
+    tok = re.search(r'name="csrf_token" value="([^"]+)"', c.get("/wallet").get_data(as_text=True)).group(1)
+    with app.app_context():
+        pack = q1("SELECT id FROM packs WHERE active=1 ORDER BY price_xaf DESC LIMIT 1")
+    r = c.post("/wallet/buy", data={"csrf_token": tok, "pack": pack["id"], "provider": "stripe"})
+    assert r.status_code == 302 and "limite" not in (c.get("/wallet").get_data(as_text=True)).lower()

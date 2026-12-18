@@ -18,24 +18,6 @@ def is_new(u):
     return (u["created_at"] or "") > now(delta_days=-setting_int("fraud.new_days", 14))
 
 
-def bought_xaf(uid, days):
-    return val("SELECT COALESCE(SUM(amount_xaf),0) FROM payments WHERE user_id=? AND purpose='coins' AND status IN ('pending','success') AND created_at>?",
-               (uid, now(delta_days=-days))) or 0
-
-
-def buy_check(u, amount_xaf):
-    """(ok, message) avant de créer un paiement d'AfroCoins."""
-    if _exempt(u):
-        return True, ""
-    day, week = bought_xaf(u["id"], 1) + amount_xaf, bought_xaf(u["id"], 7) + amount_xaf
-    if is_new(u):
-        if day > setting_int("fraud.new_daily_xaf", 30000) or week > setting_int("fraud.new_weekly_xaf", 60000):
-            return False, _("Limite d'achat atteinte pour un compte récent. Vérifiez votre photo (selfie) pour la lever, ou réessayez plus tard.")
-    elif not u["photo_verified"] and day > setting_int("fraud.big_buy_xaf", 100000):
-        return False, _("Pour un achat de cette taille, vérifiez d'abord votre photo (selfie).")
-    return True, ""
-
-
 def gift_check(u, to_id, price):
     """(ok, message) avant l'envoi d'un cadeau : plafond par destinataire / 24 h pour les comptes récents."""
     if not is_new(u):
