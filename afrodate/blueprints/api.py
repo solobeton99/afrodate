@@ -652,7 +652,9 @@ def saaspay_webhook():
     pid, txid, status, evid, data = prov.parse_event(ev)
     ex("INSERT OR IGNORE INTO webhook_events(provider,event_id,valid,body,created_at) VALUES('saaspay',?,?,?,?)", (evid or secrets.token_hex(4), 1 if valid else 0, raw.decode()[:4000], now()))
     if not valid:
-        return jsonify(error="signature"), 401
+        # Ping de test non signé de SaaSPay (création du webhook : le secret n'existe pas encore) : on répond 200
+        # pour qu'il accepte l'URL, mais rien n'est traité ni crédité sans signature valide.
+        return jsonify(ok=True, ignored=True, verified=False)
     p = q1("SELECT * FROM payments WHERE id=? AND provider='saaspay'", (pid,)) if pid else None
     if not p and (txid or data.get("reference")):
         p = q1("SELECT * FROM payments WHERE provider='saaspay' AND provider_ref IN (?,?)", (txid, str(data.get("reference") or "-")))

@@ -143,7 +143,11 @@ def test_saaspay_checkout_and_signed_webhook(app, monkeypatch):
         raw = json.dumps(ev).encode(); ts = str(int(time.time()))
         sig = hmac.new(b"sec_w", ts.encode() + b"." + raw, hashlib.sha256).hexdigest()
     h = {"X-Webhook-Timestamp": ts, "X-Webhook-Signature": sig}
-    assert c.post("/webhooks/saaspay", data=raw, headers={"X-Webhook-Timestamp": ts, "X-Webhook-Signature": "0" * 64}).status_code == 401
+    r0 = c.post("/webhooks/saaspay", data=raw, headers={"X-Webhook-Timestamp": ts, "X-Webhook-Signature": "0" * 64})
+    assert r0.status_code == 200 and r0.get_json()["verified"] is False  # ping non signé accepté, mais rien n'est traité
+    with app.app_context():
+        assert wallet.balance(uid, "coins_bought") == 0
+        assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "pending"
     assert c.post("/webhooks/saaspay", data=raw, headers=h).status_code == 200
     assert c.post("/webhooks/saaspay", data=raw, headers=h).status_code == 200
     with app.app_context():
