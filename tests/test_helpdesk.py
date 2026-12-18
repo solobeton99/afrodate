@@ -69,3 +69,17 @@ def test_admin_pages(app, make_user):
     a, aid = make_user("ad@x.io", "Ad", role="admin")
     for p in ("/admin/tickets", "/admin/help", "/tickets", "/contact"):
         assert a.get(p).status_code == 200, p
+
+
+def test_admin_block_and_delete(app, make_user):
+    a, aid = make_user("ad1@x.io", "Ad", role="admin")
+    _, vid = make_user("vic@x.io", "Vic")
+    tok = csrf_of(a, "/admin/users")
+    r = a.get("/admin/users")
+    assert b"Bloquer" in r.data and b"Supprimer" in r.data
+    a.post(f"/admin/users/{vid}", data=dict(act="suspend", reason="t", back="list", csrf_token=tok, _csrf=tok))
+    with app.app_context():
+        assert q1("SELECT status FROM users WHERE id=?", (vid,))["status"] == "suspended"
+    a.post(f"/admin/users/{vid}", data=dict(act="delete", back="list", csrf_token=tok, _csrf=tok))
+    with app.app_context():
+        assert q1("SELECT status FROM users WHERE id=?", (vid,))["status"] == "deleted"

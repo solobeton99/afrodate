@@ -212,6 +212,22 @@ def impersonate(uid):
     return redirect("/me")
 
 
+def _admin_delete_user(uid):
+    """Supprime un compte (anonymisation, comme la suppression par le membre) : photos effacées, accès coupé."""
+    import os
+    from flask import current_app
+    from ..services import photos as photos_svc
+    for p in q("SELECT * FROM photos WHERE user_id=?", (uid,)):
+        try:
+            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], photos_svc.location(p), p["file"]))
+        except OSError:
+            pass
+    ex("DELETE FROM photos WHERE user_id=?", (uid,))
+    ex("UPDATE messages SET body='', media=NULL, deleted_all=1 WHERE sender_id=?", (uid,))
+    ex("UPDATE users SET status='deleted', deleted_at=?, display_name='Ancien membre', email=NULL, phone=NULL, bio=NULL, main_photo=NULL, wa_enc=NULL, password_hash=NULL, totp_secret=NULL, oauth_id=NULL, interests=NULL, public_profile=0 WHERE id=?", (now(), uid))
+    ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (uid,))
+
+
 @bp.route("/users/<int:uid>", methods=["GET", "POST"])
 @needs("users:read")
 def user_detail(uid):
@@ -224,6 +240,9 @@ def user_detail(uid):
                 ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (uid,))
                 notify.send(uid, "security", name="Votre compte a été suspendu. Vous pouvez faire appel depuis la page de connexion.")
             audit(g.user["id"], f"user.{act}", uid, request.form.get("reason", ""))
+        elif act == "delete" and has_perm(g.user, "*") and u["role"] == "user" and uid != g.user["id"] and u["status"] != "deleted":
+            _admin_delete_user(uid)
+            audit(g.user["id"], "user.delete", uid, request.form.get("reason", ""))
         elif act == "role" and has_perm(g.user, "*") and request.form.get("role") in ("user", "moderator", "support", "finance", "admin"):
             ex("UPDATE users SET role=? WHERE id=?", (request.form["role"], uid))
             audit(g.user["id"], "user.role", uid, request.form["role"])
@@ -236,6 +255,8 @@ def user_detail(uid):
                 wallet.grant_promo(uid, n, "admin", g.user["id"], f"adm:{uid}:{secrets.token_hex(4)}", request.form.get("note", "")[:100])
                 audit(g.user["id"], "user.promo_coins", uid, str(n))
         flash("Action effectuée.", "ok")
+        if request.form.get("back") == "list":
+            return redirect(url_for("admin.users"))
         return redirect(url_for("admin.user_detail", uid=uid))
     audit(g.user["id"], "user.view", uid)
     return render_template("admin/user_detail.html", u=u, w=wallet.summary(uid), badges=user_badges(uid), allb=q("SELECT code,name FROM badges ORDER BY category,sort"),
