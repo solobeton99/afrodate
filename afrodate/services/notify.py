@@ -69,21 +69,31 @@ def _short(text):
         return text
 
 
+def smtp_cfg():
+    """Réglages admin (smtp.*) prioritaires, sinon variables d'environnement."""
+    from ..db import setting
+    c = current_app.config
+    return dict(host=setting("smtp.host", "") or c.get("SMTP_HOST", ""), port=int(setting("smtp.port", "") or c.get("SMTP_PORT") or 587),
+                user=setting("smtp.user", "") or c.get("SMTP_USER", ""), password=setting("smtp.password", "") or c.get("SMTP_PASSWORD", ""),
+                sender=setting("smtp.from", "") or c.get("SMTP_FROM", ""))
+
+
 def send_email(to, subject, body, shorten=True):
     if shorten:
         body = _short(body)  # jamais pour les liens contenant un jeton privé (tickets)
     oid = ex("INSERT INTO outbox(channel,target,subject,body,created_at) VALUES('email',?,?,?,?)", (to, subject, body, now()))
-    host = current_app.config.get("SMTP_HOST")
+    cfg = smtp_cfg()
+    host = cfg["host"]
     if not host:
         return oid  # sans SMTP : reste dans la boîte d'envoi (visible en admin)
     try:
         m = EmailMessage()
-        m["From"], m["To"], m["Subject"] = current_app.config["SMTP_FROM"], to, subject
+        m["From"], m["To"], m["Subject"] = cfg["sender"] or cfg["user"], to, subject
         m.set_content(body)
-        with smtplib.SMTP(host, current_app.config["SMTP_PORT"], timeout=15) as s:
+        with smtplib.SMTP(host, cfg["port"], timeout=15) as s:
             s.starttls()
-            if current_app.config.get("SMTP_USER"):
-                s.login(current_app.config["SMTP_USER"], current_app.config["SMTP_PASSWORD"])
+            if cfg["user"]:
+                s.login(cfg["user"], cfg["password"])
             s.send_message(m)
         ex("UPDATE outbox SET status='sent' WHERE id=?", (oid,))
     except Exception as e:  # noqa

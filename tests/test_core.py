@@ -275,3 +275,27 @@ def test_test_keys_reserved_to_admins(app, make_user):
         assert "stripe" in [p for p, _ in payments.providers_available("CM", aid)]
         with pytest.raises(payments.PaymentError):
             payments.create({"id": uid, "country_res": "CM"}, {"price_xaf": 500, "coins": 1, "bonus": 0}, "stripe", "", "")
+
+
+def test_smtp_and_google_from_admin_settings(app, make_user, monkeypatch):
+    from afrodate.db import set_setting
+    import smtplib
+    c, _uid = make_user("boss2@test.io", role="admin")
+    with app.app_context():
+        set_setting("smtp.host", "smtp.example.com"); set_setting("smtp.user", "u@example.com"); set_setting("smtp.password", "pw", secret=True)
+        set_setting("google.client_id", "gid"); set_setting("google.client_secret", "gsec", secret=True)
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, h, p, timeout=0): sent.append(("conn", h, p))
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): pass
+        def login(self, u, p): sent.append(("login", u, p))
+        def send_message(self, m): sent.append(("to", m["To"]))
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    t = csrf_of(c, "/admin/settings")
+    c.post("/admin/smtp-test", data=dict(csrf_token=t, to="x@mailinator.com"))
+    assert ("conn", "smtp.example.com", 587) in sent and ("login", "u@example.com", "pw") in sent and ("to", "x@mailinator.com") in sent
+    r = app.test_client().get("/auth/google")
+    assert r.status_code == 302 and "client_id=gid" in r.headers["Location"]

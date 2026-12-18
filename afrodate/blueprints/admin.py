@@ -12,7 +12,7 @@ from datetime import datetime
 from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, url_for)
 
 from ..db import audit, ex, flag, get_db, is_mysql, now, q, q1, set_setting, setting, setting_int, val, tx
-from ..security import _fernet, decrypt, has_perm, needs, sha
+from ..security import _fernet, decrypt, has_perm, needs, sha, EMAIL_RE
 from ..services import notify, payments, wallet
 from ..services.core import ad_stats, grant_badge, refresh_badges, revoke_badge, user_badges
 
@@ -677,10 +677,13 @@ KNOWN = [
     ("stripe.webhook_secret", "Stripe : secret webhook whsec_… (secret)"),
     ("paypal.enabled", "PayPal actif (1/0)"), ("paypal.env", "PayPal : environnement (sandbox ou live)"), ("paypal.client_id", "PayPal : Client ID"),
     ("paypal.client_secret", "PayPal : Client Secret (secret)"), ("payments.card_currency", "Devise Stripe/PayPal (USD, EUR, GBP, CAD)"),
+    ("smtp.host", "E-mail (SMTP) : serveur (Gmail : smtp.gmail.com)"), ("smtp.port", "E-mail (SMTP) : port (587)"), ("smtp.user", "E-mail (SMTP) : identifiant (adresse Gmail)"),
+    ("smtp.password", "E-mail (SMTP) : mot de passe d'application (secret)"), ("smtp.from", "E-mail : expéditeur (ex. AfroDate <ton@gmail.com>)"),
+    ("google.client_id", "Google Login : ID client"), ("google.client_secret", "Google Login : code secret (secret)"),
     ("saaspay.enabled", "SaaSPay actif (1/0)"), ("saaspay.api_key", "SaaSPay : clé API sk_test_… / sk_live_… (secret, scope PAYIN)"),
     ("saaspay.webhook_secret", "SaaSPay : secret du webhook (signing_secret, secret)"), ("saaspay.base_url", "SaaSPay : URL de base (laisser vide = automatique selon la clé)"),
 ]
-SECRET_KEYS = {"stripe.secret_key", "stripe.webhook_secret", "paypal.client_secret", "ai.openrouter_key", "publiax.api_key", "saaspay.api_key", "saaspay.webhook_secret"}
+SECRET_KEYS = {"stripe.secret_key", "stripe.webhook_secret", "paypal.client_secret", "ai.openrouter_key", "publiax.api_key", "saaspay.api_key", "saaspay.webhook_secret", "smtp.password", "google.client_secret"}
 
 
 @bp.route("/settings", methods=["GET", "POST"])
@@ -702,6 +705,34 @@ def settings_page():
     vals = {k: ("" if k in SECRET_KEYS else setting(k, "")) for k, _l in KNOWN}
     has_secret = {k: bool(q1("SELECT v FROM settings WHERE k=? AND v IS NOT NULL AND v!=''", (k,))) for k in SECRET_KEYS}
     return render_template("admin/settings.html", known=KNOWN, vals=vals, secrets=SECRET_KEYS, has_secret=has_secret, mode=payments.mode(), live=setting("payments.live_enabled", "0"))
+
+
+@bp.route("/smtp-test", methods=["POST"])
+@needs("*")
+def smtp_test():
+    """Envoie réellement un e-mail de test (SMTP direct, erreur affichée) à l'adresse saisie."""
+    import smtplib
+    from email.message import EmailMessage
+    from ..services.notify import smtp_cfg
+    to = (request.form.get("to") or "").strip()
+    c = smtp_cfg()
+    try:
+        if not EMAIL_RE.match(to):
+            raise ValueError("Adresse de test invalide.")
+        if not c["host"]:
+            raise ValueError("Serveur SMTP non renseigné.")
+        m = EmailMessage()
+        m["From"], m["To"], m["Subject"] = c["sender"] or c["user"], to, "Test AfroDate : l'envoi d'e-mails fonctionne"
+        m.set_content("Si vous lisez ceci, le SMTP d'AfroDate est correctement configuré.")
+        with smtplib.SMTP(c["host"], c["port"], timeout=15) as s:
+            s.starttls()
+            if c["user"]:
+                s.login(c["user"], c["password"])
+            s.send_message(m)
+        flash(f"E-mail de test envoyé à {to}.", "ok")
+    except Exception as e:  # noqa
+        flash(f"SMTP : échec ({str(e)[:200]})", "error")
+    return redirect(url_for("admin.settings_page"))
 
 
 @bp.route("/payments-mode", methods=["POST"])
@@ -916,9 +947,9 @@ def audit_log():
 @needs("*")
 def system():
     cfg = current_app.config
-    checks = [("SECRET_KEY défini", cfg["SECRET_KEY"] != "dev-insecure-change-me"), ("HTTPS (BASE_URL)", cfg["BASE_URL"].startswith("https")), ("SMTP configuré", bool(cfg["SMTP_HOST"])),
+    checks = [("SECRET_KEY défini", cfg["SECRET_KEY"] != "dev-insecure-change-me"), ("HTTPS (BASE_URL)", cfg["BASE_URL"].startswith("https")), ("SMTP configuré", bool(cfg["SMTP_HOST"] or setting("smtp.host"))),
               ("OpenRouter configuré", bool(setting("ai.openrouter_key") or cfg["OPENROUTER_API_KEY"])), ("SaaSPay configuré", bool(setting("saaspay.base_url") and setting("saaspay.api_key"))),
-              ("Google OAuth", bool(cfg["GOOGLE_CLIENT_ID"])), ("Facebook OAuth", bool(cfg["FACEBOOK_APP_ID"])), ("Push VAPID", bool(cfg["VAPID_PRIVATE_KEY"])),
+              ("Google OAuth", bool(cfg["GOOGLE_CLIENT_ID"] or setting("google.client_id"))), ("Facebook OAuth", bool(cfg["FACEBOOK_APP_ID"])), ("Push VAPID", bool(cfg["VAPID_PRIVATE_KEY"])),
               ("Publiax configuré", bool(setting("publiax.api_url") and setting("publiax.api_key"))), ("Echo OTP désactivé (prod)", not cfg["OTP_ECHO"]), ("Paiements réels activés", payments.live_allowed())]
     backups = sorted(os.listdir(_backup_dir()), reverse=True)[:15]
     return render_template("admin/system.html", checks=checks, errors=q("SELECT * FROM error_log ORDER BY id DESC LIMIT 30"), outbox=q("SELECT * FROM outbox ORDER BY id DESC LIMIT 30"), backups=backups)

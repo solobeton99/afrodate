@@ -352,10 +352,16 @@ OAUTH = {
 }
 
 
+def oauth_keys(prov):
+    """(id, secret) : réglages admin (google.client_id…) prioritaires, sinon variables d'environnement."""
+    cfg = OAUTH[prov]
+    return (setting(f"{prov}.client_id", "") or current_app.config[cfg["idk"]], setting(f"{prov}.client_secret", "") or current_app.config[cfg["sk"]])
+
+
 @bp.route("/auth/<prov>")
 def oauth_start(prov):
     cfg = OAUTH.get(prov) or abort(404)
-    cid = current_app.config[cfg["idk"]]
+    cid = oauth_keys(prov)[0]
     if not cid:
         flash(_("Connexion {p} non configurée.", p=prov.title()), "error")
         return redirect(url_for("auth.login"))
@@ -371,7 +377,7 @@ def oauth_callback(prov):
     if request.args.get("state") != session.pop("oauth_state", None) or not request.args.get("code"):
         abort(400)
     try:
-        data = urllib.parse.urlencode({"code": request.args["code"], "client_id": current_app.config[cfg["idk"]], "client_secret": current_app.config[cfg["sk"]],
+        data = urllib.parse.urlencode({"code": request.args["code"], "client_id": oauth_keys(prov)[0], "client_secret": oauth_keys(prov)[1],
                                        "redirect_uri": current_app.config["BASE_URL"] + f"/auth/{prov}/callback", "grant_type": "authorization_code"}).encode()
         with urllib.request.urlopen(urllib.request.Request(cfg["token"], data=data), timeout=15) as r:
             tok = json.loads(r.read())["access_token"]
