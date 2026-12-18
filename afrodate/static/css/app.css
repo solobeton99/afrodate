@@ -353,3 +353,6 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 .hpmsgs{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:120px}
 .hpb,.hpu{padding:8px 12px;border-radius:14px;max-width:88%;font-size:.9rem;line-height:1.35}.hpb{background:#f3f0f2;align-self:flex-start;color:#222}.hpu{background:var(--brand,#f51b68);color:#fff;align-self:flex-end}
 .hpform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line,#eee)}.hpform input{flex:1;margin:0}
+
+.gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;box-sizing:border-box;padding:13px 16px;margin:14px 0 4px;background:#fff;color:#3c4043!important;border:1px solid #dadce0;border-radius:999px;font-weight:600;font-size:16px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.12)}.gbtn:hover{box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.gsep{display:flex;align-items:center;gap:12px;margin:14px 0;color:#888;font-size:13px}.gsep:before,.gsep:after{content:"";flex:1;height:1px;background:#ddd}
