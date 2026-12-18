@@ -299,3 +299,14 @@ def test_smtp_and_google_from_admin_settings(app, make_user, monkeypatch):
     assert ("conn", "smtp.example.com", 587) in sent and ("login", "u@example.com", "pw") in sent and ("to", "x@mailinator.com") in sent
     r = app.test_client().get("/auth/google")
     assert r.status_code == 302 and "client_id=gid" in r.headers["Location"]
+
+
+def test_smtp_form_saves_from_card(app, make_user):
+    from afrodate.db import setting
+    c, _u = make_user("boss3@test.io", role="admin")
+    html = c.get("/admin/settings").get_data(as_text=True)
+    assert html.count('name="smtp.host"') == 1 and html.count('name="google.client_id"') == 1
+    t = csrf_of(c, "/admin/settings")
+    c.post("/admin/settings", data=dict(csrf_token=t, **{"smtp.host": "smtp.gmail.com", "smtp.port": "587", "smtp.user": "a@gmail.com", "smtp.password": "abcd", "google.client_id": "gid", "google.client_secret": "sec"}))
+    with app.app_context():
+        assert setting("smtp.host") == "smtp.gmail.com" and setting("smtp.password") == "abcd" and setting("google.client_secret") == "sec"
