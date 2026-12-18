@@ -362,7 +362,7 @@ def verify():
     if "challenge" not in session:
         session["challenge"] = random.choice(CHALLENGES)
     vs = {r["kind"]: r for r in q("SELECT * FROM verifications WHERE user_id=? ORDER BY id", (u["id"],))}
-    return render_template("me/verify.html", vs=vs, ident=vs.get("identity"), next="", challenge=session["challenge"])
+    return render_template("me/verify.html", vs=vs, ident=vs.get("identity"), next="", challenge=session["challenge"], sms_on=current_app.config.get("SMS_PROVIDER", "log") != "log")
 
 
 # ------------------------------------------------------------------ paramètres

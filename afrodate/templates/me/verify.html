@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
 {% block content %}<div class="narrow" style="max-width:700px;padding:24px 16px"><h1>🛡️ {{ _("Vérifications") }}</h1>
 <p class="muted">{{ _("Les trois niveaux sont indépendants et gratuits. Un badge de vérification n'est jamais vendu et ne constitue pas une garantie absolue.") }}</p>
-<div class="card mb"><h3>📱 {{ _("Téléphone") }} {% if me['phone_verified'] %}<span class="pill ok">{{ _("vérifié") }}</span>{% endif %}</h3>{% if not me['phone_verified'] %}<a class="btn sm" href="/verify/phone">{{ _("Vérifier mon numéro") }}</a>{% endif %}</div>
+{% if me['phone_verified'] or sms_on %}<div class="card mb"><h3>📱 {{ _("Téléphone") }} {% if me['phone_verified'] %}<span class="pill ok">{{ _("vérifié") }}</span>{% endif %}</h3>{% if not me['phone_verified'] %}<a class="btn sm" href="/verify/phone">{{ _("Vérifier mon numéro") }}</a>{% endif %}</div>{% endif %}
 <div class="card mb"><h3>🤳 {{ _("Photo (selfie)") }} {% if me['photo_verified'] %}<span class="pill ok">{{ _("vérifié") }}</span>{% elif vs.get('photo') %}<span class="pill warn">{{ vs['photo']['status'] }}</span>{% endif %}</h3>
 {% if not me['photo_verified'] %}<p>{{ _("Prenez un selfie en direct en réalisant ce geste :") }} <strong id="challenge">{{ challenge }}</strong></p>
 <div id="camwrap" hidden><video id="cam" autoplay playsinline muted style="width:100%;max-width:320px;border-radius:12px;transform:scaleX(-1)"></video><canvas id="snap" hidden></canvas></div>

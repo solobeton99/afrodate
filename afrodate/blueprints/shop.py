@@ -369,6 +369,8 @@ def withdraw():
     errs = []
     gross = request.form.get("amount", type=int) or 0
     acct = q1("SELECT * FROM payout_accounts WHERE id=? AND user_id=?", (request.form.get("account", type=int), u["id"]))
+    if not u["photo_verified"]:
+        errs.append(_("Photo vérifiée (selfie) requise."))
     if not u["identity_verified"]:
         errs.append(_("Identité vérifiée requise."))
     if not acct or not acct["verified"]:

@@ -184,3 +184,27 @@ def test_verification_badges_not_purchasable(app, make_user):
     t = csrf_of(c, "/me/badges")
     r = c.post("/badges/buy/verified_photo", data=dict(csrf_token=t))
     assert r.status_code == 404
+
+
+def test_withdrawal_needs_selfie_and_identity(app, make_user):
+    c, uid = make_user("wd2@test.io")
+    with app.app_context():
+        set_setting("feature.withdrawals", "1")
+        ex("INSERT OR REPLACE INTO feature_flags(k,enabled) VALUES('feature.withdrawals',1)")
+        ex("UPDATE countries SET finance_enabled=1 WHERE code='CM'")
+        wallet.credit(uid, "cash_available", 30000, "t", 1, "wd2-seed")
+        ex("UPDATE users SET identity_verified=1, photo_verified=0 WHERE id=?", (uid,))
+    t = csrf_of(c, "/wallet")
+    c.post("/wallet/payout-account", data=dict(csrf_token=t, operator="MTN", msisdn="+237670000001", holder="X"))
+    with app.app_context():
+        aid = q1("SELECT id FROM payout_accounts WHERE user_id=?", (uid,))["id"]
+        ex("UPDATE payout_accounts SET verified=1 WHERE id=?", (aid,))
+    t = csrf_of(c, "/wallet")
+    c.post("/wallet/withdraw", data=dict(csrf_token=t, account=aid, amount=10000))
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM withdrawals") == 0  # identité OK mais selfie de profil non vérifié
+        ex("UPDATE users SET photo_verified=1 WHERE id=?", (uid,))
+    t = csrf_of(c, "/wallet")
+    c.post("/wallet/withdraw", data=dict(csrf_token=t, account=aid, amount=10000))
+    with app.app_context():
+        assert val("SELECT COUNT(*) FROM withdrawals") == 1
