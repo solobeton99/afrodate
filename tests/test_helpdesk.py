@@ -108,3 +108,12 @@ def test_my_photos_page_and_set_main(app, make_user):
     with app.app_context():
         assert q1("SELECT main_photo FROM users WHERE id=?", (uid,))["main_photo"] == "a.jpg"
     assert b"/me/photos" in u.get("/me").data
+
+
+def test_admin_users_list_avatar(app, make_user):
+    a, _ = make_user("ad3@x.io", "Ad3", role="admin")
+    _, vid = make_user("v3@x.io", "V3")
+    with app.app_context():
+        ex("UPDATE users SET main_photo='zz.jpg' WHERE id=?", (vid,))
+    r = a.get("/admin/users")
+    assert b'data-big="/media/p/zz.jpg"' in r.data

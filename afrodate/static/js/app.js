@@ -142,3 +142,12 @@ document.addEventListener("change", function (e) {
   if((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone){report("standalone")}
   window.afdInstall=function(){if(ev){ev.prompt();ev=null;return true}return false};
 })();
+
+// admin : survol d'une miniature = grande photo
+(function(){var big=null;function el(){if(!big){big=document.createElement("img");big.id="uavbig";document.body.appendChild(big)}return big}
+function place(e){var b=el(),w=b.offsetWidth||320,h=b.offsetHeight||320,x=e.clientX+18,y=e.clientY-h/2;if(x+w>innerWidth)x=e.clientX-w-18;if(y<8)y=8;if(y+h>innerHeight-8)y=innerHeight-h-8;b.style.left=x+"px";b.style.top=y+"px"}
+document.addEventListener("mouseover",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-big")){var b=el();b.src=t.getAttribute("data-big");b.style.display="block";place(e)}});
+document.addEventListener("mousemove",function(e){if(big&&big.style.display==="block")place(e)});
+document.addEventListener("mouseout",function(e){var t=e.target;if(big&&t&&t.getAttribute&&t.getAttribute("data-big"))big.style.display="none"});
+document.addEventListener("click",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-big")&&window.matchMedia&&matchMedia("(hover: none)").matches){window.open(t.getAttribute("data-big"),"_blank")}});
+})();

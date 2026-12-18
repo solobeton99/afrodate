@@ -356,3 +356,6 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 
 .gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;box-sizing:border-box;padding:13px 16px;margin:14px 0 4px;background:#fff;color:#3c4043!important;border:1px solid #dadce0;border-radius:999px;font-weight:600;font-size:16px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.12)}.gbtn:hover{box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .gsep{display:flex;align-items:center;gap:12px;margin:14px 0;color:#888;font-size:13px}.gsep:before,.gsep:after{content:"";flex:1;height:1px;background:#ddd}
+
+.uav-wrap{display:inline-flex;align-items:center;gap:8px}.uav{width:38px;height:38px;border-radius:50%;object-fit:cover;cursor:zoom-in;flex:none}.uav.none{display:inline-flex;align-items:center;justify-content:center;background:#e9dfe4;color:#7a2a4a;font-weight:700;cursor:default}
+#uavbig{position:fixed;z-index:9999;display:none;pointer-events:none;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);border:3px solid #fff;background:#fff;max-width:min(360px,80vw);max-height:80vh}
