@@ -90,3 +90,21 @@ def test_admin_list_has_login_as(app, make_user):
     _, vid = make_user("v2@x.io", "V2")
     r = a.get("/admin/users")
     assert f"/admin/users/{vid}/impersonate".encode() in r.data
+
+
+def test_my_photos_page_and_set_main(app, make_user):
+    import os
+    u, uid = make_user("ph@x.io", "Ph")
+    with app.app_context():
+        d = os.path.join(app.config["UPLOAD_DIR"], "public"); os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "a.jpg"), "wb").write(b"x")
+        pid = ex("INSERT INTO photos(user_id,file,private,status,created_at) VALUES(?,?,0,'ok','2026-01-01')", (uid, "a.jpg"))
+        ex("INSERT INTO photos(user_id,file,private,status,created_at) VALUES(?,?,1,'ok','2026-01-01')", (uid, "p.jpg"))
+    r = u.get("/me/photos")
+    assert b"Tout le monde pourra voir" in r.data and f"/me/photos/{pid}/main".encode() in r.data
+    assert b"Personne ne voit ces photos" in u.get("/me/photos?tab=private").data
+    tok = csrf_of(u, "/me/photos")
+    u.post(f"/me/photos/{pid}/main", data=dict(csrf_token=tok, _csrf=tok))
+    with app.app_context():
+        assert q1("SELECT main_photo FROM users WHERE id=?", (uid,))["main_photo"] == "a.jpg"
+    assert b"/me/photos" in u.get("/me").data

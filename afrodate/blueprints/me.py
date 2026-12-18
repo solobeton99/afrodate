@@ -167,6 +167,49 @@ def profile_edit():
     return render_template("me/profile_edit.html", goals=GOALS, marital=MARITAL, edu=EDU, spoken=LANGS_SPOKEN.split(","), photos=[p for p in photos if not p["private"] and p["status"] == "ok"], priv=[(p, t) for p, t in priv if p["status"] == "ok"], waiting=[p for p in photos if p["status"] == "pending"], refused=[p for p in photos if p["status"] == "rejected"])
 
 
+# ------------------------------------------------------------ mes photos (public / privées)
+@bp.route("/me/photos")
+@login_required
+def my_photos():
+    uid = g.user["id"]
+    tab = "private" if request.args.get("tab") == "private" else "public"
+    rows = q("SELECT * FROM photos WHERE user_id=? ORDER BY id DESC", (uid,))
+    ok = [p for p in rows if p["status"] == "ok"]
+    pub = [p for p in ok if not p["private"]]
+    priv = [(p, sign_media(p["file"], uid)) for p in ok if p["private"]]
+    return render_template("me/photos.html", tab=tab, pub=pub, priv=priv, main=g.user["main_photo"],
+                           waiting=[p for p in rows if p["status"] == "pending"], refused=[p for p in rows if p["status"] == "rejected"][:5],
+                           album_ok=album_svc.enabled())
+
+
+@bp.route("/me/photos/upload", methods=["POST"])
+@login_required
+def my_photos_upload():
+    private = request.form.get("kind") == "private"
+    files = [f for f in request.files.getlist("photos") if f and f.filename][: (10 if private else 6)]
+    sent = [photos_svc.submit(g.user["id"], f, private=private) for f in files]
+    if any(sent):
+        flash(_("Photos envoyées : elles seront visibles après approbation par un modérateur."), "ok")
+    elif files:
+        flash(_("Aucune photo n'a pu être envoyée (format invalide ou trop de photos en attente)."), "error")
+    return redirect(url_for("me.my_photos", tab="private" if private else "public"))
+
+
+@bp.route("/me/photos/<int:pid>/main", methods=["POST"])
+@login_required
+def my_photos_main(pid):
+    """Un clic : cette photo publique (déjà validée) devient la photo de profil."""
+    p = q1("SELECT * FROM photos WHERE id=? AND user_id=? AND private=0 AND status='ok'", (pid, g.user["id"]))
+    if not p:
+        abort(404)
+    apply_main_photo(g.user["id"], p["file"])
+    ex("UPDATE photos SET is_main=0 WHERE user_id=?", (g.user["id"],))
+    ex("UPDATE photos SET is_main=1 WHERE id=?", (pid,))
+    refresh_badges(g.user["id"])
+    flash(_("Photo de profil mise à jour."), "ok")
+    return redirect(url_for("me.my_photos", tab="public"))
+
+
 @bp.route("/me/photo/<int:pid>/delete", methods=["POST"])
 @login_required
 def photo_delete(pid):
@@ -179,6 +222,8 @@ def photo_delete(pid):
             pass
         if g.user["main_photo"] == p["file"]:
             ex("UPDATE users SET main_photo=NULL WHERE id=?", (g.user["id"],))
+    if request.form.get("back") == "photos":
+        return redirect(url_for("me.my_photos", tab="private" if (p and p["private"]) else "public"))
     return redirect(url_for("me.profile_edit"))
 
 

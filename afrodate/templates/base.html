@@ -45,6 +45,7 @@
   <a href="/wallet" class="{{ 'on' if P.startswith('/wallet') }}">{{ ic('wallet') }}<span>{{ _("Mon portefeuille") }}</span></a>
   <a href="/boost" class="{{ 'on' if P.startswith('/boost') }}">{{ ic('rocket') }}<span>{{ _("Boost & VIP") }}</span></a>
   <a href="/events" class="{{ 'on' if P.startswith('/events') }}">{{ ic('cal') }}<span>{{ _("Événements") }}</span></a>
+  <a href="/me/photos" class="{{ 'on' if P.startswith('/me/photos') }}">{{ ic('image') }}<span>{{ _("Mes photos") }}</span></a>
   <a href="/me/referral" class="{{ 'on' if P.startswith('/me/referral') }}">{{ ic('share') }}<span>{{ _("Parrainage") }}</span></a>
   <a href="/settings" class="{{ 'on' if P.startswith('/settings') or P.startswith('/me/settings') }}">{{ ic('sliders') }}<span>{{ _("Paramètres") }}</span></a>
   {% if me['role'] != 'user' %}<a href="/admin/">{{ ic('award') }}<span>Admin</span></a>{% endif %}

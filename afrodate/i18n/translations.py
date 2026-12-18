@@ -1232,3 +1232,28 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _HLP.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _HLP.items() if _k not in TR["pt-BR"]})
+
+
+_PHO = {
+    "Mes photos": ("My photos", "Minhas fotos", "Mis fotos", "صوري", "Picha zangu"),
+    "Publiques": ("Public", "Públicas", "Públicas", "عامة", "Za umma"),
+    "Privées": ("Private", "Privadas", "Privadas", "خاصة", "Za faragha"),
+    "Tout le monde pourra voir ces photos.": ("Everyone will be able to see these photos.", "Todos poderão ver estas fotos.", "Todo el mundo podrá ver estas fotos.", "سيتمكن الجميع من رؤية هذه الصور.", "Kila mtu ataweza kuona picha hizi."),
+    "Elles sont visibles sur votre profil par tous les membres et les visiteurs.": ("They are shown on your profile to all members and visitors.", "Elas aparecem no seu perfil para todos os membros e visitantes.", "Se muestran en tu perfil a todos los miembros y visitantes.", "تظهر في ملفك لجميع الأعضاء والزوار.", "Zinaonekana kwenye wasifu wako kwa wanachama na wageni wote."),
+    "Pour changer votre photo de profil, cliquez sur « Photo de profil » sous la photo de votre choix.": ("To change your profile picture, click “Profile photo” under the picture you want.", "Para mudar sua foto de perfil, clique em “Foto de perfil” sob a foto desejada.", "Para cambiar tu foto de perfil, pulsa «Foto de perfil» bajo la foto que quieras.", "لتغيير صورة ملفك، اضغط «صورة الملف» تحت الصورة التي تريدها.", "Ili kubadilisha picha ya wasifu, bofya «Picha ya wasifu» chini ya picha unayotaka."),
+    "Photo de profil": ("Profile photo", "Foto de perfil", "Foto de perfil", "صورة الملف", "Picha ya wasifu"),
+    "Aucune photo publique pour l'instant.": ("No public photo yet.", "Nenhuma foto pública ainda.", "Aún no hay fotos públicas.", "لا توجد صور عامة بعد.", "Bado hakuna picha ya umma."),
+    "Ajouter des photos publiques (6 max à la fois)": ("Add public photos (6 at a time)", "Adicionar fotos públicas (6 por vez)", "Añadir fotos públicas (6 a la vez)", "إضافة صور عامة (6 كحد أقصى)", "Ongeza picha za umma (6 kwa mara moja)"),
+    "Envoyer": ("Send", "Enviar", "Enviar", "إرسال", "Tuma"),
+    "Personne ne voit ces photos, sauf avec votre autorisation ou moyennant paiement.": ("Nobody can see these photos unless you allow it or they pay.", "Ninguém vê estas fotos, a menos que você autorize ou mediante pagamento.", "Nadie ve estas fotos salvo con tu autorización o mediante pago.", "لا أحد يرى هذه الصور إلا بإذنك أو مقابل الدفع.", "Hakuna anayeona picha hizi bila ruhusa yako au malipo."),
+    "Les membres peuvent demander l'accès à votre album ; vous acceptez ou refusez, ou vous le vendez en AfroCoins.": ("Members can request access to your album; you accept or refuse, or sell it for AfroCoins.", "Os membros podem pedir acesso ao seu álbum; você aceita ou recusa, ou o vende em AfroCoins.", "Los miembros pueden pedir acceso a tu álbum; aceptas o rechazas, o lo vendes en AfroCoins.", "يمكن للأعضاء طلب الوصول إلى ألبومك؛ تقبل أو ترفض، أو تبيعه بعملات AfroCoins.", "Wanachama wanaweza kuomba ufikiaji wa albamu yako; unakubali au kukataa, au kuiuza kwa AfroCoins."),
+    "Aucune photo privée pour l'instant.": ("No private photo yet.", "Nenhuma foto privada ainda.", "Aún no hay fotos privadas.", "لا توجد صور خاصة بعد.", "Bado hakuna picha ya faragha."),
+    "Ajouter des photos privées (10 max à la fois)": ("Add private photos (10 at a time)", "Adicionar fotos privadas (10 por vez)", "Añadir fotos privadas (10 a la vez)", "إضافة صور خاصة (10 كحد أقصى)", "Ongeza picha za faragha (10 kwa mara moja)"),
+    "Gérer l'accès et le prix de mon album privé": ("Manage access and price of my private album", "Gerenciar acesso e preço do meu álbum privado", "Gestionar acceso y precio de mi álbum privado", "إدارة الوصول وسعر ألبومي الخاص", "Simamia ufikiaji na bei ya albamu yangu ya faragha"),
+    "Photo de profil mise à jour.": ("Profile photo updated.", "Foto de perfil atualizada.", "Foto de perfil actualizada.", "تم تحديث صورة الملف.", "Picha ya wasifu imesasishwa."),
+    "Aucune photo n'a pu être envoyée (format invalide ou trop de photos en attente).": ("No photo could be sent (invalid format or too many pending photos).", "Nenhuma foto pôde ser enviada (formato inválido ou muitas fotos pendentes).", "No se pudo enviar ninguna foto (formato no válido o demasiadas fotos pendientes).", "تعذر إرسال أي صورة (صيغة غير صالحة أو صور معلقة كثيرة).", "Hakuna picha iliyotumwa (umbizo batili au picha nyingi zinasubiri)."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _PHO.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _PHO.items() if _k not in TR["pt-BR"]})
