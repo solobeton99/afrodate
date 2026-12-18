@@ -5,13 +5,15 @@
 <p class="muted">{{ _("Tout reste gratuit : inscription, recherche, messagerie. Les AfroCoins servent uniquement aux extras facultatifs (cadeaux, boosts, badges).") }}</p>
 <div class="grid g3 mb">
  <div class="card center"><div class="stat coin">{{ s['coins'] }}</div>AfroCoins<div class="small muted">{{ s['coins_promo'] }} {{ _("promo") }} · {{ s['coins_bought'] }} {{ _("achetés") }}</div></div>
- <div class="card center"><div class="stat">{{ money(s['cash_available']) }}</div>AfroCash {{ _("disponible") }}<div class="small muted">{{ money(s['cash_pending']) }} {{ _("en attente") }} · {{ money(s['cash_blocked']) }} {{ _("bloqué") }}</div></div>
+ <div class="card center"><div class="stat">{{ cash_money(s['cash_available']) }}</div>AfroCash {{ _("disponible") }}<div class="small muted">{{ cash_money(s['cash_pending']) }} {{ _("en attente") }} ({{ hold }} {{ _("jours") }}) · {{ cash_money(s['cash_blocked']) }} {{ _("bloqué") }}</div></div>
 </div>
 {% macro chip(name) %}{% set l = pay_logo(name) %}{% if l.url %}<img src="{{ l.url }}" alt="{{ name }}" title="{{ name }}" style="height:28px;max-width:90px;object-fit:contain;vertical-align:middle">{% else %}<span title="{{ name }}" style="display:inline-block;padding:5px 10px;border-radius:8px;font-weight:700;font-size:.8rem;background:{{ l.bg }};color:{{ l.fg }};white-space:nowrap">{{ name }}</span>{% endif %}{% endmacro %}
+<div class="tabs"><a class="{{ 'on' if tab == 'recharge' }}" href="/wallet">👛 {{ _("Recharger") }}</a><a class="{{ 'on' if tab == 'verification' }}" href="/wallet?tab=verification">🛡️ {{ _("Vérification") }}</a><a class="{{ 'on' if tab == 'retrait' }}" href="/wallet?tab=retrait">💶 {{ _("Retrait") }}</a></div>
+{% if tab == 'recharge' %}
 <h2>{{ _("Recharger") }}</h2>
 <form method="get" action="/wallet" class="card mb row" style="align-items:end"><div class="grow"><label>{{ _("Pays de paiement") }}</label><select name="pays">{% for c in pay_countries %}<option value="{{ c['code'] }}" {{ 'selected' if c['code'] == pay_country }}>{{ c['name'] }} — Mobile Money</option>{% endfor %}<option value="ZZ" {{ 'selected' if pay_country == 'ZZ' }}>{{ _("Autre pays (PayPal / carte)") }}</option></select></div><button class="btn sm">{{ _("Afficher les moyens de paiement") }}</button></form>
 <form method="post" action="/wallet/buy" class="card mb">{{ hidden() }}<input type="hidden" name="country" value="{{ pay_country }}">
- <div class="grid g4">{% for p in packs %}<label class="card center" style="cursor:pointer"><input type="radio" name="pack" value="{{ p['id'] }}" required><div class="stat coin" style="font-size:1.5rem">{{ p['coins'] }}{% if p['bonus'] %}+{{ p['bonus'] }}{% endif %}</div>AfroCoins<br><strong>{{ money(p['price_xaf']) }}</strong></label>{% endfor %}</div>
+ <div class="grid g4">{% for p in packs %}<label class="card center" style="cursor:pointer"><input type="radio" name="pack" value="{{ p['id'] }}" required><div class="stat coin" style="font-size:1.5rem">{{ p['coins'] }}{% if p['bonus'] %}+{{ p['bonus'] }}{% endif %}</div>AfroCoins<br><strong>{{ cash_eur(p['price_xaf']) }}</strong><div class="small muted">{{ p['price_xaf'] }} FCFA</div></label>{% endfor %}</div>
  {% if provs %}<h3 class="mt">{{ _("Moyens de paiement acceptés dans ce pays") }}</h3>
  {% for code, label in provs %}<label class="card" style="display:flex;gap:10px;align-items:center;cursor:pointer;margin:6px 0"><input type="radio" name="provider" value="{{ code }}" {{ 'checked' if loop.first }} required>
   <span class="grow"><strong>{{ label }}</strong></span>
@@ -30,7 +32,24 @@
  <div class="card"><h3>{{ _("Paiements") }}</h3><div class="tablewrap"><table>{% for p in pays %}<tr><td>{{ p['created_at']|dt }}</td><td>{{ money(p['amount_xaf']) }}</td><td><span class="pill {{ 'ok' if p['status']=='success' else 'warn' if p['status']=='pending' else 'bad' }}">{{ p['status'] }}</span></td><td><a href="/pay/{{ p['id'] }}">›</a></td></tr>{% else %}<tr><td class="muted">—</td></tr>{% endfor %}</table></div></div>
  <div class="card"><h3>🎁 {{ _("Cadeaux envoyés") }}</h3>{% for g in sent %}<div class="small">{{ g['emoji'] }} {{ g['gname'] }} → {{ g['display_name'] }} <span class="pill">{{ g['status'] }}</span></div>{% else %}<span class="muted">—</span>{% endfor %}</div>
  <div class="card"><h3>🎁 {{ _("Cadeaux reçus") }}</h3>{% for g in recv %}<div class="small">{{ g['emoji'] }} {{ g['gname'] }} ← {{ g['display_name'] }} <span class="pill">{{ g['status'] }}</span> {% if g['cash_xaf'] %}+{{ money(g['cash_xaf']) }}{% endif %}</div>{% else %}<span class="muted">—</span>{% endfor %}</div></div>
-<h2 class="mt">AfroCash</h2>
-<div class="card"><p>{{ _("Gagnez de l'argent avec les cadeaux reçus, puis retirez-le sur votre Mobile Money.") }}</p>
-<p><span class="pill {{ 'ok' if me['photo_verified'] }}">{{ '✓' if me['photo_verified'] else '✗' }} {{ _("Selfie") }}</span> <span class="pill {{ 'ok' if me['identity_verified'] }}">{{ '✓' if me['identity_verified'] else '✗' }} {{ _("Identité") }}</span></p>
-<a class="btn" href="/wallet/cash?tab=verification">🛡️ {{ _("Vérification et retrait") }}</a></div></div>{% endblock %}
+{% else %}
+{% if tab == 'verification' %}
+<p class="muted">{{ _("Acheter des AfroCoins et envoyer des cadeaux ne demande aucune vérification. Pour RETIRER de l'argent, il faut vérifier votre selfie et votre identité.") }}</p>
+{% include "partials/selfie.html" %}
+<div class="card"><h3>🪪 {{ _("Identité") }} {% if me['identity_verified'] %}<span class="pill ok">{{ _("vérifiée") }}</span>{% elif vs.get('identity') %}<span class="pill warn">{{ vs['identity']['status'] }}</span>{% endif %}</h3>{% include "partials/idverify.html" %}</div>
+{% elif tab == 'retrait' %}
+<div class="card mb"><h3>{{ _("Conditions pour retirer") }}</h3>
+<p><span class="pill {{ 'ok' if me['photo_verified'] }}">{{ '✓' if me['photo_verified'] else '✗' }} {{ _("Selfie vérifié") }}</span> <span class="pill {{ 'ok' if me['identity_verified'] }}">{{ '✓' if me['identity_verified'] else '✗' }} {{ _("Identité vérifiée") }}</span> <span class="pill {{ 'ok' if accts|selectattr('verified')|list }}">{{ '✓' if accts|selectattr('verified')|list else '✗' }} {{ _("Compte Mobile Money vérifié") }}</span></p>
+{% if not (me['photo_verified'] and me['identity_verified']) %}<p><a class="btn sm" href="/wallet?tab=verification">{{ _("Aller à l'onglet Vérification") }}</a></p>{% endif %}</div>
+<div class="card">
+{% if not can_withdraw %}<p class="muted">{{ _("Les retraits ne sont pas encore ouverts dans votre pays.") }} {{ _("Votre AfroCash reste en sécurité sur votre compte.") }}</p>
+{% else %}
+<p class="small muted">{{ _("Commission de retrait :") }} {{ pct }} % · {{ _("minimum") }} {{ cash_money(min_wd) }}</p>
+<form method="post" action="/wallet/payout-account" class="row">{{ hidden() }}<select name="operator">{% for o in ops %}<option>{{ o }}</option>{% endfor %}</select><input name="msisdn" type="tel" placeholder="+237..." required><input name="holder" placeholder="{{ _('Titulaire') }}" required><button class="btn sm">{{ _("Ajouter un compte") }}</button></form>
+{% for a in accts %}<div class="small mt">{{ a['operator'] }} {{ a['msisdn'] }} — {{ a['holder'] }} <span class="pill {{ 'ok' if a['verified'] }}">{{ _("vérifié") if a['verified'] else _("en vérification") }}</span></div>{% endfor %}
+{% if accts %}<form method="post" action="/wallet/withdraw" class="row mt" data-confirm="{{ _('Confirmer la demande de retrait ?') }}">{{ hidden() }}<select name="account">{% for a in accts %}<option value="{{ a['id'] }}">{{ a['operator'] }} {{ a['msisdn'] }}</option>{% endfor %}</select><input type="number" name="amount" min="{{ min_wd }}" placeholder="FCFA" required><button class="btn sm">{{ _("Demander un retrait") }}</button></form>{% endif %}
+{% endif %}
+{% for w in wds %}<div class="small mt">{{ w['created_at']|dt }} — {{ cash_money(w['gross_xaf']) }} → {{ cash_money(w['net_xaf']) }} <span class="pill">{{ w['status'] }}</span></div>{% endfor %}</div>
+{% endif %}
+{% endif %}
+</div>{% endblock %}{% block scripts %}<script src="/static/js/verify.js" defer></script>{% endblock %}

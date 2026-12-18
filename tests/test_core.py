@@ -396,18 +396,22 @@ def test_wallet_shows_operators_per_country(app, make_user):
     cm = c.get("/wallet?pays=CM").get_data(as_text=True)
     assert "Wave" in ci and "Moov Money" in ci
     assert "Wave" not in cm and "MTN Mobile Money" in cm
+    zz = c.get("/wallet?pays=ZZ").get_data(as_text=True)
+    assert 'value="saaspay"' in zz and "Aucun moyen de paiement" not in zz      # le bouton Payer reste utilisable
 
 
 def test_country_list_is_momo_countries_plus_other(app, make_user):
     from afrodate.db import ex
     c, _u = make_user("cty1@x.org")
     with app.app_context():
-        ex("UPDATE countries SET finance_enabled=0")
-        ex("UPDATE countries SET finance_enabled=1, active=1 WHERE code IN ('CM','CI')")
+        ex("UPDATE countries SET active=0")
+        ex("UPDATE countries SET active=1 WHERE code IN ('CM','CI','FR')")          # FR : pas de Mobile Money
     h = c.get("/wallet").get_data(as_text=True)
-    assert "Mobile Money</option>" in h and "Autre pays (PayPal / carte)" in h
-    assert h.count("— Mobile Money</option>") == 2          # seulement les pays Mobile Money
-    assert c.get("/wallet/cash?tab=retrait").status_code == 200 and c.get("/wallet/cash?tab=verification").status_code == 200
+    assert "Autre pays (PayPal / carte)" in h
+    assert h.count("— Mobile Money</option>") == 2          # seulement CM et CI
+    assert "FCFA ≈" in h                                   # AfroCash en FCFA + euros
+    assert c.get("/wallet?tab=retrait").status_code == 200 and c.get("/wallet?tab=verification").status_code == 200
+    assert c.get("/wallet/cash?tab=retrait").status_code == 302
 
 
 def test_buying_needs_no_verification(app, make_user):

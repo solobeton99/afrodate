@@ -51,8 +51,8 @@ def to_local(amount_xaf, cur):
 
 
 def momo_countries():
-    """Pays où le Mobile Money (SaaSPay) est proposé : actifs et ouverts à la finance."""
-    return q("SELECT code, name FROM countries WHERE active=1 AND finance_enabled=1 ORDER BY name")
+    """Pays proposés dans la liste Mobile Money : pays actifs ayant des opérateurs Mobile Money."""
+    return [c for c in q("SELECT code, name FROM countries WHERE active=1 ORDER BY name") if operators(c["code"]) and (c["code"] in OPERATORS_BY_COUNTRY or setting("saaspay.operators." + c["code"], ""))]
 
 
 def providers_available(country_code, user_id=None):
@@ -66,9 +66,7 @@ def providers_available(country_code, user_id=None):
     if paypal_ok() and usable("paypal"):
         out.append(("paypal", "PayPal"))
     if setting("saaspay.enabled", "0") == "1" and setting("saaspay.api_key", "") and usable("saaspay"):
-        c = q1("SELECT active, finance_enabled FROM countries WHERE code=?", (country_code,))
-        if c and c["active"] and c["finance_enabled"]:
-            out.append(("saaspay", "Mobile Money / Carte (SaaSPay)"))
+        out.append(("saaspay", "Mobile Money / Carte (SaaSPay)"))     # disponible dans tous les pays
     return out
 
 
@@ -135,7 +133,7 @@ def create(user, pack, provider, operator, msisdn, purpose="coins", ref_id=None,
             raise PaymentError("Les paiements réels ne sont pas activés (validation requise).")
     amount_xaf = amount_xaf if amount_xaf is not None else pack["price_xaf"]
     coins = coins if coins is not None else (pack["coins"] + pack["bonus"] if pack else 0)
-    country = country or user["country_res"]
+    country = user["country_res"] if (not country or country == "ZZ") else country
     cur = card_currency() if provider in CARD_PROVIDERS else currency_for(country)
     pid = ex("""INSERT INTO payments(user_id,purpose,ref_id,provider,operator,msisdn,amount_xaf,currency,amount_local,coins,status,mode,idem,created_at,updated_at,country)
                 VALUES(?,?,?,?,?,?,?,?,?,?, 'pending',?,?,?,?,?)""",
