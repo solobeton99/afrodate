@@ -138,7 +138,7 @@ def test_webhook_signature_and_replay(app, make_user):
         ex("INSERT INTO settings(k,v) VALUES('saaspay.webhook_secret','topsecret') ON CONFLICT(k) DO UPDATE SET v='topsecret'")
     body = json.dumps({"reference": "AFD-9999", "status": "success", "id": "e1"})
     r = app.test_client().post("/webhooks/saaspay", data=body, content_type="application/json")
-    assert r.status_code == 401  # signature absente/invalide
+    assert r.status_code == 200 and r.get_json()["verified"] is False  # signature absente : ping accepté, rien traité
 
 
 # -------------------------------------------------------------- privacy
