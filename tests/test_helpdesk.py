@@ -83,3 +83,10 @@ def test_admin_block_and_delete(app, make_user):
     a.post(f"/admin/users/{vid}", data=dict(act="delete", back="list", csrf_token=tok, _csrf=tok))
     with app.app_context():
         assert q1("SELECT status FROM users WHERE id=?", (vid,))["status"] == "deleted"
+
+
+def test_admin_list_has_login_as(app, make_user):
+    a, aid = make_user("ad2@x.io", "Ad2", role="admin")
+    _, vid = make_user("v2@x.io", "V2")
+    r = a.get("/admin/users")
+    assert f"/admin/users/{vid}/impersonate".encode() in r.data
