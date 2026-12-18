@@ -208,3 +208,22 @@ def test_withdrawal_needs_selfie_and_identity(app, make_user):
     c.post("/wallet/withdraw", data=dict(csrf_token=t, account=aid, amount=10000))
     with app.app_context():
         assert val("SELECT COUNT(*) FROM withdrawals") == 1
+
+
+def test_mcp_user_moderation_tools(app, make_user):
+    c, _ = make_user("mcp2@test.io")
+    _, tid = make_user("tg2@test.io", "Cible2")
+    k = _key(app, "read,admin:write")
+    names = [t["name"] for t in rpc(c, k, "tools/list").get_json()["result"]["tools"]]
+    assert {"list_users", "reactivate_user", "delete_user"} <= set(names)
+    r = rpc(c, k, "tools/call", {"name": "list_users", "arguments": {"q": "Cible2"}}).get_json()
+    assert "Cible2" in r["result"]["content"][0]["text"]
+    rpc(c, k, "tools/call", {"name": "suspend_user", "arguments": {"user_id": tid, "confirm": True}})
+    rpc(c, k, "tools/call", {"name": "reactivate_user", "arguments": {"user_id": tid, "confirm": True}})
+    with app.app_context():
+        assert q1("SELECT status FROM users WHERE id=?", (tid,))["status"] == "active"
+    r = rpc(c, k, "tools/call", {"name": "delete_user", "arguments": {"user_id": tid}}).get_json()
+    assert "confirmation_required" in r["result"]["content"][0]["text"]
+    rpc(c, k, "tools/call", {"name": "delete_user", "arguments": {"user_id": tid, "confirm": True}})
+    with app.app_context():
+        assert q1("SELECT status FROM users WHERE id=?", (tid,))["status"] == "deleted"

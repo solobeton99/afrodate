@@ -152,6 +152,37 @@ def d_suspend(a):  # sensible
     return {"ok": True}
 
 
+def d_reactivate(a):  # sensible
+    uid = int(a["user_id"])
+    ex("UPDATE users SET status='active', pause_reason=NULL WHERE id=? AND status='suspended'", (uid,))
+    audit(None, "user.reactivate", uid, "MCP")
+    return {"ok": True}
+
+
+def d_delete_user(a):  # sensible (irréversible)
+    from .admin import _admin_delete_user
+    uid = int(a["user_id"])
+    u = q1("SELECT role,status FROM users WHERE id=?", (uid,))
+    if not u or u["role"] != "user":
+        raise ValueError("membre introuvable ou compte d'équipe")
+    if u["status"] == "deleted":
+        raise ValueError("déjà supprimé")
+    _admin_delete_user(uid)
+    audit(None, "user.delete", uid, "MCP " + str(a.get("reason", ""))[:100])
+    return {"ok": True, "deleted": uid}
+
+
+def d_list_users(a):
+    a = a or {}
+    sql, args = "SELECT id,display_name,country_res,status,role,created_at,is_synthetic FROM users WHERE 1=1", []
+    if a.get("status"):
+        sql += " AND status=?"; args.append(str(a["status"]))
+    if a.get("q"):
+        sql += " AND (display_name LIKE ? OR CAST(id AS CHAR)=?)"; args += ["%" + str(a["q"]) + "%", str(a["q"])]
+    sql += " ORDER BY id DESC LIMIT ?"; args.append(min(int(a.get("limit", 50)), 200))
+    return [dict(id=r["id"], name=r["display_name"], country=r["country_res"], status=r["status"], role=r["role"], created_at=r["created_at"], demo=bool(r["is_synthetic"]) or "démo" in (r["display_name"] or "").lower()) for r in q(sql, tuple(args))]
+
+
 def d_approve_withdrawal(a):  # sensible (financier)
     wid = int(a["withdrawal_id"])
     w = q1("SELECT * FROM withdrawals WHERE id=? AND status='pending'", (wid,))
@@ -543,6 +574,9 @@ TOOLS = {
     "marketing_performance": ("Performances des campagnes (impressions, clics, conversions Afroly).", S({}), d_marketing, "read", False),
     "list_errors": ("Erreurs techniques récentes.", S({}), d_errors, "read", False),
     "suspend_user": ("SENSIBLE : suspend un compte. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_suspend, "admin:write", True),
+    "reactivate_user": ("SENSIBLE : réactive (débloque) un compte suspendu. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_reactivate, "admin:write", True),
+    "delete_user": ("SENSIBLE, IRRÉVERSIBLE : supprime un compte membre (anonymisé, photos effacées). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_delete_user, "admin:write", True),
+    "list_users": ("Liste/recherche des membres (nom ou id, statut) avec marque démo ; sans données de contact.", S({"q": {"type": "string"}, "status": {"type": "string"}, "limit": {"type": "integer"}}), d_list_users, "read", False),
     "approve_withdrawal": ("SENSIBLE (financier) : approuve un retrait. Exige scope admin:write et confirm=true.", S({"withdrawal_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("withdrawal_id", "confirm")), d_approve_withdrawal, "admin:write", True),
 }
 
