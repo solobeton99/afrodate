@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}
+<form method="post" class="card" style="max-width:640px">{{ hidden() }}<h2>✉️ Écrire à {{ u['display_name'] }} <small class="muted">#{{ u['id'] }}</small></h2>
+<p class="small muted">Le message arrive dans sa messagerie, de la part de votre compte ({{ me['display_name'] }}). Il peut vous répondre ; vous retrouverez la conversation dans vos Messages. Action journalisée.</p>
+<label>Message</label><textarea name="body" maxlength="1500" required autofocus placeholder="Bonjour {{ u['display_name'] }}, …"></textarea>
+<label class="chk"><input type="checkbox" name="email"> Envoyer aussi une notification par e-mail</label>
+<div class="row mt"><button class="btn">Envoyer</button><a class="btn ghost" href="/admin/users">Annuler</a></div></form>{% endblock %}

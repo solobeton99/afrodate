@@ -117,3 +117,22 @@ def test_admin_users_list_avatar(app, make_user):
         ex("UPDATE users SET main_photo='zz.jpg' WHERE id=?", (vid,))
     r = a.get("/admin/users")
     assert b'data-big="/media/p/zz.jpg"' in r.data
+
+
+def test_admin_users_pagination_and_message(app, make_user):
+    a, aid = make_user("ad4@x.io", "Ad4", role="admin")
+    _, first = make_user("pg0@x.io", "Pg0")
+    with app.app_context():
+        ids = [first] + [ex("INSERT INTO users(email,display_name,role,status,created_at) VALUES(?,?,'user','active','2026-01-01')", (f"pg{i}@x.io", f"Pg{i}")) for i in range(1, 27)]
+    r1 = a.get("/admin/users")
+    assert b"page 1/2" in r1.data and b"Suivant" in r1.data
+    r2 = a.get("/admin/users?page=2")
+    assert b"page 2/2" in r2.data
+    assert r1.data.count(b"/impersonate") == 25
+    vid = ids[0]
+    assert b"crire" in a.get(f"/admin/users/{vid}/message").data
+    tok = csrf_of(a, f"/admin/users/{vid}/message")
+    a.post(f"/admin/users/{vid}/message", data=dict(body="Bonjour test", csrf_token=tok, _csrf=tok))
+    with app.app_context():
+        assert q1("SELECT 1 FROM messages WHERE sender_id=? AND recipient_id=? AND body='Bonjour test'", (aid, vid))
+        assert q1("SELECT 1 FROM notifications WHERE user_id=? AND kind='message'", (vid,))

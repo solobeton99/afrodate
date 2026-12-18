@@ -182,6 +182,16 @@ def users():
     if request.args.get("country"):
         sql += " AND country_res=?"
         a.append(request.args["country"])
+    if request.args.get("format") != "csv":
+        total = val("SELECT COUNT(*) FROM (" + sql + ") t", a) or 0
+        per = 25
+        pages = max(1, -(-total // per))
+        page = min(max(request.args.get("page", 1, type=int) or 1, 1), pages)
+        rows = q(sql + " ORDER BY id DESC LIMIT ? OFFSET ?", a + [per, (page - 1) * per])
+        qs = {k: v for k, v in request.args.items() if k != "page" and v}
+        from urllib.parse import urlencode
+        return render_template("admin/users.html", rows=rows, term=term, page=page, pages=pages, total=total,
+                               pageurl=lambda n: "/admin/users?" + urlencode({**qs, "page": n}))
     rows = q(sql + " ORDER BY id DESC LIMIT 200", a)
     if request.args.get("format") == "csv":
         return _csv("users", [{k: r[k] for k in ("id", "display_name", "email", "country_res", "status", "role", "created_at")} for r in rows]) if False else _csv("users", rows)
@@ -210,6 +220,29 @@ def impersonate(uid):
     session["imp_sid"] = admin_sid
     session.permanent = False
     return redirect("/me")
+
+
+@bp.route("/users/<int:uid>/message", methods=["GET", "POST"])
+@needs("users:read")
+def user_message(uid):
+    """Écrire à un membre : message dans sa messagerie (il peut répondre) + notification, e-mail en option."""
+    if not (has_perm(g.user, "moderation") or has_perm(g.user, "support")):
+        abort(403)
+    u = q1("SELECT * FROM users WHERE id=?", (uid,)) or abort(404)
+    if u["status"] == "deleted" or u["id"] == g.user["id"]:
+        flash("Compte indisponible.", "error")
+        return redirect(url_for("admin.users"))
+    if request.method == "POST":
+        body = (request.form.get("body") or "").strip()[:1500]
+        if not body:
+            flash("Écrivez un message.", "error")
+            return redirect(url_for("admin.user_message", uid=uid))
+        ex("INSERT INTO messages(sender_id,recipient_id,body,kind,created_at) VALUES(?,?,?,'text',?)", (g.user["id"], uid, body, now()))
+        notify.send(uid, "message", name=g.user["display_name"], link=f"/messages/{g.user['id']}", force_email=bool(request.form.get("email")))
+        audit(g.user["id"], "user.message", uid, body[:100])
+        flash("Message envoyé. Le membre peut vous répondre dans sa messagerie.", "ok")
+        return redirect(url_for("admin.users"))
+    return render_template("admin/user_message.html", u=u)
 
 
 def _admin_delete_user(uid):
