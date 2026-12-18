@@ -66,7 +66,7 @@ def providers_available(country_code, user_id=None):
     if paypal_ok() and usable("paypal"):
         out.append(("paypal", "PayPal"))
     if setting("saaspay.enabled", "0") == "1" and setting("saaspay.api_key", "") and usable("saaspay"):
-        out.append(("saaspay", "Mobile Money / Carte (SaaSPay)"))     # disponible dans tous les pays
+        out.append(("saaspay", "Mobile Money"))     # disponible dans tous les pays
     return out
 
 
