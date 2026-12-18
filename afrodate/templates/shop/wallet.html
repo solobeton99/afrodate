@@ -7,13 +7,23 @@
  <div class="card center"><div class="stat coin">{{ s['coins'] }}</div>AfroCoins<div class="small muted">{{ s['coins_promo'] }} {{ _("promo") }} · {{ s['coins_bought'] }} {{ _("achetés") }}</div></div>
  <div class="card center"><div class="stat">{{ money(s['cash_available']) }}</div>AfroCash {{ _("disponible") }}<div class="small muted">{{ money(s['cash_pending']) }} {{ _("en attente") }} · {{ money(s['cash_blocked']) }} {{ _("bloqué") }}</div></div>
 </div>
+{% macro chip(name) %}{% set l = pay_logo(name) %}{% if l.url %}<img src="{{ l.url }}" alt="{{ name }}" title="{{ name }}" style="height:28px;max-width:90px;object-fit:contain;vertical-align:middle">{% else %}<span title="{{ name }}" style="display:inline-block;padding:5px 10px;border-radius:8px;font-weight:700;font-size:.8rem;background:{{ l.bg }};color:{{ l.fg }};white-space:nowrap">{{ name }}</span>{% endif %}{% endmacro %}
 <h2>{{ _("Recharger") }}</h2>
-<form method="post" action="/wallet/buy" class="card mb">{{ hidden() }}
+<form method="get" action="/wallet" class="card mb row" style="align-items:end"><div class="grow"><label>{{ _("Pays de paiement") }}</label><select name="pays">{% for c in pay_countries %}<option value="{{ c['code'] }}" {{ 'selected' if c['code'] == pay_country }}>{{ c['name'] }}</option>{% endfor %}</select></div><button class="btn sm">{{ _("Afficher les moyens de paiement") }}</button></form>
+<form method="post" action="/wallet/buy" class="card mb">{{ hidden() }}<input type="hidden" name="country" value="{{ pay_country }}">
  <div class="grid g4">{% for p in packs %}<label class="card center" style="cursor:pointer"><input type="radio" name="pack" value="{{ p['id'] }}" required><div class="stat coin" style="font-size:1.5rem">{{ p['coins'] }}{% if p['bonus'] %}+{{ p['bonus'] }}{% endif %}</div>AfroCoins<br><strong>{{ money(p['price_xaf']) }}</strong></label>{% endfor %}</div>
- <div class="row"><div class="grow"><label>{{ _("Moyen de paiement") }}</label><select name="provider">{% for code, label in provs %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
- <div class="grow"><label>{{ _("Opérateur") }}</label><select name="operator">{% for o in ops %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></div>
- <div class="grow"><label>{{ _("Numéro de paiement") }}</label><input type="tel" name="msisdn" placeholder="+237..."><div class="small muted">{{ _("Numéro et opérateur : uniquement pour Mobile Money. Carte et PayPal : paiement sécurisé sur la page du prestataire.") }}</div></div></div>
- {% if not provs %}<p class="muted">{{ _("Aucun moyen de paiement n'est activé pour votre pays pour le moment.") }}</p>{% endif %}
+ {% if provs %}<h3 class="mt">{{ _("Moyens de paiement acceptés dans ce pays") }}</h3>
+ {% for code, label in provs %}<label class="card" style="display:flex;gap:10px;align-items:center;cursor:pointer;margin:6px 0"><input type="radio" name="provider" value="{{ code }}" {{ 'checked' if loop.first }} required>
+  <span class="grow"><strong>{{ label }}</strong></span>
+  <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+  {% if code == 'saaspay' %}{% for o in pay_ops %}{{ chip(o) }}{% endfor %}{{ chip('Visa') }}{{ chip('Mastercard') }}
+  {% elif code == 'stripe' %}{{ chip('Visa') }}{{ chip('Mastercard') }}
+  {% elif code == 'paypal' %}{{ chip('PayPal') }}{% endif %}</span></label>{% endfor %}
+ {% if pay_ops %}<h3 class="mt">{{ _("Mobile Money : choisissez votre opérateur") }}</h3>
+ <div style="display:flex;gap:10px;flex-wrap:wrap">{% for o in pay_ops %}<label class="card" style="cursor:pointer;padding:10px 14px;display:flex;gap:8px;align-items:center"><input type="radio" name="operator" value="{{ o }}" {{ 'checked' if loop.first }}>{{ chip(o) }}</label>{% endfor %}</div>
+ <div class="grow mt"><label>{{ _("Numéro de paiement") }}</label><input type="tel" name="msisdn" placeholder="+237..."><div class="small muted">{{ _("Numéro et opérateur : uniquement pour Mobile Money. Carte et PayPal : paiement sécurisé sur la page du prestataire.") }}</div></div>{% endif %}
+ {% else %}<p class="muted">{{ _("Aucun moyen de paiement n'est activé pour votre pays pour le moment.") }}</p>{% endif %}
+ <p class="small muted mt">🔒 {{ _("Paiements sécurisés. Par mesure anti-fraude, l'AfroCash gagné grâce aux cadeaux est disponible après un délai de vérification.") }}</p>
  <button class="btn mt" {{ 'disabled' if not provs }}>{{ _("Payer") }}</button></form>
 <div class="grid g2">
  <div class="card"><h3>{{ _("Historique AfroCoins") }}</h3><div class="tablewrap"><table>{% for h in hist %}<tr><td>{{ h['created_at']|dt }}</td><td>{{ h['note'] or h['ref_type'] }}</td><td class="right"><b>{{ '+' if h['amount'] > 0 }}{{ h['amount'] }}</b></td></tr>{% else %}<tr><td class="muted">—</td></tr>{% endfor %}</table></div></div>

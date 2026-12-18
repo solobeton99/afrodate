@@ -6,6 +6,7 @@ Les paiements réels restent bloqués tant que `payments.live_enabled` n'est pas
 import hashlib
 import hmac
 import json
+import os
 import base64
 import secrets
 import time
@@ -66,8 +67,47 @@ def providers_available(country_code, user_id=None):
     return out
 
 
+# Opérateurs Mobile Money par pays (modifiables dans Réglages : saaspay.operators.<PAYS>)
+OPERATORS_BY_COUNTRY = {
+    "CM": ["MTN Mobile Money", "Orange Money"], "CI": ["Orange Money", "MTN Mobile Money", "Moov Money", "Wave"],
+    "SN": ["Orange Money", "Wave", "Free Money"], "ML": ["Orange Money", "Moov Money"], "BF": ["Orange Money", "Moov Money"],
+    "BJ": ["MTN Mobile Money", "Moov Money"], "TG": ["Moov Money", "T-Money"], "NE": ["Airtel Money", "Moov Money"],
+    "GN": ["Orange Money", "MTN Mobile Money"], "GA": ["Airtel Money", "Moov Money"], "CG": ["MTN Mobile Money", "Airtel Money"],
+    "CD": ["Orange Money", "Airtel Money", "M-Pesa"], "TD": ["Airtel Money", "Moov Money"], "CF": ["Orange Money", "Moov Money"],
+    "GH": ["MTN Mobile Money", "Vodafone Cash", "AirtelTigo Money"], "KE": ["M-Pesa", "Airtel Money"], "TZ": ["M-Pesa", "Tigo Pesa", "Airtel Money"],
+    "UG": ["MTN Mobile Money", "Airtel Money"], "RW": ["MTN Mobile Money", "Airtel Money"], "ZM": ["MTN Mobile Money", "Airtel Money"],
+    "MG": ["Orange Money", "Airtel Money", "MVola"], "NG": [], "BI": ["Lumicash"],
+}
+# Couleurs des pastilles (nom d'opérateur → fond, texte). Les logos officiels : déposer static/img/pay/<slug>.svg|png
+PAY_COLORS = {"mtn": ("#ffcc00", "#000"), "orange": ("#ff7900", "#000"), "moov": ("#0072bc", "#fff"), "wave": ("#1dc8f2", "#000"),
+              "airtel": ("#e40000", "#fff"), "m-pesa": ("#4caf50", "#fff"), "free": ("#cd1e25", "#fff"), "t-money": ("#00a859", "#fff"),
+              "vodafone": ("#e60000", "#fff"), "tigo": ("#0033a0", "#fff"), "mvola": ("#ffd100", "#000"), "lumicash": ("#00843d", "#fff"),
+              "visa": ("#1a1f71", "#fff"), "mastercard": ("#eb001b", "#fff"), "paypal": ("#003087", "#fff"), "stripe": ("#635bff", "#fff")}
+
+
+def pay_slug(name):
+    import re as _re
+    return _re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
+
+
+def pay_logo(name):
+    """Logo d'un moyen de paiement : fichier officiel s'il a été déposé, sinon pastille typographique."""
+    slug = pay_slug(name)
+    root = os.path.join(current_app.root_path, "static", "img", "pay")
+    for ext in ("svg", "png", "webp"):
+        if os.path.exists(os.path.join(root, f"{slug}.{ext}")):
+            return {"name": name, "url": f"/static/img/pay/{slug}.{ext}", "bg": None, "fg": None}
+    bg, fg = next((v for k, v in PAY_COLORS.items() if slug.startswith(k) or k in slug), ("#e5e7eb", "#111"))
+    return {"name": name, "url": None, "bg": bg, "fg": fg}
+
+
 def operators(country_code):
-    raw = setting("saaspay.operators." + (country_code or ""), "") or setting("saaspay.operators.default", "Orange Money,MTN Mobile Money")
+    raw = setting("saaspay.operators." + (country_code or ""), "")
+    if raw:
+        return [o.strip() for o in raw.split(",") if o.strip()]
+    if country_code in OPERATORS_BY_COUNTRY:
+        return list(OPERATORS_BY_COUNTRY[country_code])
+    raw = setting("saaspay.operators.default", "Orange Money,MTN Mobile Money")
     return [o.strip() for o in raw.split(",") if o.strip()]
 
 
@@ -76,7 +116,7 @@ def validate_msisdn(msisdn):
     return norm_phone(msisdn)
 
 
-def create(user, pack, provider, operator, msisdn, purpose="coins", ref_id=None, amount_xaf=None, coins=None):
+def create(user, pack, provider, operator, msisdn, purpose="coins", ref_id=None, amount_xaf=None, coins=None, country=None):
     if provider == "sandbox" and mode() != "sandbox":
         raise PaymentError("Le mode test est désactivé.")
     if (provider == "sandbox" or (provider in PROVIDERS and PROVIDERS[provider].is_test())) and not may_test(user["id"]):
@@ -90,11 +130,12 @@ def create(user, pack, provider, operator, msisdn, purpose="coins", ref_id=None,
             raise PaymentError("Les paiements réels ne sont pas activés (validation requise).")
     amount_xaf = amount_xaf if amount_xaf is not None else pack["price_xaf"]
     coins = coins if coins is not None else (pack["coins"] + pack["bonus"] if pack else 0)
-    cur = card_currency() if provider in CARD_PROVIDERS else currency_for(user["country_res"])
-    pid = ex("""INSERT INTO payments(user_id,purpose,ref_id,provider,operator,msisdn,amount_xaf,currency,amount_local,coins,status,mode,idem,created_at,updated_at)
-                VALUES(?,?,?,?,?,?,?,?,?,?, 'pending',?,?,?,?)""",
+    country = country or user["country_res"]
+    cur = card_currency() if provider in CARD_PROVIDERS else currency_for(country)
+    pid = ex("""INSERT INTO payments(user_id,purpose,ref_id,provider,operator,msisdn,amount_xaf,currency,amount_local,coins,status,mode,idem,created_at,updated_at,country)
+                VALUES(?,?,?,?,?,?,?,?,?,?, 'pending',?,?,?,?,?)""",
              (user["id"], purpose, ref_id, provider, operator, msisdn, amount_xaf, cur, to_local(amount_xaf, cur), coins,
-              mode(), secrets.token_hex(12), now(), now()))
+              mode(), secrets.token_hex(12), now(), now(), country))
     p = q1("SELECT * FROM payments WHERE id=?", (pid,))
     if provider == "sandbox":
         return p, url_for("shop.sandbox_pay", pid=pid)
@@ -151,6 +192,14 @@ def refund(pid, admin_id):
                 wallet.credit(p["user_id"], "cash_available", -cash, "refund", pid, f"refund:{pid}:cash-", db=db)
                 wallet.credit(p["user_id"], "cash_blocked", cash, "refund", pid, f"refund:{pid}:cash+", db=db)
         db.execute("UPDATE payments SET status='refunded', updated_at=? WHERE id=?", (now(), pid))
+    if unrecovered > 0:
+        # AfroCoins déjà dépensés : on reprend l'AfroCash des bénéficiaires et on suspend l'acheteur (fraude probable)
+        from . import fraud
+        fraud.clawback(p, unrecovered, admin_id)
+        if setting("fraud.suspend_on_chargeback", "1") == "1":
+            ex("UPDATE users SET status='suspended', pause_reason=? WHERE id=? AND role='user'", ("Paiement contesté ou remboursé", p["user_id"]))
+            ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (p["user_id"],))
+            audit(admin_id, "user.suspend", p["user_id"], f"paiement {pid} contesté/remboursé, coins déjà dépensés")
     try:
         from . import referral
         referral.on_refund(pid)
@@ -182,7 +231,7 @@ class SaaSPay:
             raise PaymentError("SaaSPay n'est pas configuré (clé API manquante).")
         u = q1("SELECT * FROM users WHERE id=?", (p["user_id"],))
         base_url = current_app.config["BASE_URL"]
-        body = {"amount": f"{float(p['amount_local']):.2f}", "currency": p["currency"], "country": (u["country_res"] or "")[:2],
+        body = {"amount": f"{float(p['amount_local']):.2f}", "currency": p["currency"], "country": (p["country"] or u["country_res"] or "")[:2],
                 "customer_email": u["email"] or f"user{u['id']}@afrodate.org", "customer_name": (u["display_name"] or "Client")[:80],
                 "description": f"AfroCoins x{p['coins']}" if p["coins"] else "AfroDate",
                 "return_url": f"{base_url}/pay/{p['id']}", "metadata": {"payment_id": str(p["id"]), "reference": f"AFD-{p['id']}"}}

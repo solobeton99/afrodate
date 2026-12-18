@@ -63,7 +63,7 @@ def buy(viewer, owner):
         db.execute("UPDATE album_access SET status='granted' WHERE owner_id=? AND viewer_id=?", (owner["id"], viewer["id"]))
         if cash:
             wallet.credit(owner["id"], "cash_pending", cash, "album", viewer["id"], f"album:{owner['id']}:{viewer['id']}:cash", "AfroCash album privé",
-                          release_at=now(delta_days=setting_int("cash.hold_days", 7)), db=db)
+                          release_at=now(delta_days=setting_int("cash.hold_days", 30)), db=db)
     from . import notify
     notify.send(owner["id"], "album_sold", name=viewer["display_name"].split()[0], link="/me/album")
     return price

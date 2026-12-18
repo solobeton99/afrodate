@@ -336,3 +336,65 @@ def test_admin_can_impersonate_member(app, make_user):
         assert q1("SELECT 1 FROM audit_log WHERE action='user.impersonate' AND target=?", (str(member),))
     assert c.post("/impersonate/stop", data={"csrf_token": t}).status_code == 302
     assert c.get("/admin/").status_code == 200           # retour admin
+
+
+def _gift_flow(app, make_user, tag):
+    from afrodate.db import q1, ex
+    from afrodate.services import wallet
+    import re
+    cb, buyer = make_user(f"{tag}b1@x.org")
+    cr, rcpt = make_user(f"{tag}r2@x.org", gender="woman", seeking="man")
+    with app.app_context():
+        pid = ex("INSERT INTO payments(user_id,purpose,provider,amount_xaf,currency,amount_local,coins,status,mode,idem,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                 (buyer, "coins", "saaspay", 500, "XAF", 500, 100, "success", "production", f"i{tag}", "2026-01-01 00:00:00", "2026-01-01 00:00:00"))
+        wallet.credit(buyer, "coins_bought", 100, "payment", pid, f"pay:{pid}", "t")
+        g = q1("SELECT id FROM gifts WHERE active=1 AND convertible=1 AND price<=100 ORDER BY price DESC LIMIT 1")
+    tok = lambda c, path: re.search(r'name="csrf_token" value="([^"]+)"', c.get(path).get_data(as_text=True)).group(1)
+    r = cb.post("/gifts/send", data={"csrf_token": tok(cb, "/wallet"), "to": rcpt, "gift": g["id"]})
+    assert r.status_code == 302
+    with app.app_context():
+        sid = q1("SELECT id FROM gift_sends WHERE from_id=?", (buyer,))["id"]
+    cr.post(f"/gifts/{sid}/respond", data={"csrf_token": tok(cr, "/wallet"), "act": "accept"})
+    return buyer, rcpt, pid
+
+
+def test_chargeback_blocks_recipient_cash_and_suspends_buyer(app, make_user):
+    from afrodate.db import q1
+    from afrodate.services import payments, wallet
+    buyer, rcpt, pid = _gift_flow(app, make_user, "cb")
+    with app.app_context():
+        assert wallet.balance(rcpt, "cash_pending") > 0 and wallet.balance(rcpt, "cash_available") == 0   # 30 j de rétention
+        pend = wallet.balance(rcpt, "cash_pending")
+        payments.refund(pid, 1)
+        assert wallet.balance(rcpt, "cash_pending") + wallet.balance(rcpt, "cash_blocked") == pend
+        assert wallet.balance(rcpt, "cash_blocked") > 0
+        wallet.release_due()
+        assert wallet.balance(rcpt, "cash_available") == 0          # le bloqué ne se libère jamais tout seul
+        assert q1("SELECT status FROM users WHERE id=?", (buyer,))["status"] == "suspended"
+
+
+def test_new_buyer_limits(app, make_user):
+    from afrodate.db import q1
+    from afrodate.services import fraud
+    _c, uid = make_user("lim1@x.org")
+    with app.app_context():
+        u = q1("SELECT * FROM users WHERE id=?", (uid,))
+        assert fraud.is_new(u)
+        assert fraud.buy_check(u, 20000)[0]
+        assert not fraud.buy_check(u, 40000)[0]                       # > 30 000 FCFA / jour
+        assert not fraud.gift_check(u, 999, 2500)[0]
+
+
+def test_wallet_shows_operators_per_country(app, make_user):
+    from afrodate.db import set_setting
+    c, _u = make_user("wal1@x.org")
+    with app.app_context():
+        set_setting("saaspay.enabled", "1"); set_setting("saaspay.api_key", "sk_live_x", secret=True)
+        set_setting("payments.mode", "production"); set_setting("payments.live_enabled", "1")
+    from afrodate.db import ex
+    with app.app_context():
+        ex("UPDATE countries SET finance_enabled=1, active=1 WHERE code IN ('CM','CI')")
+    ci = c.get("/wallet?pays=CI").get_data(as_text=True)
+    cm = c.get("/wallet?pays=CM").get_data(as_text=True)
+    assert "Wave" in ci and "Moov Money" in ci
+    assert "Wave" not in cm and "MTN Mobile Money" in cm

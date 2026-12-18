@@ -173,7 +173,7 @@ def seed_reference():
         "premium.threshold": "1000", "referral.commission_pct": "10", "referral.months": "12", "referral.hold_days": "14", "referral.monthly_cap_xaf": "100000", "album.enabled": "1", "album.creator_share": "0.7", "album.min_price": "20", "album.max_price": "2000", "album.min_photos": "3", "premium.force": "auto", "site.name": "AfroDate", "site.slogan": "L'amour sans frontières.",
         "legal.company": "NexaServe Ltd", "legal.company_no": "16706560", "legal.address": "66 Bastable Avenue, IG11 0LF, Londres",
         "legal.contact_email": "", "payments.mode": "sandbox", "payments.live_enabled": "0",
-        "cash.coin_value_xaf": "5", "cash.creator_share": "0.5", "cash.hold_days": "7",
+        "cash.coin_value_xaf": "5", "cash.creator_share": "0.5", "cash.hold_days": "30", "fraud.new_days": "14", "fraud.new_daily_xaf": "30000", "fraud.new_weekly_xaf": "60000", "fraud.big_buy_xaf": "100000", "fraud.new_gift_cap_coins": "2000", "fraud.suspend_on_chargeback": "1",
         "withdraw.commission_pct": "10", "withdraw.min_xaf": "5000", "withdraw.auto_approve": "0",
         "reg.max_per_device_day": "3", "social.facebook": "", "social.instagram": "", "social.x": "", "social.telegram": "", "social.tiktok": "",
         "ai.monthly_budget_usd": "0", "verif.retention_days": "7", "welcome.bonus_coins": "20", "referral.bonus_coins": "50", "referral.cap": "20",
@@ -181,6 +181,9 @@ def seed_reference():
     }
     for k, v in defaults.items():
         ex("INSERT OR IGNORE INTO settings(k,v) VALUES(?,?)", (k, v))
+    # Anti-fraude : délai AfroCash porté de 7 à 30 jours (une seule fois ; l'admin peut ensuite le changer librement)
+    ex("UPDATE settings SET v='30' WHERE k='cash.hold_days' AND v='7' AND NOT EXISTS(SELECT 1 FROM (SELECT k FROM settings WHERE k='migr.hold30') t)")
+    ex("INSERT OR IGNORE INTO settings(k,v) VALUES('migr.hold30','1')")
     ex("UPDATE settings SET v=? WHERE k='site.slogan' AND v=?", ("L'amour sans frontières.", "L'amour n'a pas de prix. Les rencontres non plus."))
     for gname in ("Communauté afro-américaine", "Communauté afro-brésilienne", "Communauté afro-caribéenne", "Communauté afro-latine", "Communauté afro-européenne", "Africains du continent"):
         ex("INSERT INTO groups(name,kind) SELECT ?, 'culture' WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='culture' AND name=?)", (gname, gname))

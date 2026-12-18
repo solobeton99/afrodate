@@ -7,7 +7,7 @@ from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template
 from ..db import lock_user, audit, ex, flag, now, q, q1, setting, setting_int, tx, val
 from ..i18n import _
 from ..security import login_required, norm_phone, scam_signal, throttle
-from ..services import notify, payments, wallet
+from ..services import fraud, notify, payments, wallet
 from ..services.core import grant_badge, refresh_badges, user_badges
 
 bp = Blueprint("shop", __name__)
@@ -29,7 +29,11 @@ def wallet_page():
     uid = g.user["id"]
     s = wallet.summary(uid)
     packs = q("SELECT * FROM packs WHERE active=1 ORDER BY sort, coins")
-    provs = payments.providers_available(g.user["country_res"], g.user["id"])
+    pays_ok = q("SELECT code, name FROM countries WHERE active=1 ORDER BY name")
+    pc = (request.args.get("pays") or g.user["country_res"] or "").upper()
+    if pc not in [c["code"] for c in pays_ok]:
+        pc = g.user["country_res"]
+    provs = payments.providers_available(pc, g.user["id"])
     hist = q("SELECT * FROM ledger WHERE user_id=? AND bucket IN ('coins_bought','coins_promo') ORDER BY id DESC LIMIT 40", (uid,))
     pays = q("SELECT * FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20", (uid,))
     sent = q("SELECT gs.*, g.emoji, g.name gname, u.display_name FROM gift_sends gs JOIN gifts g ON g.id=gs.gift_id JOIN users u ON u.id=gs.to_id WHERE gs.from_id=? ORDER BY gs.id DESC LIMIT 20", (uid,))
@@ -40,7 +44,7 @@ def wallet_page():
     can_withdraw = flag("feature.withdrawals", False) and bool(cty and cty["finance_enabled"])
     ident = q1("SELECT * FROM verifications WHERE user_id=? AND kind='identity' ORDER BY id DESC LIMIT 1", (uid,))
     return render_template("shop/wallet.html", ident=ident, s=s, packs=packs, provs=provs, hist=hist, pays=pays, sent=sent, recv=recv, wds=wds, accts=accts,
-                           can_withdraw=can_withdraw, ops=payments.operators(g.user["country_res"]), mode=payments.mode(), tester=payments.may_test(g.user["id"]),
+                           can_withdraw=can_withdraw, ops=payments.operators(g.user["country_res"]), pay_ops=payments.operators(pc), pay_country=pc, pay_countries=pays_ok, mode=payments.mode(), tester=payments.may_test(g.user["id"]),
                            min_wd=setting_int("withdraw.min_xaf", 5000), pct=setting("withdraw.commission_pct", "10"))
 
 
@@ -50,15 +54,22 @@ def buy():
     throttle("buy", 10, 3600, per="user")
     pack = q1("SELECT * FROM packs WHERE id=? AND active=1", (request.form.get("pack", type=int),))
     prov = request.form.get("provider", "")
-    if not pack or prov not in [p for p, _l in payments.providers_available(g.user["country_res"], g.user["id"])]:
+    pcode = (request.form.get("country") or g.user["country_res"] or "").upper()
+    if not q1("SELECT 1 FROM countries WHERE code=? AND active=1", (pcode,)):
+        pcode = g.user["country_res"]
+    if not pack or prov not in [p for p, _l in payments.providers_available(pcode, g.user["id"])]:
         flash(_("Moyen de paiement indisponible."), "error")
         return redirect(url_for("shop.wallet_page"))
     msisdn = payments.validate_msisdn(request.form.get("msisdn"))
     if prov not in ("sandbox", "saaspay") + payments.CARD_PROVIDERS and not msisdn:
         flash(_("Numéro de paiement invalide."), "error")
         return redirect(url_for("shop.wallet_page"))
+    ok, why = fraud.buy_check(g.user, pack["price_xaf"])
+    if not ok:
+        flash(why, "error")
+        return redirect(url_for("shop.wallet_page"))
     try:
-        p, target = payments.create(g.user, pack, prov, request.form.get("operator", ""), msisdn)
+        p, target = payments.create(g.user, pack, prov, request.form.get("operator", ""), msisdn, country=pcode)
     except payments.PaymentError as e:
         flash(str(e), "error")
         return redirect(url_for("shop.wallet_page"))
@@ -126,6 +137,10 @@ def gift_send():
     if not gift or not t or to == me["id"] or _blocked(me["id"], to):
         flash(_("Envoi impossible."), "error")
         return redirect(request.referrer or url_for("shop.gifts"))
+    ok, why = fraud.gift_check(me, to, gift["price"])
+    if not ok:
+        flash(why, "error")
+        return redirect(request.referrer or url_for("shop.gifts"))
     sid = ex("INSERT INTO gift_sends(from_id,to_id,gift_id,price,status,note,created_at) VALUES(?,?,?,?, 'pending', ?, ?)", (me["id"], to, gift["id"], gift["price"], (request.form.get("note") or "")[:200], now()))
     try:
         promo, bought = wallet.spend_coins(me["id"], gift["price"], "gift", sid, f"gift:{sid}:debit", f"Cadeau {gift['name']}")
@@ -165,7 +180,7 @@ def gift_respond(sid):
     with tx() as db:
         cur = db.execute("UPDATE gift_sends SET status='accepted', decided_at=?, cash_xaf=? WHERE id=? AND status='pending'", (now(), cash, sid))
         if cur.rowcount and cash:
-            wallet.credit(gs["to_id"], "cash_pending", cash, "gift", sid, f"gift:{sid}:cash", "AfroCash cadeau", release_at=now(delta_days=setting_int("cash.hold_days", 7)), db=db)
+            wallet.credit(gs["to_id"], "cash_pending", cash, "gift", sid, f"gift:{sid}:cash", "AfroCash cadeau", release_at=now(delta_days=setting_int("cash.hold_days", 30)), db=db)
     refresh_badges(gs["from_id"])
     flash(_("Cadeau accepté."), "ok")
     return redirect(url_for("me.dashboard"))
@@ -340,7 +355,7 @@ def wa_confirm(wid):
     with tx() as db:
         db.execute("UPDATE wa_requests SET status='unlocked' WHERE id=?", (wid,))
         if cash:
-            wallet.credit(owner["id"], "cash_pending", cash, "wa", wid, f"wa:{wid}:cash", "AfroCash WhatsApp", release_at=now(delta_days=setting_int("cash.hold_days", 7)), db=db)
+            wallet.credit(owner["id"], "cash_pending", cash, "wa", wid, f"wa:{wid}:cash", "AfroCash WhatsApp", release_at=now(delta_days=setting_int("cash.hold_days", 30)), db=db)
     flash(_("WhatsApp débloqué. Ce paiement ne garantit ni réponse ni rencontre."), "ok")
     return redirect(url_for("me.profile", uid=owner["id"]))
 
