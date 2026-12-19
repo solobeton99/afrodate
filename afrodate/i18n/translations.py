@@ -1324,3 +1324,18 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _GR.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _GR.items() if _k not in TR["pt-BR"]})
+
+_BL = {
+    "Prêt(e) à rencontrer quelqu'un de sincère ?": ("Ready to meet someone sincere?", "Pronto(a) para conhecer alguém sincero(a)?", "¿Listo(a) para conocer a alguien sincero(a)?", "هل أنت مستعد للقاء شخص صادق؟", "Uko tayari kukutana na mtu mkweli?"),
+    "Passez de la lecture à la rencontre": ("Go from reading to meeting", "Passe da leitura ao encontro", "Pasa de la lectura al encuentro", "انتقل من القراءة إلى اللقاء", "Toka kusoma hadi kukutana"),
+    "Rejoignez AfroDate gratuitement : profils vérifiés, conversations respectueuses et rencontres avec l'Afrique et sa diaspora.": ("Join AfroDate for free: verified profiles, respectful conversations and meetings across Africa and its diaspora.", "Junte-se ao AfroDate gratuitamente: perfis verificados, conversas respeitosas e encontros com a África e a diáspora.", "Únete gratis a AfroDate: perfiles verificados, conversaciones respetuosas y encuentros con África y su diáspora.", "انضم إلى AfroDate مجانًا: ملفات موثّقة ومحادثات محترمة ولقاءات مع إفريقيا ومغتربيها.", "Jiunge na AfroDate bure: wasifu uliothibitishwa, mazungumzo ya heshima na mikutano barani Afrika na diaspora."),
+    "Créer mon profil gratuit": ("Create my free profile", "Criar meu perfil grátis", "Crear mi perfil gratis", "أنشئ ملفي مجانًا", "Fungua wasifu wangu bure"),
+    "min de lecture": ("min read", "min de leitura", "min de lectura", "دقيقة قراءة", "dakika za kusoma"),
+    "À lire aussi": ("Read also", "Leia também", "Lee también", "اقرأ أيضًا", "Soma pia"),
+    "Conseils pour des rencontres respectueuses, sincères et sereines.": ("Advice for respectful, sincere and calm dating.", "Conselhos para encontros respeitosos, sinceros e tranquilos.", "Consejos para citas respetuosas, sinceras y tranquilas.", "نصائح للقاءات محترمة وصادقة وهادئة.", "Ushauri wa miadi ya heshima, ya dhati na tulivu."),
+    "Page": ("Page", "Página", "Página", "صفحة", "Ukurasa"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _BL.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _BL.items() if _k not in TR["pt-BR"]})

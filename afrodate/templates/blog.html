@@ -1,4 +1,9 @@
-{% extends "base.html" %}{% block title %}Blog — {{ site_name }}{% endblock %}
-{% block content %}<div class="wrap" style="padding-top:28px"><h1>{{ _("Blog") }}</h1>
+{% extends "base.html" %}{% block title %}Blog — {{ site_name }}{% if page > 1 %} · {{ _("Page") }} {{ page }}{% endif %}{% endblock %}
+{% block content %}<div class="wrap" style="padding-top:28px"><h1>{{ _("Blog") }}</h1><p class="muted">{{ _("Conseils pour des rencontres respectueuses, sincères et sereines.") }}</p>
 {% if not posts %}<div class="empty">{{ _("Aucun article pour le moment.") }}</div>{% endif %}
-<div class="grid g2">{% for p in posts %}<a class="card" href="/blog/{{ p['slug'] }}"><h3>{{ p['title'] }}</h3><p class="muted">{{ p['meta_descr'] }}</p></a>{% endfor %}</div></div>{% endblock %}
+<div class="grid g3 bloglist">{% for p in posts %}<a class="card blogcard" href="/blog/{{ p['slug'] }}"><img src="{{ p['img'] }}" alt="" loading="lazy"><h3>{{ p['title'] }}</h3><p class="muted small">{{ p['meta_descr'] }}</p><span class="small muted">{{ p['mins'] }} {{ _("min de lecture") }}</span></a>{% endfor %}</div>
+{% if pages > 1 %}<nav class="row mt blogpager" style="justify-content:center;gap:8px;flex-wrap:wrap" aria-label="Pagination">
+{% if page > 1 %}<a class="btn sm ghost" rel="prev" href="/blog?page={{ page-1 }}">←</a>{% endif %}
+{% for i in range(1, pages+1) %}<a class="btn sm {{ '' if i == page else 'ghost' }}" href="/blog{{ '' if i == 1 else '?page=' ~ i }}">{{ i }}</a>{% endfor %}
+{% if page < pages %}<a class="btn sm ghost" rel="next" href="/blog?page={{ page+1 }}">→</a>{% endif %}</nav>{% endif %}
+</div>{% endblock %}

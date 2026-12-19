@@ -397,3 +397,23 @@ def test_mcp_gift_rules_and_newsletter(app, make_user):
     assert "require_email" in r.get_data(as_text=True)
     r = rpc(c, k, "tools/call", {"name": "newsletter_preview", "arguments": {}})
     assert "in_app" in r.get_data(as_text=True)
+
+
+def test_blog_format_pagination_sitemap(app, make_user):
+    make_user("blogt@x.org")
+    from afrodate.db import ex
+    from afrodate.services import blogfmt
+    with app.app_context():
+        for i in range(30):
+            ex("INSERT INTO blog_posts(slug,lang,title,body,meta_descr,published,created_at) VALUES(?,?,?,?,?,1,?)",
+               (f"art-{i}", "fr", f"Article {i}", "### Un titre\nDu **gras** et *italique*.\n\n- a\n- b\n\n***\n\nFin" + "\n\nparagraphe" * 8, "Résumé", f"2026-12-{(i % 28) + 1:02d} 10:00:00"))
+    c = app.test_client()
+    r = c.get("/blog").get_data(as_text=True)
+    assert r.count('class="card blogcard"') == 25 and "?page=2" in r
+    assert c.get("/blog?page=2").get_data(as_text=True).count('class="card blogcard"') == 5
+    h = c.get("/blog/art-3").get_data(as_text=True)
+    assert "###" not in h and "***" not in h and "<strong>gras</strong>" in h and "<h2>Un titre</h2>" in h
+    assert "Créer mon profil gratuit" in h and "/static/img/blog/" in h
+    sm = c.get("/sitemap.xml").get_data(as_text=True)
+    assert "/blog/art-3" in sm and "/blog?page=2" in sm
+    assert blogfmt.theme_for("dating-lagos-communication", "x") == "phone"

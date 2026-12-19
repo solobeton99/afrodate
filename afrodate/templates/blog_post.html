@@ -1,3 +1,13 @@
 {% extends "base.html" %}{% block title %}{{ p['title'] }} — {{ site_name }}{% endblock %}{% block meta %}{{ p['meta_descr'] }}{% endblock %}
-{% block content %}<article class="wrap" style="max-width:780px;padding-top:28px"><h1>{{ p['title'] }}</h1><div class="muted small">{{ p['created_at']|dt }}</div><div class="card mt">{{ p['body']|nl2br }}</div>
-<p class="center mt"><a class="btn" href="/register">{{ _("S'inscrire gratuitement") }}</a></p></article>{% endblock %}
+{% macro cta(kind) %}<aside class="blogcta {{ kind }}"><div class="bc-ico">💬</div><div class="bc-txt"><strong>{{ _("Prêt(e) à rencontrer quelqu'un de sincère ?") if kind == 'end' else _("Passez de la lecture à la rencontre") }}</strong><span>{{ _("Rejoignez AfroDate gratuitement : profils vérifiés, conversations respectueuses et rencontres avec l'Afrique et sa diaspora.") }}</span></div><a class="btn" href="/register">{{ _("Créer mon profil gratuit") }}</a></aside>{% endmacro %}
+{% block content %}<article class="blogpost"><div class="wrap" style="max-width:820px;padding-top:24px">
+<nav class="small muted"><a href="/blog">← {{ _("Blog") }}</a></nav>
+<h1 class="bp-title">{{ p['title'] }}</h1>
+<div class="bp-meta muted small">{{ p['created_at']|dt }} · {{ mins }} {{ _("min de lecture") }}</div>
+<img class="bp-hero" src="{{ img }}" alt="{{ p['title'] }}" width="1200" height="675" loading="eager">
+{% if p['meta_descr'] %}<p class="bp-lead">{{ p['meta_descr'] }}</p>{% endif %}
+<div class="blogbody">{% for b in blocks %}{% if loop.index0 == mid %}{{ cta('mid') }}{% endif %}{{ b|safe }}{% endfor %}</div>
+{{ cta('end') }}
+{% if related %}<h2 class="mt">{{ _("À lire aussi") }}</h2><div class="grid g3 blogrel">{% for r in related %}<a class="card blogcard" href="/blog/{{ r['slug'] }}"><img src="{{ r['img'] }}" alt="" loading="lazy"><h3>{{ r['title'] }}</h3></a>{% endfor %}</div>{% endif %}
+</div></article>
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":p['title'],"description":p['meta_descr'] or '',"datePublished":p['created_at'],"image":img,"inLanguage":p['lang'],"publisher":{"@type":"Organization","name":site_name}}|tojson }}</script>{% endblock %}
