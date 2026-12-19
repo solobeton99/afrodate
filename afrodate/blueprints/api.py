@@ -211,8 +211,43 @@ def d_list_users(a):
         sql += " AND status=?"; args.append(str(a["status"]))
     if a.get("q"):
         sql += " AND (display_name LIKE ? OR CAST(id AS CHAR)=?)"; args += ["%" + str(a["q"]) + "%", str(a["q"])]
-    sql += " ORDER BY id DESC LIMIT ?"; args.append(min(int(a.get("limit", 50)), 200))
+    lim = max(1, min(int(a.get("limit", 25)), 200))
+    page = max(1, int(a.get("page", 1) or 1))
+    sql += " ORDER BY id DESC LIMIT ? OFFSET ?"; args += [lim, (page - 1) * lim]
     return [dict(id=r["id"], name=r["display_name"], country=r["country_res"], status=r["status"], role=r["role"], created_at=r["created_at"], demo=bool(r["is_synthetic"]) or "démo" in (r["display_name"] or "").lower()) for r in q(sql, tuple(args))]
+
+
+def d_photo_limits(a):
+    from ..db import setting_int
+    return {k: setting_int(k, 30 if k.endswith("_vip") else 10) for k in PHOTO_KEYS} | {"note": "0 = illimité ; l'équipe n'est jamais limitée"}
+
+
+def d_photo_limits_set(a):  # sensible
+    from ..db import set_setting
+    done = {}
+    for k in PHOTO_KEYS:
+        if a.get(k) is not None:
+            v = int(a[k])
+            if v < 0 or v > 1000:
+                raise ValueError(f"{k} : valeur 0-1000")
+            set_setting(k, str(v)); done[k] = v
+    if not done:
+        raise ValueError("aucune valeur fournie")
+    audit(None, "photos.limits", ",".join(done), "MCP")
+    return {"ok": True, "updated": done}
+
+
+def d_user_photos(a):
+    from ..services import photos as ps
+    uid = int(a["user_id"])
+    u = q1("SELECT * FROM users WHERE id=?", (uid,))
+    if not u:
+        raise ValueError("membre introuvable")
+    return {"user_id": uid, "public": ps.used(uid, False), "private": ps.used(uid, True), "cap_public": ps.cap(u, False), "cap_private": ps.cap(u, True),
+            "pending": val("SELECT COUNT(*) FROM photos WHERE user_id=? AND status='pending'", (uid,)), "has_main_photo": bool(u["main_photo"])}
+
+
+PHOTO_KEYS = ("photos.max_public", "photos.max_private", "photos.max_public_vip", "photos.max_private_vip")
 
 
 def d_approve_withdrawal(a):  # sensible (financier)
@@ -610,7 +645,10 @@ TOOLS = {
     "delete_user": ("SENSIBLE, IRRÉVERSIBLE : supprime un compte membre (anonymisé, photos effacées). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_delete_user, "admin:write", True),
     "send_message": ("SENSIBLE : écrit à un membre depuis le compte admin (messagerie + notification, e-mail en option). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "body": {"type": "string"}, "email": {"type": "boolean"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "body", "confirm")), d_send_message, "admin:write", True),
     "admin_inbox": ("SENSIBLE : lit les derniers messages privés reçus par le compte admin (réponses des membres). Exige scope admin:write et confirm=true.", S({"limit": {"type": "integer"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_admin_inbox, "admin:write", True),
-    "list_users": ("Liste/recherche des membres (nom ou id, statut) avec marque démo ; sans données de contact.", S({"q": {"type": "string"}, "status": {"type": "string"}, "limit": {"type": "integer"}}), d_list_users, "read", False),
+    "photo_limits": ("Plafonds de photos par membre et par catégorie (publiques / privées, gratuit / VIP ; 0 = illimité).", S({}), d_photo_limits, "read", False),
+    "set_photo_limits": ("SENSIBLE : change les plafonds de photos (photos.max_public, photos.max_private, photos.max_public_vip, photos.max_private_vip ; 0 = illimité). Exige scope admin:write et confirm=true.", S({k: {"type": "integer"} for k in PHOTO_KEYS} | {"confirm": {"type": "boolean"}}, ("confirm",)), d_photo_limits_set, "admin:write", True),
+    "user_photos": ("Nombre de photos d'un membre (publiques, privées, en attente) et ses plafonds.", S({"user_id": {"type": "integer"}}, ("user_id",)), d_user_photos, "read", False),
+    "list_users": ("Liste/recherche des membres (nom ou id, statut), 25 par page par défaut (page=2…), marque démo ; sans données de contact.", S({"q": {"type": "string"}, "status": {"type": "string"}, "limit": {"type": "integer"}, "page": {"type": "integer"}}), d_list_users, "read", False),
     "approve_withdrawal": ("SENSIBLE (financier) : approuve un retrait. Exige scope admin:write et confirm=true.", S({"withdrawal_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("withdrawal_id", "confirm")), d_approve_withdrawal, "admin:write", True),
 }
 

@@ -239,3 +239,17 @@ def test_mcp_send_message_tool(app, make_user):
         api.d_send_message({"user_id": uid, "body": "Salut"})
         assert q1("SELECT 1 FROM messages WHERE recipient_id=? AND body='Salut'", (uid,))
         assert api.d_admin_inbox({})["admin_id"]
+
+
+def test_mcp_photo_tools_and_paging(app, make_user):
+    from afrodate.blueprints import api
+    _, uid = make_user("ph9@x.io", "Ph9")
+    with app.app_context():
+        assert api.d_photo_limits({})["photos.max_public"] == 10
+        api.d_photo_limits_set({"photos.max_public": 4})
+        assert api.d_photo_limits({})["photos.max_public"] == 4
+        assert api.d_user_photos({"user_id": uid})["cap_public"] == 4
+        assert len(api.d_list_users({"limit": 1, "page": 1})) == 1
+        for n in ("photo_limits", "set_photo_limits", "user_photos"):
+            assert n in api.TOOLS
+        assert api.TOOLS["set_photo_limits"][4] is True
