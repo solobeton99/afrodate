@@ -1,6 +1,8 @@
 {% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
 {% block content %}<div class="wrap" style="padding:24px 16px"><h1>🎁 {{ _("Cadeaux virtuels") }}</h1>
 <p class="muted">{{ _("Facultatifs. Le destinataire peut accepter ou refuser. Solde :") }} <b class="coin">{{ coins }}</b> AfroCoins · <a href="/wallet">{{ _("Recharger") }}</a></p>
+{% if not recv[0] %}<div class="card mb" style="border-color:var(--pink)"><b>🎁 {{ _("Vous ne pouvez pas encore recevoir de cadeaux.") }}</b><p class="small muted">{{ _(recv[2]) }}</p>{% if recv[1] == 'email' and me['email'] %}<form method="post" action="/me/email/resend">{{ hidden() }}<button class="btn sm">✉️ {{ _("Renvoyer l'e-mail de confirmation") }}</button></form>{% endif %}</div>{% endif %}
+{% if target and not target_ok %}<div class="card mb"><b>{{ _("Ce membre ne peut pas encore recevoir de cadeaux.") }}</b></div>{% endif %}
 {% if target %}<div class="card mb"><strong>{{ _("Pour") }} {{ target['display_name'] }}</strong></div>{% endif %}
 <form method="post" action="/gifts/send">{{ hidden() }}
 {% if not target %}<p class="muted">{{ _("Ouvrez un profil puis « Offrir un cadeau » pour choisir le destinataire.") }}</p>{% else %}<input type="hidden" name="to" value="{{ target['id'] }}">{% endif %}

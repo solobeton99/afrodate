@@ -292,6 +292,10 @@ def user_detail(uid):
                 ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (uid,))
                 notify.send(uid, "security", name="Votre compte a été suspendu. Vous pouvez faire appel depuis la page de connexion.")
             audit(g.user["id"], f"user.{act}", uid, request.form.get("reason", ""))
+        elif act in ("gifts_block", "gifts_unblock") and has_perm(g.user, "moderation") and u["role"] == "user":
+            ex("UPDATE users SET gifts_blocked=? WHERE id=?", (1 if act == "gifts_block" else 0, uid))
+            audit(g.user["id"], "user." + act, uid, request.form.get("reason", "")[:100])
+            flash("Réception de cadeaux bloquée." if act == "gifts_block" else "Réception de cadeaux rétablie.", "ok")
         elif act == "activate" and has_perm(g.user, "moderation") and u["status"] != "deleted":
             ex("UPDATE users SET status='active', pause_reason=NULL, email_verified=1, phone_verified=CASE WHEN phone IS NOT NULL THEN 1 ELSE phone_verified END WHERE id=?", (uid,))
             audit(g.user["id"], "user.activate", uid, "")
@@ -720,12 +724,19 @@ def limits():
             v = request.form.get(k)
             if v is not None and v.strip().isdigit():
                 set_setting(k, v.strip())
+        if request.form.get("gifts_form"):
+            set_setting("gifts.recv_require_email", "1" if request.form.get("gifts_require_email") else "0")
+            for k in ("gifts.recv_min_days", "email.verify_bonus_coins"):
+                v = request.form.get(k)
+                if v is not None and v.strip().isdigit():
+                    set_setting(k, str(min(int(v.strip()), 365)))
         audit(g.user["id"], "limits.settings", "enabled" if request.form.get("enabled") else "disabled", "")
         flash("Limites enregistrées.", "ok")
         return redirect(url_for("admin.limits"))
     from ..db import setting_int as _si
     ph = {k: _si(k, 30 if k.endswith("_vip") else 10) for k in ("photos.max_public", "photos.max_private", "photos.max_public_vip", "photos.max_private_vip")}
-    return render_template("admin/limits.html", ph=ph, st=tiers.status(), limits=tiers.LIMITS, tiers_=(tiers.NOPHOTO, tiers.UNVERIFIED), labels=tiers.LABEL)
+    from ..services import giftrules
+    return render_template("admin/limits.html", gr=giftrules.rules(), ph=ph, st=tiers.status(), limits=tiers.LIMITS, tiers_=(tiers.NOPHOTO, tiers.UNVERIFIED), labels=tiers.LABEL)
 
 
 @bp.route("/premium", methods=["GET", "POST"])
@@ -1227,14 +1238,14 @@ def broadcast():
         if not subj or not body:
             flash("Objet et message requis.", "error")
             return redirect(url_for("admin.broadcast"))
-        sql, a = "SELECT id, email FROM users WHERE status='active' AND newsletter=1", []
+        sql, a = "SELECT id, email, email_verified FROM users WHERE status='active' AND newsletter=1", []
         if request.form.get("country"):
             sql += " AND country_res=?"
             a.append(request.form["country"])
         n = 0
         for u in q(sql, a):
             ex("INSERT INTO notifications(user_id,kind,title,body,link,created_at) VALUES(?,?,?,?,?,?)", (u["id"], "announce", subj, body, "/notifications", now()))
-            if request.form.get("email") and u["email"]:
+            if request.form.get("email") and u["email"] and u["email_verified"]:
                 notify.send_email(u["email"], subj, body)
             n += 1
         audit(g.user["id"], "broadcast", f"{n} destinataires", subj)

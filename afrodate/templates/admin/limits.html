@@ -9,6 +9,10 @@
 <div class="tablewrap"><table><tr><th></th><th>Photos publiques</th><th>Photos privées</th></tr>
 <tr><td>Membre gratuit</td><td><input type="number" min="0" name="photos.max_public" value="{{ ph['photos.max_public'] }}" style="width:90px"></td><td><input type="number" min="0" name="photos.max_private" value="{{ ph['photos.max_private'] }}" style="width:90px"></td></tr>
 <tr><td>Membre VIP</td><td><input type="number" min="0" name="photos.max_public_vip" value="{{ ph['photos.max_public_vip'] }}" style="width:90px"></td><td><input type="number" min="0" name="photos.max_private_vip" value="{{ ph['photos.max_private_vip'] }}" style="width:90px"></td></tr></table></div>
+<input type="hidden" name="gifts_form" value="1"><h3 class="mt">🎁 Réception des cadeaux et confirmation d'e-mail</h3><p class="small muted">Anti-arnaque : empêche les comptes créés uniquement pour toucher des cadeaux. Vous pouvez aussi bloquer un membre précis depuis la liste des membres (bouton 🎁).</p>
+<label class="row" style="gap:8px"><input type="checkbox" name="gifts_require_email" value="1" style="width:auto" {{ 'checked' if gr.require_email }}> E-mail confirmé obligatoire pour recevoir des cadeaux</label>
+<label>Ancienneté minimale du compte pour recevoir des cadeaux (jours, 0 = aucune)</label><input type="number" min="0" max="365" name="gifts.recv_min_days" value="{{ gr.min_days }}" style="width:120px">
+<label>Bonus à la confirmation de l'e-mail (AfroCoins promo, 0 = aucun)</label><input type="number" min="0" max="365" name="email.verify_bonus_coins" value="{{ gr.email_bonus }}" style="width:120px">
 <button class="btn mt">Enregistrer</button></form>
 <h3 class="mt">Règles fixes</h3><ul class="small"><li><b>Sans photo :</b> profil invisible dans Découvrir pour les autres, visiteurs masqués, filtres avancés et compatibilité astrale bloqués.</li>
 <li><b>Photo non vérifiée :</b> pas de photos/vocaux/vidéos en chat, pas d'événements, speed dating, salons ni lives, classement un peu plus bas.</li><li><b>Vérifié :</b> aucune limite.</li></ul>{% endblock %}

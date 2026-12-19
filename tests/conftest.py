@@ -63,6 +63,9 @@ def make_user(app):
             from afrodate.db import ex as _ex, q1 as _q1
             from afrodate import ensure_schema
             ensure_schema(app)
+            from afrodate.db import set_setting as _ss, setting as _st
+            if _st('gifts.recv_min_days') is None:
+                _ss('gifts.recv_min_days', '0')
             uid = _ex("""INSERT INTO users(email,password_hash,display_name,birthdate,gender,seeking,country_res,city,role,status,email_verified,phone_verified,terms_at,referral_code,created_at,bio,main_photo)
                          VALUES(?,?,?,?,?,?,?,?,?,'active',1,?,?,?,?,?,?)""",
                        (email, generate_password_hash("motdepasse1"), name, birth, gender, seeking, country, city, role, phone_verified, now(), email[:6] + "RF", now(), "Bonjour", None))

@@ -1307,3 +1307,20 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _INS.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _INS.items() if _k not in TR["pt-BR"]})
+
+_GR = {
+    "Vous ne pouvez pas encore recevoir de cadeaux.": ("You cannot receive gifts yet.", "Você ainda não pode receber presentes.", "Aún no puedes recibir regalos.", "لا يمكنك استلام الهدايا بعد.", "Bado huwezi kupokea zawadi."),
+    "Ce membre ne peut pas encore recevoir de cadeaux.": ("This member cannot receive gifts yet.", "Este membro ainda não pode receber presentes.", "Este miembro aún no puede recibir regalos.", "لا يمكن لهذا العضو استلام الهدايا بعد.", "Mwanachama huyu bado hawezi kupokea zawadi."),
+    "Confirmez votre e-mail pour pouvoir recevoir des cadeaux.": ("Confirm your email to receive gifts.", "Confirme seu e-mail para receber presentes.", "Confirma tu correo para recibir regalos.", "أكّد بريدك الإلكتروني لاستلام الهدايا.", "Thibitisha barua pepe yako ili kupokea zawadi."),
+    "La réception de cadeaux est désactivée sur votre compte. Contactez l'assistance.": ("Gift receiving is disabled on your account. Contact support.", "O recebimento de presentes está desativado na sua conta. Fale com o suporte.", "La recepción de regalos está desactivada en tu cuenta. Contacta con soporte.", "استلام الهدايا معطّل في حسابك. تواصل مع الدعم.", "Kupokea zawadi kumezimwa kwenye akaunti yako. Wasiliana na msaada."),
+    "Renvoyer l'e-mail de confirmation": ("Resend confirmation email", "Reenviar e-mail de confirmação", "Reenviar correo de confirmación", "إعادة إرسال رسالة التأكيد", "Tuma tena barua pepe ya uthibitisho"),
+    "Renvoyer l'e-mail": ("Resend email", "Reenviar e-mail", "Reenviar correo", "إعادة الإرسال", "Tuma tena"),
+    "Confirmez votre e-mail": ("Confirm your email", "Confirme seu e-mail", "Confirma tu correo", "أكّد بريدك الإلكتروني", "Thibitisha barua pepe yako"),
+    "Gagnez +{n} AfroCoins et activez la réception de cadeaux.": ("Earn +{n} AfroCoins and enable gift receiving.", "Ganhe +{n} AfroCoins e ative o recebimento de presentes.", "Gana +{n} AfroCoins y activa la recepción de regalos.", "اربح +{n} AfroCoins وفعّل استلام الهدايا.", "Pata +{n} AfroCoins na uwezeshe kupokea zawadi."),
+    "E-mail confirmé. +{n} AfroCoins offerts !": ("Email confirmed. +{n} AfroCoins gifted!", "E-mail confirmado. +{n} AfroCoins oferecidos!", "Correo confirmado. ¡+{n} AfroCoins de regalo!", "تم تأكيد البريد. +{n} AfroCoins هدية!", "Barua pepe imethibitishwa. +{n} AfroCoins zawadi!"),
+    "E-mail de confirmation renvoyé. Pensez à vérifier vos courriers indésirables.": ("Confirmation email sent again. Check your spam folder.", "E-mail de confirmação reenviado. Verifique o spam.", "Correo de confirmación reenviado. Revisa el spam.", "أُعيد إرسال رسالة التأكيد. تحقق من البريد المزعج.", "Barua pepe ya uthibitisho imetumwa tena. Angalia spam."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _GR.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _GR.items() if _k not in TR["pt-BR"]})

@@ -124,7 +124,9 @@ def gifts():
     rows = q("SELECT * FROM gifts WHERE active=1 AND (avail_from IS NULL OR avail_from='' OR avail_from<=?) AND (avail_to IS NULL OR avail_to='' OR avail_to>=?) ORDER BY category!='classique', sort, price", (t, t))
     to = request.args.get("to", type=int)
     target = q1("SELECT * FROM users WHERE id=? AND status='active'", (to,)) if to else None
-    return render_template("shop/gifts.html", rows=rows, target=target, coins=wallet.coins(g.user["id"]),
+    from ..services import giftrules
+    recv = giftrules.can_receive(g.user)
+    return render_template("shop/gifts.html", recv=recv, target_ok=(giftrules.can_receive(target)[0] if target else True), rows=rows, target=target, coins=wallet.coins(g.user["id"]),
                            gift_name=lambda r: r["name"])
 
 
@@ -138,6 +140,10 @@ def gift_send():
     t = q1("SELECT * FROM users WHERE id=? AND status='active'", (to,))
     if not gift or not t or to == me["id"] or _blocked(me["id"], to):
         flash(_("Envoi impossible."), "error")
+        return redirect(request.referrer or url_for("shop.gifts"))
+    from ..services import giftrules
+    if not giftrules.can_receive(t)[0]:
+        flash(_("Ce membre ne peut pas encore recevoir de cadeaux."), "error")
         return redirect(request.referrer or url_for("shop.gifts"))
     ok, why = fraud.gift_check(me, to, gift["price"])
     if not ok:
@@ -163,6 +169,12 @@ def gift_respond(sid):
     gs = q1("SELECT gs.*, g.convertible, g.name gname FROM gift_sends gs JOIN gifts g ON g.id=gs.gift_id WHERE gs.id=? AND gs.to_id=?", (sid, g.user["id"]))
     if not gs or gs["status"] != "pending":
         abort(404)
+    if request.form.get("act") != "refuse":
+        from ..services import giftrules
+        ok_r, _c, msg_r = giftrules.can_receive(g.user)
+        if not ok_r:
+            flash(_(msg_r), "error")
+            return redirect(url_for("me.dashboard"))
     if request.form.get("act") == "refuse":
         ex("UPDATE gift_sends SET status='refused', decided_at=? WHERE id=? AND status='pending'", (now(), sid))
         wallet.refund_coins(gs["from_id"], gs["promo_part"], gs["bought_part"], "gift", sid, f"gift:{sid}:refund", "Cadeau refusé")

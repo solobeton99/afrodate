@@ -160,6 +160,19 @@ def _post_register(uid, email):
     # conversion Afroly (inscription AfroDate attribuée à une campagne) : gérée côté Afroly via /api/v1/ads/conversion
 
 
+@bp.route("/me/email/resend", methods=["POST"])
+@login_required
+def resend_verify_email():
+    u = g.user
+    throttle("resend_verify", 3, 3600, per="user")
+    if u["email_verified"] or not u["email"]:
+        return redirect(request.referrer or url_for("me.dashboard"))
+    t = make_token(u["id"], "verify_email")
+    notify.send_email(u["email"], "Confirmez votre e-mail AfroDate", f"Confirmez votre e-mail AfroDate : {current_app.config['BASE_URL']}/verify-email/{t}")
+    flash(_("E-mail de confirmation renvoyé. Pensez à vérifier vos courriers indésirables."), "ok")
+    return redirect(request.referrer or url_for("me.dashboard"))
+
+
 @bp.route("/verify-email/<token>")
 def verify_email(token):
     t = q1("SELECT * FROM tokens WHERE token=? AND kind='verify_email' AND used=0 AND expires_at>?", (token, now()))
@@ -167,8 +180,14 @@ def verify_email(token):
         flash(_("Lien invalide ou expiré."), "error")
         return redirect(url_for("public.home"))
     ex("UPDATE tokens SET used=1 WHERE token=?", (token,))
+    was = val("SELECT email_verified FROM users WHERE id=?", (t["user_id"],))
     ex("UPDATE users SET email_verified=1 WHERE id=?", (t["user_id"],))
-    flash(_("E-mail confirmé."), "ok")
+    bonus = setting_int("email.verify_bonus_coins", 10)
+    if not was and bonus > 0:
+        wallet.grant_promo(t["user_id"], bonus, "email_verify", t["user_id"], f"emailverify:{t['user_id']}", "Bonus confirmation e-mail")
+        flash(_("E-mail confirmé. +{n} AfroCoins offerts !", n=bonus), "ok")
+    else:
+        flash(_("E-mail confirmé."), "ok")
     return redirect(url_for("me.dashboard"))
 
 

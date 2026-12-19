@@ -350,3 +350,50 @@ def test_assign_goals_cli_only_fake_profiles(app, make_user):
             n = len(gs.keys_of(q1("SELECT * FROM users WHERE id=?", (uid,))))
             assert 1 <= n <= 3
         assert gs.keys_of(q1("SELECT * FROM users WHERE id=?", (real,))) == []
+
+
+def test_email_bonus_resend_and_gift_gating(app, make_user):
+    import re
+    from afrodate.db import ex, q1, set_setting, val
+    from afrodate.services import giftrules, wallet
+    from afrodate.blueprints.auth import make_token
+    cs, sender = make_user("gs1@x.org")
+    cr, rcpt = make_user("gr2@x.org", gender="woman", seeking="man")
+    with app.app_context():
+        # e-mail non confirmé -> ne peut pas recevoir
+        ex("UPDATE users SET email_verified=0 WHERE id=?", (rcpt,))
+        assert giftrules.can_receive(q1("SELECT * FROM users WHERE id=?", (rcpt,)))[1] == "email"
+        # renvoi de l'e-mail
+        t = re.search(r'name="csrf_token" value="([^"]+)"', cr.get("/me").get_data(as_text=True))
+        assert t and "Renvoyer l" in cr.get("/me").get_data(as_text=True)
+        assert cr.post("/me/email/resend", data={"csrf_token": t.group(1)}).status_code == 302
+        tok = make_token(rcpt, "verify_email")
+        before = wallet.summary(rcpt)
+    cr.get(f"/verify-email/{tok}")
+    with app.app_context():
+        assert q1("SELECT email_verified FROM users WHERE id=?", (rcpt,))["email_verified"] == 1
+        assert giftrules.can_receive(q1("SELECT * FROM users WHERE id=?", (rcpt,)))[0]
+        # blocage par membre
+        ex("UPDATE users SET gifts_blocked=1 WHERE id=?", (rcpt,))
+        assert giftrules.can_receive(q1("SELECT * FROM users WHERE id=?", (rcpt,)))[1] == "blocked"
+        ex("UPDATE users SET gifts_blocked=0 WHERE id=?", (rcpt,))
+        # ancienneté minimale
+        set_setting("gifts.recv_min_days", "7")
+        assert giftrules.can_receive(q1("SELECT * FROM users WHERE id=?", (rcpt,)))[1] == "age"
+        set_setting("gifts.recv_min_days", "0")
+
+
+def test_mcp_gift_rules_and_newsletter(app, make_user):
+    from afrodate.db import q1
+    c = app.test_client()
+    cu, uid = make_user("nl1@x.org")
+    k = _key(app, "admin:write")
+    import json as _j
+    r = rpc(c, k, "tools/call", {"name": "set_user_gifts_blocked", "arguments": {"user_id": uid, "confirm": True}})
+    assert r.status_code == 200 and "error" not in r.get_json()
+    with app.app_context():
+        assert q1("SELECT gifts_blocked FROM users WHERE id=?", (uid,))["gifts_blocked"] == 1
+    r = rpc(c, k, "tools/call", {"name": "gift_rules", "arguments": {}})
+    assert "require_email" in r.get_data(as_text=True)
+    r = rpc(c, k, "tools/call", {"name": "newsletter_preview", "arguments": {}})
+    assert "in_app" in r.get_data(as_text=True)

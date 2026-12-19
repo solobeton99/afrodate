@@ -230,6 +230,50 @@ def d_set_profile_public(a):  # sensible
     return _public_state(q1("SELECT * FROM users WHERE id=?", (uid,)))
 
 
+GIFT_KEYS = ("gifts.recv_min_days", "email.verify_bonus_coins")
+
+
+def d_gift_rules(a):
+    from ..services import giftrules
+    r = giftrules.rules()
+    r["blocked_members"] = val("SELECT COUNT(*) FROM users WHERE gifts_blocked=1")
+    r["unverified_email_members"] = val("SELECT COUNT(*) FROM users WHERE email IS NOT NULL AND email_verified=0 AND status='active'")
+    return r
+
+
+def d_set_gift_rules(a):  # sensible
+    from ..db import set_setting
+    if "require_email" in a:
+        set_setting("gifts.recv_require_email", "1" if a["require_email"] else "0")
+    if a.get("min_days") is not None:
+        set_setting("gifts.recv_min_days", str(max(0, min(int(a["min_days"]), 365))))
+    if a.get("email_bonus") is not None:
+        set_setting("email.verify_bonus_coins", str(max(0, min(int(a["email_bonus"]), 365))))
+    audit(None, "gifts.rules", "MCP", json.dumps({k: a.get(k) for k in ("require_email", "min_days", "email_bonus")}))
+    return d_gift_rules({})
+
+
+def d_set_user_gifts_blocked(a):  # sensible
+    uid = int(a["user_id"])
+    u = q1("SELECT role,status FROM users WHERE id=?", (uid,))
+    if not u or u["role"] != "user" or u["status"] == "deleted":
+        raise ValueError("membre introuvable")
+    blocked = bool(a.get("blocked", True))
+    ex("UPDATE users SET gifts_blocked=? WHERE id=?", (1 if blocked else 0, uid))
+    audit(None, "user.gifts_" + ("block" if blocked else "unblock"), uid, "MCP " + str(a.get("reason", ""))[:100])
+    return {"ok": True, "user_id": uid, "gifts_blocked": blocked}
+
+
+def d_newsletter_preview(a):
+    from ..services import newsletter
+    return newsletter.preview(a.get("country"), a.get("lang"), a.get("goal"))
+
+
+def d_send_newsletter(a):  # sensible
+    from ..services import newsletter
+    return newsletter.send(a.get("subject"), a.get("body"), email=bool(a.get("email", True)), country=a.get("country"), lang=a.get("lang"), goal=a.get("goal"))
+
+
 def d_activate_user(a):  # sensible
     uid = int(a["user_id"])
     u = q1("SELECT status FROM users WHERE id=?", (uid,))
@@ -718,6 +762,11 @@ TOOLS = {
     "reactivate_user": ("SENSIBLE : réactive (débloque) un compte suspendu. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_reactivate, "admin:write", True),
     "user_public_link": ("Lien public d'un membre (https://…/p/<code>) pour le partager ou le publier. Indique si la page est réellement visible (public) et ce qui la bloque (blockers).", S({"user_id": {"type": "integer"}}, ("user_id",)), d_user_public_link, "read", False),
     "set_profile_public": ("SENSIBLE : active (public=true, défaut) ou coupe (public=false) la page publique d'un membre, puis renvoie le lien. À utiliser seulement avec l'accord du membre. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "public": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_set_profile_public, "admin:write", True),
+    "gift_rules": ("Règles de réception des cadeaux (e-mail confirmé obligatoire, ancienneté minimale en jours, bonus de confirmation d'e-mail) + nombre de membres bloqués et d'e-mails non confirmés.", S({}), d_gift_rules, "read", False),
+    "set_gift_rules": ("SENSIBLE : change les règles de réception des cadeaux : require_email (bool), min_days (0-365), email_bonus (AfroCoins promo à la confirmation de l'e-mail). Exige scope admin:write et confirm=true.", S({"require_email": {"type": "boolean"}, "min_days": {"type": "integer"}, "email_bonus": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_set_gift_rules, "admin:write", True),
+    "set_user_gifts_blocked": ("SENSIBLE : bloque (blocked=true, défaut) ou rétablit la réception de cadeaux d'un membre suspect (arnaque aux cadeaux). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "blocked": {"type": "boolean"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_set_user_gifts_blocked, "admin:write", True),
+    "newsletter_preview": ("Combien de membres recevraient une newsletter (notification interne / e-mail confirmé), avec filtres optionnels country (code), lang (fr, en…), goal (friendship, marriage…). N'envoie rien.", S({"country": {"type": "string"}, "lang": {"type": "string"}, "goal": {"type": "string"}}), d_newsletter_preview, "read", False),
+    "send_newsletter": ("SENSIBLE : envoie une newsletter (notification interne + e-mail aux adresses confirmées si email=true, défaut) aux membres actifs qui ont accepté les actualités. Filtres country/lang/goal. Faites d'abord newsletter_preview. Exige scope admin:write et confirm=true.", S({"subject": {"type": "string"}, "body": {"type": "string"}, "email": {"type": "boolean"}, "country": {"type": "string"}, "lang": {"type": "string"}, "goal": {"type": "string"}, "confirm": {"type": "boolean"}}, ("subject", "body", "confirm")), d_send_newsletter, "admin:write", True),
     "activate_user": ("SENSIBLE : active un membre (statut actif, e-mail/téléphone marqués vérifiés). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_activate_user, "admin:write", True),
     "add_user_photo": ("SENSIBLE : ajoute une photo à un membre (reçue de lui). Image en base64 (JPEG/PNG/WebP, 8 Mo max), approuvée immédiatement ; main=true (défaut) la définit comme photo de profil ; private=true pour l'album privé. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "image_base64": {"type": "string"}, "main": {"type": "boolean"}, "private": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("user_id", "image_base64", "confirm")), d_add_user_photo, "admin:write", True),
     "create_member": ("SENSIBLE : crée le profil d'un membre à sa place (il ne sait pas utiliser l'app). Obligatoires : display_name, birthdate (AAAA-MM-JJ, 18+), gender (man|woman), seeking (man|woman|both), email ou phone, terms_accepted=true (le membre a accepté les CGU) et confirm=true. Optionnels : password (sinon généré), country (code ISO), city, profession, bio, goal, interests, marital, wa_number, lang, send_email. Retourne l'identifiant, le mot de passe provisoire et un lien de choix du mot de passe. Le compte est créé actif et vérifié ; ajoutez la photo ensuite avec add_user_photo.", S({"display_name": {"type": "string"}, "birthdate": {"type": "string"}, "gender": {"type": "string", "enum": ["man", "woman"]}, "seeking": {"type": "string", "enum": ["man", "woman", "both"]}, "email": {"type": "string"}, "phone": {"type": "string"}, "password": {"type": "string"}, "country": {"type": "string"}, "city": {"type": "string"}, "profession": {"type": "string"}, "bio": {"type": "string"}, "goal": {"type": "string"}, "interests": {"type": "string"}, "goals": {"type": "array", "items": {"type": "string", "enum": ["friendship", "dating", "serious", "marriage", "partner", "travel", "language", "network", "community", "chat"]}}, "marital": {"type": "string"}, "wa_number": {"type": "string"}, "lang": {"type": "string"}, "send_email": {"type": "boolean"}, "terms_accepted": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("display_name", "birthdate", "gender", "seeking", "terms_accepted", "confirm")), d_create_member, "admin:write", True),
