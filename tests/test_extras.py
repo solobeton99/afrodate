@@ -227,3 +227,15 @@ def test_mcp_user_moderation_tools(app, make_user):
     rpc(c, k, "tools/call", {"name": "delete_user", "arguments": {"user_id": tid, "confirm": True}})
     with app.app_context():
         assert q1("SELECT status FROM users WHERE id=?", (tid,))["status"] == "deleted"
+
+
+def test_mcp_send_message_tool(app, make_user):
+    from afrodate.blueprints import api
+    from afrodate.db import q1
+    _, aid = make_user("adm9@x.io", "Adm9", role="admin")
+    _, uid = make_user("mem9@x.io", "Mem9")
+    with app.app_context():
+        assert "send_message" in api.TOOLS and api.TOOLS["send_message"][4] is True
+        api.d_send_message({"user_id": uid, "body": "Salut"})
+        assert q1("SELECT 1 FROM messages WHERE recipient_id=? AND body='Salut'", (uid,))
+        assert api.d_admin_inbox({})["admin_id"]

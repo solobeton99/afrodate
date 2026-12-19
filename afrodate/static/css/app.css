@@ -170,6 +170,7 @@ body.app{padding-bottom:0;background:#fff1f3;background:linear-gradient(180deg,#
 .side-nav .badge-n{margin-inline-start:auto;background:#f51b68;min-width:24px;text-align:center;padding:2px 7px}
 .side-nav a.on .badge-n{background:#fff;color:#d6105a}
 .side-out{margin-top:10px;border-top:1px solid rgba(255,255,255,.14);padding-top:10px}
+.shell.closed{grid-template-columns:1fr}.shell.closed .side{display:none}.shell.closed .menubtn{display:grid}
 .shell.mini .side-nav span,.shell.mini .side-user strong,.shell.mini .side-user small,.shell.mini .side-out span,.shell.mini .side .logo{display:none}
 .shell.mini .side-top{justify-content:center}.shell.mini .avatar.xl{width:44px;height:44px;font-size:1.1rem}.shell.mini .side-nav a,.shell.mini .side-out button{justify-content:center;padding:12px}.shell.mini .side-nav .badge-n{position:absolute;margin:0;transform:translate(14px,-12px)}.shell.mini .side-nav a{position:relative}
 .shellmain{min-width:0;display:flex;flex-direction:column}
@@ -232,7 +233,7 @@ body.app main{padding-bottom:30px}
 @media(max-width:1100px){.quick{grid-template-columns:repeat(3,1fr)}.sugg{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){
  body.app{padding-bottom:64px}
- .shell,.shell.mini{grid-template-columns:1fr}
+ .shell,.shell.mini,.shell.closed{grid-template-columns:1fr}.shell.closed .side{display:flex}
  .side{position:fixed;left:0;top:0;bottom:0;width:284px;transform:translateX(-105%);transition:transform .22s;box-shadow:0 0 40px rgba(0,0,0,.4)}
  .shell.open .side{transform:none}
  .shell.open .side-veil{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:55}

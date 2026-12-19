@@ -159,6 +159,38 @@ def d_reactivate(a):  # sensible
     return {"ok": True}
 
 
+def _team_sender(a):
+    sid = a.get("sender_id")
+    r = q1("SELECT id,display_name FROM users WHERE id=? AND role='admin'", (int(sid),)) if sid else q1("SELECT id,display_name FROM users WHERE role='admin' AND status='active' ORDER BY id LIMIT 1")
+    if not r:
+        raise ValueError("aucun compte admin expéditeur")
+    return r
+
+
+def d_send_message(a):  # sensible
+    uid = int(a["user_id"])
+    body = str(a.get("body", "")).strip()[:1500]
+    if not body:
+        raise ValueError("message vide")
+    u = q1("SELECT role,status FROM users WHERE id=?", (uid,))
+    if not u or u["status"] == "deleted":
+        raise ValueError("membre introuvable")
+    snd = _team_sender(a)
+    if snd["id"] == uid:
+        raise ValueError("expéditeur = destinataire")
+    ex("INSERT INTO messages(sender_id,recipient_id,body,kind,created_at) VALUES(?,?,?,'text',?)", (snd["id"], uid, body, now()))
+    notify.send(uid, "message", name=snd["display_name"], link=f"/messages/{snd['id']}", force_email=bool(a.get("email")))
+    audit(None, "user.message", uid, "MCP " + body[:100])
+    return {"ok": True, "from": snd["id"], "to": uid}
+
+
+def d_admin_inbox(a):  # sensible (messages privés reçus par l'équipe)
+    snd = _team_sender(a)
+    lim = max(1, min(int(a.get("limit") or 20), 50))
+    rows = q("SELECT m.id,m.sender_id,u.display_name AS name,m.body,m.created_at FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.recipient_id=? ORDER BY m.id DESC LIMIT ?", (snd["id"], lim))
+    return {"admin_id": snd["id"], "messages": [dict(r) for r in rows]}
+
+
 def d_delete_user(a):  # sensible (irréversible)
     from .admin import _admin_delete_user
     uid = int(a["user_id"])
@@ -576,6 +608,8 @@ TOOLS = {
     "suspend_user": ("SENSIBLE : suspend un compte. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_suspend, "admin:write", True),
     "reactivate_user": ("SENSIBLE : réactive (débloque) un compte suspendu. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_reactivate, "admin:write", True),
     "delete_user": ("SENSIBLE, IRRÉVERSIBLE : supprime un compte membre (anonymisé, photos effacées). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_delete_user, "admin:write", True),
+    "send_message": ("SENSIBLE : écrit à un membre depuis le compte admin (messagerie + notification, e-mail en option). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "body": {"type": "string"}, "email": {"type": "boolean"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "body", "confirm")), d_send_message, "admin:write", True),
+    "admin_inbox": ("SENSIBLE : lit les derniers messages privés reçus par le compte admin (réponses des membres). Exige scope admin:write et confirm=true.", S({"limit": {"type": "integer"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_admin_inbox, "admin:write", True),
     "list_users": ("Liste/recherche des membres (nom ou id, statut) avec marque démo ; sans données de contact.", S({"q": {"type": "string"}, "status": {"type": "string"}, "limit": {"type": "integer"}}), d_list_users, "read", False),
     "approve_withdrawal": ("SENSIBLE (financier) : approuve un retrait. Exige scope admin:write et confirm=true.", S({"withdrawal_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("withdrawal_id", "confirm")), d_approve_withdrawal, "admin:write", True),
 }
