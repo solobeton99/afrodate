@@ -265,3 +265,20 @@ def test_mcp_key_in_url_for_chatgpt(app, client):
     assert client.post("/mcp?key=nope", json=body).status_code == 401
     # la clé dans l'URL ne marche que pour /mcp, pas pour l'API REST
     assert client.get("/api/v1/stats?key=" + k).status_code == 401
+
+
+def test_mcp_create_member(app, make_user):
+    from afrodate.db import q1
+    with app.app_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+    k = _key(app, "admin:write")
+    c = app.test_client()
+    args = {"display_name": "Kofi", "birthdate": "1985-01-01", "gender": "man", "seeking": "woman", "email": "kofi@ex.io", "terms_accepted": True}
+    call = lambda a: rpc(c, k, "tools/call", {"name": "create_member", "arguments": a}).get_json()
+    assert "confirm" in str(call(args)).lower()
+    r = call({**args, "confirm": True})
+    assert r["result"].get("isError") is not True and "temporary_password" in str(r)
+    with app.app_context():
+        assert q1("SELECT 1 FROM users WHERE email='kofi@ex.io'")
+    assert call({**args, "confirm": True})["result"].get("isError") is True  # doublon

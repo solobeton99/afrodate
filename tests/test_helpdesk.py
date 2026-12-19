@@ -176,3 +176,20 @@ def test_photo_caps_and_camera(app, make_user):
     a.post("/admin/limits", data=dict(csrf_token=tok, _csrf=tok, enabled="1", **{"photos.max_public": "3"}))
     with app.app_context():
         assert ps.cap(q1("SELECT * FROM users WHERE id=?", (uid,)), False) == 3
+
+
+def test_admin_creates_member_profile(app, make_user):
+    from afrodate.db import q1
+    client, _aid = make_user("adm@x.io", "Adm", role="admin")
+    page = client.get("/admin/users/new")
+    assert page.status_code == 200
+    data = {"csrf_token": csrf_of(client, "/admin/users/new"), "display_name": "Mama Ngo", "birthdate": "1970-05-05", "gender": "woman",
+            "seeking": "man", "phone": "+237677000111", "city": "Douala", "country": "CM", "terms": "on", "password": "provisoire1"}
+    bad = client.post("/admin/users/new", data={**data, "terms": ""})
+    assert bad.status_code == 400
+    ok = client.post("/admin/users/new", data=data)
+    assert ok.status_code == 200 and b"provisoire1" in ok.data
+    with app.app_context():
+        u = q1("SELECT * FROM users WHERE phone='+237677000111'")
+    assert u and u["display_name"] == "Mama Ngo" and u["role"] == "user"
+    assert client.post("/admin/users/new", data=data).status_code == 400  # doublon

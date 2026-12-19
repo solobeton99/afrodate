@@ -222,6 +222,25 @@ def impersonate(uid):
     return redirect("/me")
 
 
+@bp.route("/users/new", methods=["GET", "POST"])
+@needs("users:read")
+def user_new():
+    """Créer le profil d'un membre à sa place (il ne sait pas utiliser l'application)."""
+    if not (has_perm(g.user, "moderation") or has_perm(g.user, "support")):
+        abort(403)
+    from ..services import assisted
+    f = request.form if request.method == "POST" else {}
+    done = None
+    if request.method == "POST":
+        try:
+            done = assisted.create_member(g.user["id"], f, request.files.get("photo"))
+        except ValueError as e:
+            flash(str(e), "error")
+            return render_template("admin/user_new.html", f=f, done=None), 400
+        flash("Profil créé.", "ok")
+    return render_template("admin/user_new.html", f={} if done else f, done=done)
+
+
 @bp.route("/users/<int:uid>/message", methods=["GET", "POST"])
 @needs("users:read")
 def user_message(uid):

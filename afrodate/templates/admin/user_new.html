@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}
+{% if done %}
+<div class="card" style="max-width:640px"><h2>✅ Profil créé (#{{ done['id'] }})</h2>
+<p>Identifiant de connexion : <b>{{ done['login'] }}</b><br>Mot de passe provisoire : <b>{{ done['password'] }}</b></p>
+<p class="small muted">Notez-le maintenant : il n'est plus affiché ensuite. Le membre peut aussi choisir son propre mot de passe{% if done['reset_link'] %} avec ce lien (72 h) : <br><code>{{ done['reset_link'] }}</code>{% endif %}.</p>
+<div class="row mt"><a class="btn" href="/admin/users/{{ done['id'] }}">Voir le profil</a><a class="btn ghost" href="/admin/users/new">Créer un autre profil</a><a class="btn ghost" href="/admin/users">Retour</a></div></div>
+{% else %}
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:640px">{{ hidden() }}<h2>➕ Créer un profil pour un membre</h2>
+<p class="small muted">Pour une personne qui ne sait pas utiliser l'application. Le compte est un compte normal ; la création est journalisée.</p>
+<label>Prénom ou pseudo *</label><input name="display_name" required maxlength="40" value="{{ f.get('display_name','') }}">
+<label>Date de naissance * (18 ans minimum)</label><input type="date" name="birthdate" required value="{{ f.get('birthdate','') }}">
+<div class="row"><div class="grow"><label>Genre *</label><select name="gender" required><option value="">—</option><option value="man" {{ 'selected' if f.get('gender')=='man' }}>Homme</option><option value="woman" {{ 'selected' if f.get('gender')=='woman' }}>Femme</option></select></div>
+<div class="grow"><label>Recherche *</label><select name="seeking" required><option value="">—</option><option value="woman" {{ 'selected' if f.get('seeking')=='woman' }}>Une femme</option><option value="man" {{ 'selected' if f.get('seeking')=='man' }}>Un homme</option><option value="both" {{ 'selected' if f.get('seeking')=='both' }}>Les deux</option></select></div></div>
+<div class="row"><div class="grow"><label>E-mail</label><input type="email" name="email" value="{{ f.get('email','') }}"></div><div class="grow"><label>Téléphone (+237…)</label><input name="phone" value="{{ f.get('phone','') }}"></div></div>
+<p class="small muted">Au moins un des deux est requis.</p>
+<div class="row"><div class="grow"><label>Ville</label><input name="city" maxlength="60" value="{{ f.get('city','') }}"></div><div class="grow"><label>Pays</label><select name="country"><option value="">—</option>{% for c in countries() %}<option value="{{ c['code'] }}" {{ 'selected' if f.get('country')==c['code'] }}>{{ c['name'] }}</option>{% endfor %}</select></div></div>
+<label>Profession</label><input name="profession" maxlength="80" value="{{ f.get('profession','') }}">
+<label>Présentation</label><textarea name="bio" maxlength="800">{{ f.get('bio','') }}</textarea>
+<label>Photo de profil</label><input type="file" name="photo" accept="image/*">
+<label>Mot de passe provisoire (vide = généré)</label><input name="password" minlength="8" value="">
+<label class="chk"><input type="checkbox" name="terms" {{ 'checked' if f.get('terms') }}> Le membre a accepté les conditions générales *</label>
+<label class="chk"><input type="checkbox" name="send_email"> Lui envoyer un e-mail avec un lien pour choisir son mot de passe</label>
+<div class="row mt"><button class="btn">Créer le profil</button><a class="btn ghost" href="/admin/users">Annuler</a></div></form>
+{% endif %}{% endblock %}

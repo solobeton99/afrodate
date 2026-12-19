@@ -196,6 +196,12 @@ def d_admin_inbox(a):  # sensible (messages privés reçus par l'équipe)
     return {"admin_id": snd["id"], "messages": [dict(r) for r in rows]}
 
 
+def d_create_member(a):  # sensible
+    from ..services import assisted
+    r = assisted.create_member(None, {**a, "terms": a.get("terms_accepted")})
+    return {"ok": True, "user_id": r["id"], "login": r["login"], "temporary_password": r["password"], "reset_link": r["reset_link"]}
+
+
 def d_delete_user(a):  # sensible (irréversible)
     from .admin import _admin_delete_user
     uid = int(a["user_id"])
@@ -647,6 +653,7 @@ TOOLS = {
     "list_errors": ("Erreurs techniques récentes.", S({}), d_errors, "read", False),
     "suspend_user": ("SENSIBLE : suspend un compte. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_suspend, "admin:write", True),
     "reactivate_user": ("SENSIBLE : réactive (débloque) un compte suspendu. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_reactivate, "admin:write", True),
+    "create_member": ("SENSIBLE : crée le profil d'un membre à sa place (il ne sait pas utiliser l'app). Obligatoires : display_name, birthdate (AAAA-MM-JJ, 18+), gender (man|woman), seeking (man|woman|both), email ou phone, terms_accepted=true (le membre a accepté les CGU) et confirm=true. Optionnels : password (sinon généré), country (code ISO), city, profession, bio, goal, interests, marital, wa_number, lang, send_email. Retourne l'identifiant, le mot de passe provisoire et un lien de choix du mot de passe. Pas de photo par MCP : l'admin l'ajoute dans l'interface.", S({"display_name": {"type": "string"}, "birthdate": {"type": "string"}, "gender": {"type": "string", "enum": ["man", "woman"]}, "seeking": {"type": "string", "enum": ["man", "woman", "both"]}, "email": {"type": "string"}, "phone": {"type": "string"}, "password": {"type": "string"}, "country": {"type": "string"}, "city": {"type": "string"}, "profession": {"type": "string"}, "bio": {"type": "string"}, "goal": {"type": "string"}, "interests": {"type": "string"}, "marital": {"type": "string"}, "wa_number": {"type": "string"}, "lang": {"type": "string"}, "send_email": {"type": "boolean"}, "terms_accepted": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("display_name", "birthdate", "gender", "seeking", "terms_accepted", "confirm")), d_create_member, "admin:write", True),
     "delete_user": ("SENSIBLE, IRRÉVERSIBLE : supprime un compte membre (anonymisé, photos effacées). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_delete_user, "admin:write", True),
     "send_message": ("SENSIBLE : écrit à un membre depuis le compte admin (messagerie + notification, e-mail en option). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "body": {"type": "string"}, "email": {"type": "boolean"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "body", "confirm")), d_send_message, "admin:write", True),
     "admin_inbox": ("SENSIBLE : lit les derniers messages privés reçus par le compte admin (réponses des membres). Exige scope admin:write et confirm=true.", S({"limit": {"type": "integer"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_admin_inbox, "admin:write", True),
