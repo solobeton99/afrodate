@@ -53,9 +53,14 @@ def set_optin(uid, yes):
     return False
 
 
+def admin_created(uid):
+    """Profil créé par l'administrateur (création assistée) : c'est lui qui en décide, pas de consentement individuel à demander."""
+    return bool(q1("SELECT 1 FROM audit_log WHERE action='user.create_assisted' AND target=?", (str(uid),)))
+
+
 def schedule_profiles(ids, start=None, every_days=1, dry_run=False):
     """Programme la publication Facebook (via Publiax) des profils listés, un tous les `every_days` jours à partir de `start`.
-    Garde-fous : seul un membre actif, avec photo, ayant dit OUI à la publication (fb_optin=1) est programmé ; les autres sont
+    Garde-fous : seul un membre actif, avec photo, créé par l'admin OU ayant dit OUI à la publication (fb_optin=1) est programmé ; les autres sont
     listés avec la raison. Un profil déjà publié ou déjà programmé n'est jamais republié. Retourne {planned, skipped}."""
     from datetime import timedelta
     from ..db import parse_dt
@@ -79,8 +84,8 @@ def schedule_profiles(ids, start=None, every_days=1, dry_run=False):
             skipped.append({"user_id": uid, "reason": "membre introuvable"})
         elif u["status"] != "active":
             skipped.append({"user_id": uid, "reason": "compte non actif"})
-        elif u["fb_optin"] != 1:
-            skipped.append({"user_id": uid, "reason": "n'a pas accepté la publication de son profil (consentement requis)"})
+        elif u["fb_optin"] != 1 and not admin_created(uid):
+            skipped.append({"user_id": uid, "reason": "membre inscrit seul, sans accord de publication (seuls les profils créés par l'admin ou acceptés par le membre sont publiés)"})
         elif not u["main_photo"]:
             skipped.append({"user_id": uid, "reason": "pas de photo approuvée"})
         elif q1("SELECT 1 FROM announcements WHERE user_id=? AND kind='profile' AND status IN ('scheduled','published')", (uid,)):

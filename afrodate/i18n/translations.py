@@ -1352,3 +1352,9 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _NW.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _NW.items() if _k not in TR["pt-BR"]})
+
+_PR = {"Mon profil (prénom, âge, ville, photo) peut être présenté sur les pages sociales d'AfroDate ; je peux demander son retrait à tout moment.": ("My profile (first name, age, city, photo) may be featured on AfroDate's social pages; I can ask for its removal at any time.", "Meu perfil (nome, idade, cidade, foto) pode ser apresentado nas páginas sociais do AfroDate; posso pedir a remoção a qualquer momento.", "Mi perfil (nombre, edad, ciudad, foto) puede mostrarse en las páginas sociales de AfroDate; puedo pedir su retirada en cualquier momento.", "قد يُعرض ملفي (الاسم والعمر والمدينة والصورة) على صفحات AfroDate الاجتماعية؛ ويمكنني طلب إزالته في أي وقت.", "Wasifu wangu (jina, umri, mji, picha) unaweza kuonyeshwa kwenye kurasa za kijamii za AfroDate; naweza kuomba kuondolewa wakati wowote.")}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _PR.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _PR.items() if _k not in TR["pt-BR"]})

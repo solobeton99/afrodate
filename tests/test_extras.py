@@ -458,15 +458,18 @@ def test_schedule_profile_posts(app, make_user):
     with app.app_context():
         for u in (a, b, d):
             ex("UPDATE users SET fb_optin=1, main_photo='x.jpg' WHERE id=?", (u,))
-        ex("UPDATE users SET main_photo='x.jpg' WHERE id=?", (c3,))  # pas de consentement
+        ex("UPDATE users SET main_photo='x.jpg' WHERE id=?", (c3,))  # inscrit seul, sans accord
         ex("UPDATE users SET main_photo=NULL WHERE id=?", (d,))      # pas de photo
         dry = profile_share.schedule_profiles([a, b, c3, d, a, 99999], "2030-01-01 09:00", 2, dry_run=True)
         assert len(dry["planned"]) == 2 and q1("SELECT COUNT(*) n FROM announcements WHERE kind='profile'")["n"] == 0
         r = profile_share.schedule_profiles([a, b, c3, d, a, 99999], "2030-01-01 09:00", 2)
         assert [p["scheduled_at"] for p in r["planned"]] == ["2030-01-01 09:00:00", "2030-01-03 09:00:00"]
         reasons = {s["user_id"]: s["reason"] for s in r["skipped"]}
-        assert "consentement" in reasons[c3] and "photo" in reasons[d] and "doublon" in reasons[a] and "introuvable" in reasons[99999]
+        assert "sans accord" in reasons[c3] and "photo" in reasons[d] and "doublon" in reasons[a] and "introuvable" in reasons[99999]
         rows = q("SELECT status, consent FROM announcements WHERE kind='profile'")
         assert len(rows) == 2 and all(x["status"] == "scheduled" and x["consent"] == 1 for x in rows)
+        ex("INSERT INTO audit_log(actor_id,action,target,created_at) VALUES(1,'user.create_assisted',?, '2030-01-01')", (str(c3),))
+        adm = profile_share.schedule_profiles([c3], "2030-03-01 09:00", 1)  # créé par l'admin : inclus sans accord individuel
+        assert len(adm["planned"]) == 1 and not adm["skipped"]
         again = profile_share.schedule_profiles([a], "2030-02-01 09:00", 1)
         assert not again["planned"] and "déjà" in again["skipped"][0]["reason"]
