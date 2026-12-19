@@ -494,3 +494,8 @@ def test_admin_profile_queue_page(app, make_user):
     assert "2030-01-01 09:00" in page and "pq_u" not in page.replace("pq_u@x.org", "")
     data["act"] = "preview"; p = adm.post("/admin/profile-queue", data=data)
     assert "déjà programmé le 2030-01-01 09:00" in p.get_data(as_text=True)
+
+
+def test_mcp_profile_queue_tools(app):
+    from afrodate.blueprints import api
+    assert {"schedule_profile_posts", "profile_queue", "unschedule_profile_post"} <= set(api.TOOLS)

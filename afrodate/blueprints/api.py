@@ -492,6 +492,20 @@ def d_schedule_profiles(a):
     return r
 
 
+def d_profile_queue(a):
+    """File des profils Facebook : à venir (programmés) et déjà publiés, avec date et photo (nom de fichier)."""
+    sel = "SELECT a.id, a.user_id, u.display_name, u.main_photo, a.scheduled_at, a.published_at FROM announcements a JOIN users u ON u.id=a.user_id WHERE a.kind='profile' AND a.status=? "
+    up = q(sel + "ORDER BY a.scheduled_at", ("scheduled",))
+    done = q(sel + "ORDER BY a.published_at DESC LIMIT ?", ("published", min(int(a.get("limit") or 50), 200)))
+    return {"a_venir": [dict(r) for r in up], "deja_publies": [dict(r) for r in done]}
+
+
+def d_unschedule_profile(a):
+    n = ex("UPDATE announcements SET status='draft', scheduled_at=NULL WHERE id=? AND kind='profile' AND status='scheduled'", (int(a["announcement_id"]),))
+    audit(None, "profiles.unschedule", int(a["announcement_id"]))
+    return {"ok": True, "annule": bool(q1("SELECT 1 FROM announcements WHERE id=? AND status='draft'", (int(a["announcement_id"]),)))}
+
+
 def d_share_stats(a):
     return {"fb_optin_oui": val("SELECT COUNT(*) FROM users WHERE fb_optin=1") or 0, "fb_optin_non": val("SELECT COUNT(*) FROM users WHERE fb_optin=0") or 0,
             "sans_reponse": val("SELECT COUNT(*) FROM users WHERE fb_optin IS NULL AND role='user'") or 0,
@@ -727,6 +741,8 @@ TOOLS = {
     "view_announcement": ("Texte et image exacts d'une annonce, avant décision. Vérifier : pas de coordonnées privées, pas de contenu inapproprié.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_ann_view, "read", False),
     "approve_announcement": ("SENSIBLE (publication publique Facebook via Publiax) : approuve et publie une annonce / un profil. Exige scope write et confirm=true après accord explicite de l'humain.", S({"announcement_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("announcement_id", "confirm")), d_ann_approve, "write", True),
     "schedule_profile_posts": ("SENSIBLE (publications publiques Facebook via Publiax) : programme les profils d'une liste d'ID de membres, un tous les every_days jours à partir de start (AAAA-MM-JJ HH:MM, UTC). Sont retenus les profils créés par l'admin (membres ajoutés par l'admin) et ceux des membres ayant accepté la publication. Sans confirm=true : simulation (rien n'est programmé). Exige scope write.", S({"user_ids": {"type": "array", "items": {"type": "integer"}}, "start": {"type": "string"}, "every_days": {"type": "number"}, "confirm": {"type": "boolean"}}, ("user_ids",)), d_schedule_profiles, "write", False),
+    "profile_queue": ("File des profils programmés sur Facebook : à venir (avec date) et déjà publiés (avec date). À consulter avant de programmer pour ne pas répéter.", S({"limit": {"type": "integer"}}), d_profile_queue, "read", False),
+    "unschedule_profile_post": ("Annule la programmation d'un profil (announcement_id vu dans profile_queue). Exige scope write.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_unschedule_profile, "write", False),
     "reject_announcement": ("Refuse une annonce (retour en brouillon). Exige scope write.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_ann_reject, "write", False),
     "facebook_share_stats": ("Statistiques du partage de profils : réponses Oui/Non, profils publics, annonces par statut.", S({}), d_share_stats, "read", False),
     "get_integrations": ("Configuration des intégrations (Publiax, OpenRouter, Short.io, liens courts). Les clés secrètes ne sont jamais renvoyées.", S({}), d_integ_status, "read", False),

@@ -1,27 +1,27 @@
 {% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}
-<h2>👤 {{ _("Profils programmés sur Facebook") }}</h2>
-<p class="small muted">{{ _("Collez des ID de membres : chaque profil (photo + texte, jamais de contact) est publié sur la page Facebook via Publiax, un tous les N jours. Un profil déjà programmé ou publié n'est jamais renvoyé. Heures en UTC ; la tâche automatique publie à l'heure prévue (à l'heure près).") }}</p>
+<h2>👤 Profils programmés sur Facebook</h2>
+<p class="small muted">Collez des ID de membres : chaque profil (photo + texte, jamais de contact) est publié sur la page Facebook via Publiax, un tous les N jours. Un profil déjà programmé ou publié n'est jamais renvoyé. Heures en UTC ; la tâche automatique publie à l'heure prévue (à l'heure près).</p>
 
-<div class="card mb"><h3>{{ _("Ajouter des profils") }}</h3>
+<div class="card mb"><h3>Ajouter des profils</h3>
 <form method="post">{{ hidden() }}
-<label>{{ _("ID des membres (séparés par espace, virgule ou retour à la ligne)") }}</label>
+<label>ID des membres (séparés par espace, virgule ou retour à la ligne)</label>
 <textarea name="ids" rows="3" required placeholder="12 15 18 21">{{ result.form.ids if result else '' }}</textarea>
-<div class="row"><div><label>{{ _("Premier envoi (UTC)") }}</label><input type="datetime-local" name="start" value="{{ result.form.start if result and result.form.start else next_start }}"></div>
-<div><label>{{ _("Un profil tous les (jours)") }}</label><input type="number" name="every_days" min="0.5" step="0.5" value="{{ result.form.every_days if result else 1 }}" style="max-width:120px"></div></div>
-<div class="row" style="margin-top:10px"><button class="btn ghost" name="act" value="preview">{{ _("Aperçu (rien n'est programmé)") }}</button><button class="btn" name="act" value="schedule">{{ _("Programmer") }}</button></div></form></div>
+<div class="row"><div><label>Premier envoi (UTC)</label><input type="datetime-local" name="start" value="{{ result.form.start if result and result.form.start else next_start }}"></div>
+<div><label>Un profil tous les (jours)</label><input type="number" name="every_days" min="0.5" step="0.5" value="{{ result.form.every_days if result else 1 }}" style="max-width:120px"></div></div>
+<div class="row" style="margin-top:10px"><button class="btn ghost" name="act" value="preview">Aperçu (rien n'est programmé)</button><button class="btn" name="act" value="schedule">Programmer</button></div></form></div>
 
-{% if result %}<div class="card mb"><h3>{{ _("Aperçu") if result.dry_run else _("Résultat") }}</h3>
-{% if result.planned %}<p><strong>{{ result.planned|length }}</strong> {{ _("profil(s)") }} {{ _("à programmer") if result.dry_run else _("programmé(s)") }} :</p><ul>{% for p in result.planned %}<li>#{{ p.user_id }} {{ p.name }} — {{ p.scheduled_at[:16] }} UTC</li>{% endfor %}</ul>{% endif %}
-{% if result.skipped %}<p><strong>{{ result.skipped|length }}</strong> {{ _("ignoré(s)") }} :</p><ul>{% for s in result.skipped %}<li>#{{ s.user_id }} — {{ s.reason }}</li>{% endfor %}</ul>{% endif %}
-{% if result.dry_run and result.planned %}<p class="small muted">{{ _("C'est un aperçu : cliquez sur « Programmer » pour valider.") }}</p>{% endif %}</div>{% endif %}
+{% if result %}<div class="card mb"><h3>{{ "Aperçu" if result.dry_run else "Résultat" }}</h3>
+{% if result.planned %}<p><strong>{{ result.planned|length }}</strong> profil(s) {{ "à programmer" if result.dry_run else "programmé(s)" }} :</p><ul>{% for p in result.planned %}<li>#{{ p.user_id }} {{ p.name }} — {{ p.scheduled_at[:16] }} UTC</li>{% endfor %}</ul>{% endif %}
+{% if result.skipped %}<p><strong>{{ result.skipped|length }}</strong> ignoré(s) :</p><ul>{% for s in result.skipped %}<li>#{{ s.user_id }} — {{ s.reason }}</li>{% endfor %}</ul>{% endif %}
+{% if result.dry_run and result.planned %}<p class="small muted">C'est un aperçu : cliquez sur « Programmer » pour valider.</p>{% endif %}</div>{% endif %}
 
-<h3>⏳ {{ _("À venir") }} ({{ upcoming|length }})</h3>
+<h3>⏳ À venir ({{ upcoming|length }})</h3>
 {% for a in upcoming %}<div class="card mb row between">
 <div class="row">{% if a['main_photo'] %}<img src="/media/p/{{ a['main_photo'] }}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:12px">{% endif %}<div><strong>#{{ a['user_id'] }} {{ a['display_name'] }}</strong><div class="small muted">{{ a['city'] or '' }} {{ a['country_res'] or '' }}</div><div>📅 {{ a['scheduled_at'][:16] }} UTC</div></div></div>
-<form method="post">{{ hidden() }}<input type="hidden" name="aid" value="{{ a['id'] }}"><button class="btn sm danger" name="act" value="cancel" data-confirm="Annuler cette publication ?">{{ _("Annuler") }}</button></form></div>{% else %}<div class="empty">—</div>{% endfor %}
+<form method="post">{{ hidden() }}<input type="hidden" name="aid" value="{{ a['id'] }}"><button class="btn sm danger" name="act" value="cancel" data-confirm="Annuler cette publication ?">Annuler</button></form></div>{% else %}<div class="empty">—</div>{% endfor %}
 
-<h3>✅ {{ _("Déjà publiés") }} ({{ done|length }})</h3>
+<h3>✅ Déjà publiés ({{ done|length }})</h3>
 {% for a in done %}<div class="card mb row">
 {% if a['main_photo'] %}<img src="/media/p/{{ a['main_photo'] }}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:12px">{% endif %}<div><strong>#{{ a['user_id'] }} {{ a['display_name'] }}</strong><div>📤 {{ (a['published_at'] or '')[:16] }} UTC</div>
-{% if a['id']|string in failed %}<span class="pill bad">⚠️ {{ _("Envoi à Publiax en erreur : vérifiez sur Facebook avant de renvoyer") }}</span>{% else %}<span class="pill">{{ _("Envoyé à Publiax") }}</span>{% endif %}</div></div>{% else %}<div class="empty">—</div>{% endfor %}
+{% if a['id']|string in failed %}<span class="pill bad">⚠️ Envoi à Publiax en erreur : vérifiez sur Facebook avant de renvoyer</span>{% else %}<span class="pill">Envoyé à Publiax</span>{% endif %}</div></div>{% else %}<div class="empty">—</div>{% endfor %}
 {% endblock %}
