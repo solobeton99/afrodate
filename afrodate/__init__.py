@@ -394,6 +394,23 @@ def _cli(app):
         ensure_demo_accounts()
         click.echo("Comptes de démo prêts : demo@afrodate.org (user) et demo-admin@afrodate.org (admin).")
 
+    @app.cli.command("assign-goals")
+    @click.option("--force", is_flag=True, help="Refaire aussi pour les profils factices qui ont déjà des objectifs.")
+    def _assign_goals(force):
+        """Coche 1 à 3 objectifs au hasard sur les profils FACTICES (démo + simulation) sans objectifs. Ne touche jamais les vrais membres."""
+        import random
+        ensure_schema(app)
+        from .db import q as _q
+        from .services import goals as goals_svc
+        rows = _q("SELECT id, goals FROM users WHERE (email LIKE '%@demo.afrodate.org' OR COALESCE(is_synthetic,0)=1) AND status!='deleted'")
+        n = 0
+        for r in rows:
+            if (r["goals"] or "").strip(",") and not force:
+                continue
+            goals_svc.save(r["id"], random.sample(goals_svc.KEYS, random.randint(1, 3)))
+            n += 1
+        click.echo(f"{n} profils factices mis à jour (1 à 3 objectifs chacun).")
+
     @app.cli.command("purge-demo")
     def _purge():
         """Supprime tous les comptes de démo (femme, homme, admin, 10 profils factices). À lancer avant la mise en ligne."""

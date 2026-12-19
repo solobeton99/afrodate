@@ -334,3 +334,19 @@ def test_multiple_goals_save_show_and_filter(app, make_user):
     assert b"Gl2" not in a.get("/discover?goal=travel").data
     assert b"Gl2" in a.get("/discover?who=gl2").data
     assert b"Gl2" not in a.get("/discover?who=zzz").data
+
+
+def test_assign_goals_cli_only_fake_profiles(app, make_user):
+    from afrodate.db import ex, q1
+    from afrodate.services import goals as gs
+    _c, real = make_user("real@x.io", "Real")
+    with app.app_context():
+        fake = ex("INSERT INTO users(email,display_name,role,status,created_at,is_synthetic) VALUES('f@demo.afrodate.org','Fake','user','active','2026-01-01',0)")
+        sim = ex("INSERT INTO users(email,display_name,role,status,created_at,is_synthetic) VALUES('s@x.io','Sim','user','active','2026-01-01',1)")
+    r = app.test_cli_runner().invoke(args=["assign-goals"])
+    assert r.exit_code == 0 and "2 profils" in r.output
+    with app.app_context():
+        for uid in (fake, sim):
+            n = len(gs.keys_of(q1("SELECT * FROM users WHERE id=?", (uid,))))
+            assert 1 <= n <= 3
+        assert gs.keys_of(q1("SELECT * FROM users WHERE id=?", (real,))) == []
