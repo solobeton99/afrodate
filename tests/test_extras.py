@@ -449,3 +449,24 @@ def test_newsletter_unsubscribe_and_terms(app, make_user):
     assert c.get("/unsubscribe/bad-token").status_code == 404
     assert "Actualités et offres" in c.get("/page/terms").get_data(as_text=True)
     assert "par e-mail. Je peux me désinscrire" in c.get("/register").get_data(as_text=True)
+
+
+def test_schedule_profile_posts(app, make_user):
+    from afrodate.db import ex, q1, q
+    from afrodate.services import profile_share
+    _c, a = make_user("ps1@x.org"); _c, b = make_user("ps2@x.org"); _c, c3 = make_user("ps3@x.org"); _c, d = make_user("ps4@x.org")
+    with app.app_context():
+        for u in (a, b, d):
+            ex("UPDATE users SET fb_optin=1, main_photo='x.jpg' WHERE id=?", (u,))
+        ex("UPDATE users SET main_photo='x.jpg' WHERE id=?", (c3,))  # pas de consentement
+        ex("UPDATE users SET main_photo=NULL WHERE id=?", (d,))      # pas de photo
+        dry = profile_share.schedule_profiles([a, b, c3, d, a, 99999], "2030-01-01 09:00", 2, dry_run=True)
+        assert len(dry["planned"]) == 2 and q1("SELECT COUNT(*) n FROM announcements WHERE kind='profile'")["n"] == 0
+        r = profile_share.schedule_profiles([a, b, c3, d, a, 99999], "2030-01-01 09:00", 2)
+        assert [p["scheduled_at"] for p in r["planned"]] == ["2030-01-01 09:00:00", "2030-01-03 09:00:00"]
+        reasons = {s["user_id"]: s["reason"] for s in r["skipped"]}
+        assert "consentement" in reasons[c3] and "photo" in reasons[d] and "doublon" in reasons[a] and "introuvable" in reasons[99999]
+        rows = q("SELECT status, consent FROM announcements WHERE kind='profile'")
+        assert len(rows) == 2 and all(x["status"] == "scheduled" and x["consent"] == 1 for x in rows)
+        again = profile_share.schedule_profiles([a], "2030-02-01 09:00", 1)
+        assert not again["planned"] and "déjà" in again["skipped"][0]["reason"]

@@ -480,6 +480,18 @@ def d_ann_reject(a):
     return decide_announcement(int(a["announcement_id"]), "reject", None)
 
 
+def d_schedule_profiles(a):
+    """Programme des profils (liste d'ID) sur la page Facebook, 1 tous les N jours. Sans confirm=true : simple simulation."""
+    from ..services import profile_share
+    ids = a.get("user_ids") or []
+    if not isinstance(ids, list) or not ids or len(ids) > 200:
+        raise ValueError("user_ids : liste de 1 à 200 ID")
+    r = profile_share.schedule_profiles(ids, a.get("start"), a.get("every_days") or 1, dry_run=not a.get("confirm"))
+    if a.get("confirm"):
+        audit(None, "profiles.schedule", 0, f"{len(r['planned'])} programmés, {len(r['skipped'])} ignorés")
+    return r
+
+
 def d_share_stats(a):
     return {"fb_optin_oui": val("SELECT COUNT(*) FROM users WHERE fb_optin=1") or 0, "fb_optin_non": val("SELECT COUNT(*) FROM users WHERE fb_optin=0") or 0,
             "sans_reponse": val("SELECT COUNT(*) FROM users WHERE fb_optin IS NULL AND role='user'") or 0,
@@ -714,6 +726,7 @@ TOOLS = {
     "list_announcements": ("Annonces / publications Facebook de membres par statut (pending par défaut, aussi published, scheduled, draft).", S({"status": {"type": "string"}, "limit": {"type": "integer"}}), d_ann_list, "read", False),
     "view_announcement": ("Texte et image exacts d'une annonce, avant décision. Vérifier : pas de coordonnées privées, pas de contenu inapproprié.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_ann_view, "read", False),
     "approve_announcement": ("SENSIBLE (publication publique Facebook via Publiax) : approuve et publie une annonce / un profil. Exige scope write et confirm=true après accord explicite de l'humain.", S({"announcement_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("announcement_id", "confirm")), d_ann_approve, "write", True),
+    "schedule_profile_posts": ("SENSIBLE (publications publiques Facebook via Publiax) : programme les profils d'une liste d'ID de membres, un tous les every_days jours à partir de start (AAAA-MM-JJ HH:MM, UTC). Seuls les membres ayant accepté la publication sont retenus. Sans confirm=true : simulation (rien n'est programmé). Exige scope write.", S({"user_ids": {"type": "array", "items": {"type": "integer"}}, "start": {"type": "string"}, "every_days": {"type": "number"}, "confirm": {"type": "boolean"}}, ("user_ids",)), d_schedule_profiles, "write", False),
     "reject_announcement": ("Refuse une annonce (retour en brouillon). Exige scope write.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_ann_reject, "write", False),
     "facebook_share_stats": ("Statistiques du partage de profils : réponses Oui/Non, profils publics, annonces par statut.", S({}), d_share_stats, "read", False),
     "get_integrations": ("Configuration des intégrations (Publiax, OpenRouter, Short.io, liens courts). Les clés secrètes ne sont jamais renvoyées.", S({}), d_integ_status, "read", False),

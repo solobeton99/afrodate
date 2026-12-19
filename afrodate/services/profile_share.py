@@ -51,3 +51,51 @@ def set_optin(uid, yes):
     ex("UPDATE users SET fb_optin=0 WHERE id=?", (uid,))
     ex("DELETE FROM announcements WHERE user_id=? AND kind='profile' AND status IN ('draft','pending','approved','scheduled')", (uid,))
     return False
+
+
+def schedule_profiles(ids, start=None, every_days=1, dry_run=False):
+    """Programme la publication Facebook (via Publiax) des profils listés, un tous les `every_days` jours à partir de `start`.
+    Garde-fous : seul un membre actif, avec photo, ayant dit OUI à la publication (fb_optin=1) est programmé ; les autres sont
+    listés avec la raison. Un profil déjà publié ou déjà programmé n'est jamais republié. Retourne {planned, skipped}."""
+    from datetime import timedelta
+    from ..db import parse_dt
+    t0 = parse_dt(start.replace("T", " ")[:19] + (":00" if len(start.replace("T", " ")) == 16 else "")) if start else None
+    t0 = t0 or datetime.utcnow() + timedelta(minutes=5)
+    gap = max(float(every_days or 1), 0.01)
+    planned, skipped, seen = [], [], set()
+    slot = 0
+    for raw in ids:
+        try:
+            uid = int(raw)
+        except (TypeError, ValueError):
+            skipped.append({"user_id": raw, "reason": "ID invalide"})
+            continue
+        if uid in seen:
+            skipped.append({"user_id": uid, "reason": "doublon dans la liste"})
+            continue
+        seen.add(uid)
+        u = q1("SELECT * FROM users WHERE id=?", (uid,))
+        if not u:
+            skipped.append({"user_id": uid, "reason": "membre introuvable"})
+        elif u["status"] != "active":
+            skipped.append({"user_id": uid, "reason": "compte non actif"})
+        elif u["fb_optin"] != 1:
+            skipped.append({"user_id": uid, "reason": "n'a pas accepté la publication de son profil (consentement requis)"})
+        elif not u["main_photo"]:
+            skipped.append({"user_id": uid, "reason": "pas de photo approuvée"})
+        elif q1("SELECT 1 FROM announcements WHERE user_id=? AND kind='profile' AND status IN ('scheduled','published')", (uid,)):
+            skipped.append({"user_id": uid, "reason": "déjà programmé ou déjà publié"})
+        else:
+            when = (t0 + timedelta(days=gap * slot)).strftime("%Y-%m-%d %H:%M:%S")
+            slot += 1
+            planned.append({"user_id": uid, "name": u["display_name"], "scheduled_at": when})
+            if dry_run:
+                continue
+            ex("UPDATE users SET public_profile=1 WHERE id=?", (uid,))  # le lien /p/<code> figure sur la publication
+            a = q1("SELECT id FROM announcements WHERE user_id=? AND kind='profile' AND status IN ('draft','pending','approved') ORDER BY id DESC", (uid,))
+            if a:
+                ex("UPDATE announcements SET status='scheduled', consent=1, scheduled_at=?, body=?, image=? WHERE id=?", (when, profile_text(u), u["main_photo"], a["id"]))
+            else:
+                ex("INSERT INTO announcements(user_id,title,body,template,slug,status,consent,scheduled_at,image,kind,created_at) VALUES(?,?,?,?,?, 'scheduled', 1, ?, ?, 'profile', ?)",
+                   (uid, f"{u['display_name']} sur AfroDate"[:80], profile_text(u), "rose", secrets.token_urlsafe(6), when, u["main_photo"], now()))
+    return {"planned": planned, "skipped": skipped, "dry_run": bool(dry_run)}
