@@ -46,6 +46,16 @@ def _blog_img(p):
     return f"/static/img/blog/{blogfmt.theme_for(slug, p['title'])}.webp"
 
 
+def _dedup_slug(rows, lang):
+    """Un seul article par slug (langue demandée prioritaire), compatible SQLite et MariaDB."""
+    best = {}
+    for r in rows:
+        k = r["slug"]
+        if k not in best or (r["lang"] == lang and best[k]["lang"] != lang):
+            best[k] = r
+    return list(best.values())
+
+
 @bp.route("/blog")
 def blog():
     from ..services import blogfmt
@@ -53,10 +63,11 @@ def blog():
         page = max(1, int(request.args.get("page", 1)))
     except ValueError:
         page = 1
-    total = val("SELECT COUNT(*) FROM (SELECT 1 FROM blog_posts WHERE published=1 AND lang IN (?, 'fr') GROUP BY slug)", (g.lang,)) or 0
+    allrows = _dedup_slug(q("SELECT * FROM blog_posts WHERE published=1 AND lang IN (?, 'fr') ORDER BY created_at DESC, id DESC", (g.lang,)), g.lang)
+    total = len(allrows)
     pages = max(1, -(-total // BLOG_PER_PAGE))
     page = min(page, pages)
-    rows = q("SELECT * FROM blog_posts WHERE published=1 AND lang IN (?, 'fr') GROUP BY slug ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?", (g.lang, BLOG_PER_PAGE, (page - 1) * BLOG_PER_PAGE))
+    rows = allrows[(page - 1) * BLOG_PER_PAGE: page * BLOG_PER_PAGE]
     posts = [dict(p, img=_blog_img(p), mins=blogfmt.reading_minutes(p["body"])) for p in rows]
     return render_template("blog.html", posts=posts, page=page, pages=pages, total=total)
 
@@ -74,7 +85,9 @@ def blog_post(slug):
         if blocks[i].startswith("<h2"):
             mid = i
             break
-    others = q("SELECT slug,title,image FROM blog_posts WHERE published=1 AND slug!=? AND lang IN (?, 'fr') GROUP BY slug ORDER BY RANDOM() LIMIT 3", (slug, p["lang"]))
+    import random
+    pool = _dedup_slug(q("SELECT slug,title,image,lang FROM blog_posts WHERE published=1 AND slug!=? AND lang IN (?, 'fr')", (slug, p["lang"])), p["lang"])
+    others = random.sample(pool, min(3, len(pool)))
     related = [dict(o, img=_blog_img(o)) for o in others]
     return render_template("blog_post.html", p=p, blocks=blocks, mid=mid if len(blocks) > 5 else -1, mins=mins, img=_blog_img(p), related=related)
 
@@ -100,9 +113,9 @@ def sitemap():
     base = current_app.config["BASE_URL"]
     urls = ["/", "/blog", "/rencontres", "/page/about", "/page/how", "/page/safety"]
     urls += [f"/rencontres/{r['slug']}" for r in q("SELECT slug FROM seo_pages WHERE active=1")]
-    nb = val("SELECT COUNT(*) FROM (SELECT 1 FROM blog_posts WHERE published=1 GROUP BY slug)") or 0
+    nb = val("SELECT COUNT(DISTINCT slug) FROM blog_posts WHERE published=1") or 0
     urls += [f"/blog?page={i}" for i in range(2, -(-nb // BLOG_PER_PAGE) + 1)]
-    urls += [f"/blog/{r['slug']}" for r in q("SELECT slug FROM blog_posts WHERE published=1 GROUP BY slug ORDER BY id DESC")]
+    urls += [f"/blog/{r['slug']}" for r in q("SELECT DISTINCT slug FROM blog_posts WHERE published=1 ORDER BY slug")]
     out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
     for u in urls:
         out.append(f"<url><loc>{base}{u}</loc>")
