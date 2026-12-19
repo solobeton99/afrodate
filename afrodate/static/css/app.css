@@ -360,3 +360,6 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 
 .uav-wrap{display:inline-flex;align-items:center;gap:8px}.uav{width:38px;height:38px;border-radius:50%;object-fit:cover;cursor:zoom-in;flex:none}.uav.none{display:inline-flex;align-items:center;justify-content:center;background:#e9dfe4;color:#7a2a4a;font-weight:700;cursor:default}
 #uavbig{position:fixed;z-index:9999;display:none;pointer-events:none;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.45);border:3px solid #fff;background:#fff;max-width:min(360px,80vw);max-height:80vh}
+
+.adminfind{display:flex;align-items:center;gap:10px;margin:2px 0 10px}.adminfind input{flex:1;max-width:520px;height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px;font:inherit;background:#fff}
+.tabs a.nomatch{display:none}.tabs a.hit{outline:2px solid #f81b6b}

@@ -155,3 +155,8 @@ def test_announcement_approve_gives_feedback(app, make_user):
     tok = csrf_of(a, "/admin/moderation")
     r = a.post(f"/admin/moderation/announcement/{an}/approve", data=dict(csrf_token=tok, _csrf=tok), follow_redirects=True)
     assert "Publiax".encode() in r.data
+
+
+def test_admin_find_box(app, make_user):
+    a, _ = make_user("ad6@x.io", "Ad6", role="admin")
+    assert b'id="adminfind"' in a.get("/admin/").data
