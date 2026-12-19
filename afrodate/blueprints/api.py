@@ -3,7 +3,7 @@ import json
 import secrets
 from functools import wraps
 
-from flask import Blueprint, Response, g, jsonify, render_template, request
+from flask import Blueprint, Response, current_app, g, jsonify, render_template, request
 
 from ..db import audit, ex, now, q, q1, val, tx, setting
 from ..security import sha
@@ -194,6 +194,40 @@ def d_admin_inbox(a):  # sensible (messages privés reçus par l'équipe)
     lim = max(1, min(int(a.get("limit") or 20), 50))
     rows = q("SELECT m.id,m.sender_id,u.display_name AS name,m.body,m.created_at FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.recipient_id=? ORDER BY m.id DESC LIMIT ?", (snd["id"], lim))
     return {"admin_id": snd["id"], "messages": [dict(r) for r in rows]}
+
+
+def _public_state(u):
+    base = current_app.config["BASE_URL"].rstrip("/")
+    why = []
+    if u["status"] != "active":
+        why.append("compte non actif")
+    if not u["public_profile"]:
+        why.append("profil public désactivé (public_profile=0)")
+    if u["invisible"]:
+        why.append("membre invisible")
+    if u["is_synthetic"] if "is_synthetic" in u.keys() else 0:
+        why.append("compte de simulation")
+    if not u["main_photo"]:
+        why.append("pas de photo de profil approuvée")
+    return {"user_id": u["id"], "name": u["display_name"], "url": f"{base}/p/{u['referral_code']}", "public": not why, "blockers": why,
+            "note": "L'URL n'est visible publiquement que si public=true."}
+
+
+def d_user_public_link(a):
+    u = q1("SELECT * FROM users WHERE id=?", (int(a["user_id"]),))
+    if not u or u["status"] == "deleted":
+        raise ValueError("membre introuvable")
+    return _public_state(u)
+
+
+def d_set_profile_public(a):  # sensible
+    uid = int(a["user_id"])
+    u = q1("SELECT * FROM users WHERE id=?", (uid,))
+    if not u or u["status"] == "deleted":
+        raise ValueError("membre introuvable")
+    ex("UPDATE users SET public_profile=? WHERE id=?", (1 if a.get("public", True) else 0, uid))
+    audit(None, "user.public_profile", uid, f"MCP {'on' if a.get('public', True) else 'off'}")
+    return _public_state(q1("SELECT * FROM users WHERE id=?", (uid,)))
 
 
 def d_activate_user(a):  # sensible
@@ -682,6 +716,8 @@ TOOLS = {
     "list_errors": ("Erreurs techniques récentes.", S({}), d_errors, "read", False),
     "suspend_user": ("SENSIBLE : suspend un compte. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_suspend, "admin:write", True),
     "reactivate_user": ("SENSIBLE : réactive (débloque) un compte suspendu. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_reactivate, "admin:write", True),
+    "user_public_link": ("Lien public d'un membre (https://…/p/<code>) pour le partager ou le publier. Indique si la page est réellement visible (public) et ce qui la bloque (blockers).", S({"user_id": {"type": "integer"}}, ("user_id",)), d_user_public_link, "read", False),
+    "set_profile_public": ("SENSIBLE : active (public=true, défaut) ou coupe (public=false) la page publique d'un membre, puis renvoie le lien. À utiliser seulement avec l'accord du membre. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "public": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_set_profile_public, "admin:write", True),
     "activate_user": ("SENSIBLE : active un membre (statut actif, e-mail/téléphone marqués vérifiés). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_activate_user, "admin:write", True),
     "add_user_photo": ("SENSIBLE : ajoute une photo à un membre (reçue de lui). Image en base64 (JPEG/PNG/WebP, 8 Mo max), approuvée immédiatement ; main=true (défaut) la définit comme photo de profil ; private=true pour l'album privé. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "image_base64": {"type": "string"}, "main": {"type": "boolean"}, "private": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("user_id", "image_base64", "confirm")), d_add_user_photo, "admin:write", True),
     "create_member": ("SENSIBLE : crée le profil d'un membre à sa place (il ne sait pas utiliser l'app). Obligatoires : display_name, birthdate (AAAA-MM-JJ, 18+), gender (man|woman), seeking (man|woman|both), email ou phone, terms_accepted=true (le membre a accepté les CGU) et confirm=true. Optionnels : password (sinon généré), country (code ISO), city, profession, bio, goal, interests, marital, wa_number, lang, send_email. Retourne l'identifiant, le mot de passe provisoire et un lien de choix du mot de passe. Le compte est créé actif et vérifié ; ajoutez la photo ensuite avec add_user_photo.", S({"display_name": {"type": "string"}, "birthdate": {"type": "string"}, "gender": {"type": "string", "enum": ["man", "woman"]}, "seeking": {"type": "string", "enum": ["man", "woman", "both"]}, "email": {"type": "string"}, "phone": {"type": "string"}, "password": {"type": "string"}, "country": {"type": "string"}, "city": {"type": "string"}, "profession": {"type": "string"}, "bio": {"type": "string"}, "goal": {"type": "string"}, "interests": {"type": "string"}, "marital": {"type": "string"}, "wa_number": {"type": "string"}, "lang": {"type": "string"}, "send_email": {"type": "boolean"}, "terms_accepted": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("display_name", "birthdate", "gender", "seeking", "terms_accepted", "confirm")), d_create_member, "admin:write", True),

@@ -301,3 +301,18 @@ def test_mcp_photo_and_activate(app, make_user):
     with app.app_context():
         u = q1("SELECT * FROM users WHERE id=?", (uid,))
     assert u["status"] == "active" and u["main_photo"]
+
+
+def test_mcp_public_link(app, make_user):
+    from afrodate.db import ex
+    _c, uid = make_user("pub1@x.io", "Pub1")
+    with app.app_context():
+        ex("UPDATE users SET main_photo='x.jpg', public_profile=0 WHERE id=?", (uid,))
+    k = _key(app, "read")
+    c = app.test_client()
+    call = lambda n, a: rpc(c, k, "tools/call", {"name": n, "arguments": a}).get_json()
+    r = str(call("user_public_link", {"user_id": uid}))
+    assert "/p/" in r and "public_profile" in r
+    kw = _key(app, "admin:write")
+    r2 = rpc(c, kw, "tools/call", {"name": "set_profile_public", "arguments": {"user_id": uid, "confirm": True}}).get_json()
+    assert "'public': True" in str(r2) or '"public": true' in str(r2).lower()
