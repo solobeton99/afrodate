@@ -473,3 +473,24 @@ def test_schedule_profile_posts(app, make_user):
         assert len(adm["planned"]) == 1 and not adm["skipped"]
         again = profile_share.schedule_profiles([a], "2030-02-01 09:00", 1)
         assert not again["planned"] and "déjà" in again["skipped"][0]["reason"]
+
+
+def test_admin_profile_queue_page(app, make_user):
+    from afrodate.db import ex
+    adm, aid = make_user("pq_adm@x.org", role="admin")
+    _c, u = make_user("pq_u@x.org")
+    with app.app_context():
+        ex("UPDATE users SET fb_optin=1, main_photo='x.jpg' WHERE id=?", (u,))
+    r = adm.get("/admin/profile-queue"); assert r.status_code == 200
+    csrf = "x"
+    import re
+    tok = re.search(r'name="csrf_token" value="([^"]+)"', r.get_data(as_text=True))
+    data = {"ids": f"{u} 99999", "start": "2030-01-01T09:00", "every_days": "2", "act": "preview"}
+    if tok: data["csrf_token"] = tok.group(1)
+    p = adm.post("/admin/profile-queue", data=data); assert p.status_code == 200 and "introuvable" in p.get_data(as_text=True)
+    data["act"] = "schedule"; p = adm.post("/admin/profile-queue", data=data, follow_redirects=True)
+    assert "2030-01-01 09:00" in p.get_data(as_text=True)
+    page = adm.get("/admin/profile-queue").get_data(as_text=True)
+    assert "2030-01-01 09:00" in page and "pq_u" not in page.replace("pq_u@x.org", "")
+    data["act"] = "preview"; p = adm.post("/admin/profile-queue", data=data)
+    assert "déjà programmé le 2030-01-01 09:00" in p.get_data(as_text=True)

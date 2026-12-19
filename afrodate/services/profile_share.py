@@ -88,8 +88,9 @@ def schedule_profiles(ids, start=None, every_days=1, dry_run=False):
             skipped.append({"user_id": uid, "reason": "membre inscrit seul, sans accord de publication (seuls les profils créés par l'admin ou acceptés par le membre sont publiés)"})
         elif not u["main_photo"]:
             skipped.append({"user_id": uid, "reason": "pas de photo approuvée"})
-        elif q1("SELECT 1 FROM announcements WHERE user_id=? AND kind='profile' AND status IN ('scheduled','published')", (uid,)):
-            skipped.append({"user_id": uid, "reason": "déjà programmé ou déjà publié"})
+        elif (dup := q1("SELECT status, scheduled_at, published_at FROM announcements WHERE user_id=? AND kind='profile' AND status IN ('scheduled','published') ORDER BY id DESC", (uid,))):
+            skipped.append({"user_id": uid, "reason": ("déjà publié le " + str(dup["published_at"] or dup["scheduled_at"])[:16]) if dup["status"] == "published"
+                            else "déjà programmé le " + str(dup["scheduled_at"])[:16]})
         else:
             when = (t0 + timedelta(days=gap * slot)).strftime("%Y-%m-%d %H:%M:%S")
             slot += 1

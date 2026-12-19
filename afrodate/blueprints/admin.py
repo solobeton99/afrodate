@@ -1004,6 +1004,54 @@ def integrations_test(what):
     return redirect(url_for("admin.integrations"))
 
 
+
+# --------------------------------------------------- file de publication des profils sur Facebook
+def _parse_ids(txt):
+    import re
+    out = []
+    for t in re.split(r"[\s,;]+", txt or ""):
+        if t.isdigit() and int(t) not in out:
+            out.append(int(t))
+    return out[:200]
+
+
+@bp.route("/profile-queue", methods=["GET", "POST"])
+@needs("*")
+def profile_queue():
+    from datetime import datetime, timedelta
+
+    from ..services import profile_share
+    result = None
+    if request.method == "POST":
+        act = request.form.get("act")
+        if act == "cancel":
+            aid = request.form.get("aid", type=int)
+            ex("UPDATE announcements SET status='draft', scheduled_at=NULL WHERE id=? AND kind='profile' AND status='scheduled'", (aid,))
+            audit(g.user["id"], "profiles.unschedule", aid or 0)
+            flash("Publication annulée : le profil n'est plus programmé.", "ok")
+            return redirect(url_for("admin.profile_queue"))
+        ids = _parse_ids(request.form.get("ids"))
+        if not ids:
+            flash("Collez au moins un ID de membre.", "error")
+            return redirect(url_for("admin.profile_queue"))
+        try:
+            gap = float((request.form.get("every_days") or "1").replace(",", "."))
+        except ValueError:
+            gap = 1.0
+        result = profile_share.schedule_profiles(ids, request.form.get("start") or None, gap, dry_run=(act != "schedule"))
+        result["form"] = {"ids": " ".join(map(str, ids)), "start": request.form.get("start", ""), "every_days": request.form.get("every_days", "1")}
+        if act == "schedule":
+            audit(g.user["id"], "profiles.schedule", 0, f"{len(result['planned'])} programmés, {len(result['skipped'])} ignorés")
+            flash(f"{len(result['planned'])} profil(s) programmé(s), {len(result['skipped'])} ignoré(s).", "ok" if result["planned"] else "error")
+    sel = "SELECT a.*, u.display_name, u.main_photo, u.city, u.country_res FROM announcements a JOIN users u ON u.id=a.user_id WHERE a.kind='profile' AND a.status=? "
+    upcoming = q(sel + "ORDER BY a.scheduled_at", ("scheduled",))
+    done = q(sel + "ORDER BY a.published_at DESC LIMIT 200", ("published",))
+    failed = {str(r["target"]) for r in q("SELECT DISTINCT target FROM audit_log WHERE action='publiax.error'")}
+    last = max([r["scheduled_at"] for r in upcoming if r["scheduled_at"]] or [""])
+    base = datetime.strptime(last[:16], "%Y-%m-%d %H:%M") if last else datetime.utcnow().replace(hour=8, minute=0, second=0, microsecond=0)
+    next_start = (base + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+    return render_template("admin/profile_queue.html", upcoming=upcoming, done=done, failed=failed, result=result, next_start=next_start)
+
 # --------------------------------------------------- posters publicitaires Facebook
 @bp.route("/posters", methods=["GET", "POST"])
 @needs("*")
