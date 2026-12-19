@@ -78,6 +78,8 @@ def blog_post(slug):
     p = q1("SELECT * FROM blog_posts WHERE slug=? AND lang=? AND published=1", (slug, g.lang)) or q1("SELECT * FROM blog_posts WHERE slug=? AND published=1", (slug,))
     if not p:
         abort(404)
+    if p["lang"] in CODES:
+        g.lang = p["lang"]  # l'interface (CTA, libellés) suit la langue de l'article
     blocks, mins = blogfmt.render(p["body"], p["title"])
     mid = len(blocks) // 2
     # le CTA du milieu s'insère avant un titre de section proche du milieu (sinon au milieu)

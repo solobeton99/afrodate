@@ -417,3 +417,13 @@ def test_blog_format_pagination_sitemap(app, make_user):
     sm = c.get("/sitemap.xml").get_data(as_text=True)
     assert "/blog/art-3" in sm and "/blog?page=2" in sm
     assert blogfmt.theme_for("dating-lagos-communication", "x") == "phone"
+
+
+def test_blog_post_ui_follows_article_language(app, make_user):
+    make_user("bloglang@x.org")
+    from afrodate.db import ex
+    with app.app_context():
+        ex("INSERT INTO blog_posts(slug,lang,title,body,meta_descr,published,created_at) VALUES(?,?,?,?,?,1,?)",
+           ("en-art", "en", "English article", "Some text.\n\n" * 8, "x", "2026-12-01 10:00:00"))
+    h = app.test_client().get("/blog/en-art").get_data(as_text=True)
+    assert "Créer mon profil gratuit" not in h and "Créer" not in h.split('class="blogcta')[1][:600]
