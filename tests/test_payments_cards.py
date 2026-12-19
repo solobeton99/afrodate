@@ -181,3 +181,67 @@ def test_demo_people_hidden_from_real_members_and_purge(app, make_user):
     with app.app_context():
         assert purge_demo_accounts() == 13
         assert q1("SELECT COUNT(*) c FROM users WHERE email LIKE '%@demo.afrodate.org'")["c"] == 0
+
+
+def _paypal_setup(app, monkeypatch, email):
+    set_setting("paypal.enabled", "1"); set_setting("paypal.client_id", "cid"); set_setting("paypal.client_secret", "sec", secret=True)
+    set_setting("paypal.env", "sandbox"); set_setting("paypal.webhook_id", "WH-1")
+    uid = ex("INSERT INTO users(email,password_hash,display_name,country_res,created_at,role) VALUES(?,'x','P','CM','2026-01-01','admin')", (email,))
+    user = q1("SELECT * FROM users WHERE id=?", (uid,))
+    monkeypatch.setattr(payments, "_http", lambda *a, **k: {"access_token": "tok", "id": "ORD1", "links": [{"rel": "payer-action", "href": "https://paypal.test/approve"}]})
+    with app.test_request_context():
+        p, _u = payments.create(user, {"price_xaf": 6560, "coins": 100, "bonus": 10}, "paypal", "", "")
+    return uid, p
+
+
+def _hdr():
+    return {"Paypal-Auth-Algo": "a", "Paypal-Cert-Url": "https://c", "Paypal-Transmission-Id": "t", "Paypal-Transmission-Sig": "s", "Paypal-Transmission-Time": "2026-01-01T00:00:00Z"}
+
+
+def test_paypal_webhook_rejects_bad_signature(app, monkeypatch):
+    c = app.test_client()
+    with app.app_context():
+        uid, p = _paypal_setup(app, monkeypatch, "pw1@t.io")
+        monkeypatch.setattr(payments, "_http", lambda *a, **k: {"verification_status": "FAILURE", "access_token": "x"})
+    ev = {"id": "WH-E1", "event_type": "PAYMENT.CAPTURE.COMPLETED", "resource": {"status": "COMPLETED", "custom_id": str(p["id"]), "amount": {"value": "1.00", "currency_code": "USD"}}}
+    assert c.post("/webhooks/paypal", data=json.dumps(ev), headers=_hdr()).status_code == 401
+    with app.app_context():
+        assert wallet.balance(uid, "coins_bought") == 0
+
+
+def test_paypal_webhook_capture_credit_once_and_refund(app, monkeypatch):
+    c = app.test_client()
+    with app.app_context():
+        uid, p = _paypal_setup(app, monkeypatch, "pw2@t.io")
+        amt = f"{float(p['amount_local']):.2f}"
+        def fake(m, u, h=None, d=None, timeout=20):
+            if "verify-webhook-signature" in u:
+                return {"verification_status": "SUCCESS"}
+            if u.endswith("/capture"):
+                return {"status": "COMPLETED", "purchase_units": [{"payments": {"captures": [{"status": "COMPLETED", "amount": {"value": amt, "currency_code": p["currency"]}}]}}]}
+            return {"access_token": "tok"}
+        monkeypatch.setattr(payments, "_http", fake)
+    approved = {"id": "WH-E2", "event_type": "CHECKOUT.ORDER.APPROVED", "resource": {"id": "ORD1", "purchase_units": [{"custom_id": str(p["id"]), "amount": {"value": amt, "currency_code": p["currency"]}}]}}
+    done = {"id": "WH-E3", "event_type": "PAYMENT.CAPTURE.COMPLETED", "resource": {"status": "COMPLETED", "custom_id": str(p["id"]), "amount": {"value": amt, "currency_code": p["currency"]}}}
+    assert c.post("/webhooks/paypal", data=json.dumps(approved), headers=_hdr()).status_code == 200
+    assert c.post("/webhooks/paypal", data=json.dumps(done), headers=_hdr()).status_code == 200  # rejeu après capture
+    with app.app_context():
+        assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "success"
+        assert wallet.balance(uid, "coins_bought") == 110  # crédité UNE seule fois
+    refunded = {"id": "WH-E4", "event_type": "PAYMENT.CAPTURE.REFUNDED", "resource": {"supplementary_data": {"related_ids": {"order_id": "ORD1"}}}}
+    assert c.post("/webhooks/paypal", data=json.dumps(refunded), headers=_hdr()).status_code == 200
+    with app.app_context():
+        assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "refunded"
+        assert wallet.balance(uid, "coins_bought") == 0
+
+
+def test_paypal_webhook_amount_mismatch_never_credits(app, monkeypatch):
+    c = app.test_client()
+    with app.app_context():
+        uid, p = _paypal_setup(app, monkeypatch, "pw3@t.io")
+        monkeypatch.setattr(payments, "_http", lambda *a, **k: {"verification_status": "SUCCESS", "access_token": "x"})
+    ev = {"id": "WH-E5", "event_type": "PAYMENT.CAPTURE.COMPLETED", "resource": {"status": "COMPLETED", "custom_id": str(p["id"]), "amount": {"value": "0.01", "currency_code": "USD"}}}
+    c.post("/webhooks/paypal", data=json.dumps(ev), headers=_hdr())
+    with app.app_context():
+        assert q1("SELECT status FROM payments WHERE id=?", (p["id"],))["status"] == "failed"
+        assert wallet.balance(uid, "coins_bought") == 0

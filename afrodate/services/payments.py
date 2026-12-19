@@ -413,6 +413,44 @@ class PayPal:
                  and abs(float(c["amount"]["value"]) - float(p["amount_local"])) < 0.01 for c in caps)
         return ("success" if ok else "failed"), d
 
+    def verify_webhook(self, raw: bytes, headers, event):
+        """Signature vérifiée par PayPal lui-même (verify-webhook-signature) avec l'ID du webhook (paypal.webhook_id)."""
+        wid = setting("paypal.webhook_id", "")
+        if not wid:
+            return False
+        body = {"auth_algo": headers.get("Paypal-Auth-Algo", ""), "cert_url": headers.get("Paypal-Cert-Url", ""),
+                "transmission_id": headers.get("Paypal-Transmission-Id", ""), "transmission_sig": headers.get("Paypal-Transmission-Sig", ""),
+                "transmission_time": headers.get("Paypal-Transmission-Time", ""), "webhook_id": wid, "webhook_event": event}
+        if not all(body[k] for k in ("auth_algo", "cert_url", "transmission_id", "transmission_sig", "transmission_time")):
+            return False
+        try:
+            d = _http("POST", self._base() + "/v1/notifications/verify-webhook-signature",
+                      {"Authorization": "Bearer " + self._token(), "Content-Type": "application/json"}, json.dumps(body).encode())
+        except PaymentError:
+            return False
+        return d.get("verification_status") == "SUCCESS"
+
+    def parse_event(self, ev):
+        """-> (payment_id, order_id, action, event_id, montant, devise). action : capture | success | failed | refunded | None"""
+        res = ev.get("resource") or {}
+        t = ev.get("event_type") or ""
+        related = ((res.get("supplementary_data") or {}).get("related_ids") or {})
+        if t.startswith("CHECKOUT.ORDER"):
+            order_id = res.get("id")
+            unit = (res.get("purchase_units") or [{}])[0]
+            ref = unit.get("custom_id") or ""
+            amt = unit.get("amount") or {}
+        else:
+            order_id = related.get("order_id")
+            ref = res.get("custom_id") or ""
+            amt = res.get("amount") or {}
+        pid = int(ref) if str(ref).isdigit() else None
+        action = {"CHECKOUT.ORDER.APPROVED": "capture", "PAYMENT.CAPTURE.COMPLETED": "success", "PAYMENT.CAPTURE.DENIED": "failed",
+                  "PAYMENT.CAPTURE.REFUNDED": "refunded", "PAYMENT.CAPTURE.REVERSED": "refunded"}.get(t)
+        if action == "success" and res.get("status") != "COMPLETED":
+            action = None
+        return pid, order_id, action, ev.get("id"), amt.get("value"), amt.get("currency_code")
+
     def test_connection(self):
         self._token()
         return f"PayPal OK (environnement {'RÉEL' if not self.is_test() else 'sandbox'})"

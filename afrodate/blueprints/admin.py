@@ -812,7 +812,7 @@ KNOWN = [
     ("stripe.enabled", "Stripe actif (1/0)"), ("stripe.secret_key", "Stripe : clé secrète sk_test_… / sk_live_… (secret)"),
     ("stripe.webhook_secret", "Stripe : secret webhook whsec_… (secret)"),
     ("paypal.enabled", "PayPal actif (1/0)"), ("paypal.env", "PayPal : environnement (sandbox ou live)"), ("paypal.client_id", "PayPal : Client ID"),
-    ("paypal.client_secret", "PayPal : Client Secret (secret)"), ("payments.card_currency", "Devise Stripe/PayPal (USD, EUR, GBP, CAD)"),
+    ("paypal.client_secret", "PayPal : Client Secret (secret)"), ("paypal.webhook_id", "PayPal : ID du webhook (WEBHOOK ID, pour les capture/remboursements automatiques)"), ("payments.card_currency", "Devise Stripe/PayPal (USD, EUR, GBP, CAD)"),
     ("smtp.host", "E-mail (SMTP) : serveur (Gmail : smtp.gmail.com)"), ("smtp.port", "E-mail (SMTP) : port (587)"), ("smtp.user", "E-mail (SMTP) : identifiant (adresse Gmail)"),
     ("smtp.password", "E-mail (SMTP) : mot de passe d'application (secret)"), ("smtp.from", "E-mail : expéditeur (ex. AfroDate <ton@gmail.com>)"),
     ("google.client_id", "Google Login : ID client"), ("google.client_secret", "Google Login : code secret (secret)"),
