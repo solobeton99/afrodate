@@ -63,7 +63,7 @@ def blog():
         page = max(1, int(request.args.get("page", 1)))
     except ValueError:
         page = 1
-    allrows = _dedup_slug(q("SELECT * FROM blog_posts WHERE published=1 AND lang IN (?, 'fr') ORDER BY created_at DESC, id DESC", (g.lang,)), g.lang)
+    allrows = _dedup_slug(q("SELECT * FROM blog_posts WHERE published=1 ORDER BY created_at DESC, id DESC"), g.lang)
     total = len(allrows)
     pages = max(1, -(-total // BLOG_PER_PAGE))
     page = min(page, pages)
@@ -86,7 +86,7 @@ def blog_post(slug):
             mid = i
             break
     import random
-    pool = _dedup_slug(q("SELECT slug,title,image,lang FROM blog_posts WHERE published=1 AND slug!=? AND lang IN (?, 'fr')", (slug, p["lang"])), p["lang"])
+    pool = _dedup_slug(q("SELECT slug,title,image,lang FROM blog_posts WHERE published=1 AND slug!=?", (slug,)), p["lang"])
     others = random.sample(pool, min(3, len(pool)))
     related = [dict(o, img=_blog_img(o)) for o in others]
     return render_template("blog_post.html", p=p, blocks=blocks, mid=mid if len(blocks) > 5 else -1, mins=mins, img=_blog_img(p), related=related)
