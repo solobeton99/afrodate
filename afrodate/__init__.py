@@ -208,6 +208,11 @@ def _hooks(app):
                     base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, qs_with=_qs_with, online=_online, boosted=_boosted, ustyle=_ustyle,
                     zodiac=_zodiac, flag_of=lambda c: __import__('afrodate.services.webstats', fromlist=['x']).flag(c), countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
 
+    @app.template_global("profile_preview")
+    def _profile_preview(u):
+        from .services import profile_share
+        return profile_share.profile_text(u)
+
     @app.template_filter("dt")
     def _dt(s):
         return (s or "")[:16].replace("T", " ")

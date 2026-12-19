@@ -136,3 +136,12 @@ def test_admin_users_pagination_and_message(app, make_user):
     with app.app_context():
         assert q1("SELECT 1 FROM messages WHERE sender_id=? AND recipient_id=? AND body='Bonjour test'", (aid, vid))
         assert q1("SELECT 1 FROM notifications WHERE user_id=? AND kind='message'", (vid,))
+
+
+def test_fb_preview_and_photos_main(app, make_user):
+    c, uid = make_user("fbp@x.io", "Fbp")
+    with app.app_context():
+        ex("UPDATE users SET main_photo='zz.jpg', fb_optin=NULL WHERE id=?", (uid,))
+    assert b"exactement" in c.get("/me").data and b"/media/p/zz.jpg" in c.get("/me").data
+    pg = c.get("/me/photos").data
+    assert b"photo de profil actuelle" in pg.lower() and b"/media/p/zz.jpg" in pg
