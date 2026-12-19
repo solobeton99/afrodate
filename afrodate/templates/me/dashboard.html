@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% from "partials/macros.html" import pcard, hidden with context %}{% from "partials/icons.html" import ic %}
 {% block title %}{{ _("Mon espace") }} — {{ site_name }}{% endblock %}
 {% block content %}<div class="dash">
+<a class="card js-install installbanner" href="/installer" style="display:flex;align-items:center;gap:12px;text-decoration:none;margin-bottom:12px"><span style="font-size:28px">📲</span><span class="grow"><b>{{ _("Installer l'appli AfroDate") }}</b><br><small class="muted">{{ _("Accès direct depuis votre écran d'accueil, comme une vraie appli.") }}</small></span><span class="btn sm">{{ _("Installer") }}</span></a>
 <section class="hero-d">
  <div class="hero-txt"><h1>{{ _("Bonjour") }} {{ me['display_name'].split(' (')[0] }} <span class="wave">👋</span></h1><p>{{ _("Prêt pour de nouvelles rencontres ?") }}</p><i class="underline"></i></div>
  <img class="hero-img" src="/static/img/hero-couple.jpg" alt="">

@@ -161,3 +161,10 @@ f.addEventListener("input",run);f.addEventListener("keydown",function(e){if(e.ke
 document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea|select/i.test((e.target.tagName||""))){e.preventDefault();f.focus()}});})();
 
 document.addEventListener("change",function(e){var i=e.target;if(i&&i.matches&&i.matches("input[data-autosubmit]")&&i.files&&i.files.length&&i.form)i.form.submit()});
+
+(function(){var ev=null,els=document.querySelectorAll(".js-install");if(!els.length)return;
+var done=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone;
+if(done){els.forEach(function(e){e.hidden=true});return}
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e});
+els.forEach(function(el){el.addEventListener("click",function(e){if(ev){e.preventDefault();ev.prompt();ev.userChoice.then(function(){ev=null})}})});
+window.addEventListener("appinstalled",function(){els.forEach(function(e){e.hidden=true})})})();

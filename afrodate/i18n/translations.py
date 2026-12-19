@@ -1297,3 +1297,13 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _GL.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _GL.items() if _k not in TR["pt-BR"]})
+
+_INS = {
+    "Installer l'appli AfroDate": ("Install the AfroDate app", "Instalar a app AfroDate", "Instalar la app AfroDate", "ثبّت تطبيق AfroDate", "Sakinisha programu ya AfroDate"),
+    "Accès direct depuis votre écran d'accueil, comme une vraie appli.": ("Quick access from your home screen, like a real app.", "Acesso direto do seu ecrã inicial, como uma app real.", "Acceso directo desde su pantalla de inicio, como una app real.", "وصول مباشر من الشاشة الرئيسية كأنه تطبيق حقيقي.", "Fikia moja kwa moja kutoka skrini ya nyumbani, kama programu halisi."),
+    "Installer": ("Install", "Instalar", "Instalar", "تثبيت", "Sakinisha"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _INS.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _INS.items() if _k not in TR["pt-BR"]})
