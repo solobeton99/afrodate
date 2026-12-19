@@ -54,7 +54,7 @@ def check_csrf():
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
     ep = request.endpoint or ""
-    if ep.startswith(("api.", "webhooks.")) or request.path in ("/mcp",) or request.path.startswith(("/api/v1/", "/webhooks/")):
+    if ep.startswith(("api.", "webhooks.")) or request.path in ("/mcp",) or request.path.startswith(("/api/v1/", "/webhooks/", "/unsubscribe/")):
         return
     tok = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
     if not tok or not hmac.compare_digest(tok, session.get("csrf", "")):

@@ -91,7 +91,7 @@ def onboarding():
             if not f.get("terms"):
                 flash(_("Vous devez accepter les conditions générales."), "error")
                 return render_template("me/onboarding.html"), 400
-            ex("UPDATE users SET birthdate=?, terms_at=?, gender=COALESCE(?,gender), seeking=COALESCE(?,seeking) WHERE id=?",
+            ex("UPDATE users SET newsletter=1, birthdate=?, terms_at=?, gender=COALESCE(?,gender), seeking=COALESCE(?,seeking) WHERE id=?",
                (f["birthdate"], now(), f.get("gender") or None, f.get("seeking") or None, u["id"]))
         photos_svc.submit(u["id"], request.files.get("photo"), main=True)
         from ..services import goals as goals_svc

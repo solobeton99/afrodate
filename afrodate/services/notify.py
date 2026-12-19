@@ -78,7 +78,7 @@ def smtp_cfg():
                 sender=setting("smtp.from", "") or c.get("SMTP_FROM", ""))
 
 
-def send_email(to, subject, body, shorten=True):
+def send_email(to, subject, body, shorten=True, headers=None):
     if shorten:
         body = _short(body)  # jamais pour les liens contenant un jeton privé (tickets)
     oid = ex("INSERT INTO outbox(channel,target,subject,body,created_at) VALUES('email',?,?,?,?)", (to, subject, body, now()))
@@ -89,6 +89,8 @@ def send_email(to, subject, body, shorten=True):
     try:
         m = EmailMessage()
         m["From"], m["To"], m["Subject"] = cfg["sender"] or cfg["user"], to, subject
+        for hk, hv in (headers or {}).items():
+            m[hk] = hv
         m.set_content(body)
         with smtplib.SMTP(host, cfg["port"], timeout=15) as s:
             s.starttls()

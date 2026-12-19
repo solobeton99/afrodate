@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}{{ _("Se désinscrire de la newsletter") }} — {{ site_name }}{% endblock %}
+{% block content %}<div class="narrow" style="padding:40px 16px"><div class="card" style="text-align:center">
+{% if done %}<h1>✅ {{ _("Vous êtes désinscrit(e)") }}</h1><p class="muted">{{ _("Vous ne recevrez plus nos actualités. Les messages liés à votre compte (sécurité, messages reçus) continuent d'être envoyés. Vous pouvez vous réabonner à tout moment dans vos paramètres.") }}</p>
+{% else %}<h1>{{ _("Se désinscrire de la newsletter") }}</h1><p class="muted">{{ _("Confirmez-vous ne plus vouloir recevoir les actualités d'AfroDate ?") }}</p>
+<form method="post"><button class="btn" type="submit">{{ _("Me désinscrire") }}</button></form>{% endif %}
+</div></div>{% endblock %}

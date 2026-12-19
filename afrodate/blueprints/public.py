@@ -17,6 +17,19 @@ def home():
     return render_template("home.html", members=members)
 
 
+@bp.route("/unsubscribe/<token>", methods=["GET", "POST"])
+def unsubscribe(token):
+    """Désinscription de la newsletter : le jeton signé fait office d'authentification (POST = un clic depuis le client mail)."""
+    from ..services import newsletter
+    uid = newsletter.unsub_uid(token)
+    if not uid or not q1("SELECT id FROM users WHERE id=?", (uid,)):
+        abort(404)
+    if request.method == "POST":
+        ex("UPDATE users SET newsletter=0 WHERE id=?", (uid,))
+        return render_template("unsubscribe.html", done=True, token=token)
+    return render_template("unsubscribe.html", done=False, token=token)
+
+
 @bp.route("/page/<slug>")
 def page(slug):
     p = q1("SELECT * FROM pages WHERE slug=? AND lang=?", (slug, g.lang)) or q1("SELECT * FROM pages WHERE slug=? AND lang='fr'", (slug,))

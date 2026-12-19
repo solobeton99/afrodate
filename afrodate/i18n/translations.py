@@ -1339,3 +1339,16 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _BL.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _BL.items() if _k not in TR["pt-BR"]})
+
+_NW = {
+    "En créant mon compte, j'accepte de recevoir de temps en temps les actualités d'AfroDate par e-mail. Je peux me désinscrire à tout moment en un clic.": ("By creating my account, I agree to receive AfroDate news by email from time to time. I can unsubscribe at any time in one click.", "Ao criar minha conta, aceito receber de vez em quando as novidades do AfroDate por e-mail. Posso cancelar a qualquer momento com um clique.", "Al crear mi cuenta, acepto recibir de vez en cuando las novedades de AfroDate por correo. Puedo darme de baja en cualquier momento con un clic.", "بإنشاء حسابي، أوافق على تلقي أخبار AfroDate عبر البريد من حين لآخر. يمكنني إلغاء الاشتراك في أي وقت بنقرة واحدة.", "Kwa kufungua akaunti, nakubali kupokea habari za AfroDate kwa barua pepe mara kwa mara. Naweza kujiondoa wakati wowote kwa kubofya mara moja."),
+    "Se désinscrire de la newsletter": ("Unsubscribe from the newsletter", "Cancelar a newsletter", "Darse de baja de la newsletter", "إلغاء الاشتراك في النشرة", "Jiondoe kwenye jarida"),
+    "Confirmez-vous ne plus vouloir recevoir les actualités d'AfroDate ?": ("Do you confirm you no longer want to receive AfroDate news?", "Confirma que não quer mais receber as novidades do AfroDate?", "¿Confirma que ya no desea recibir las novedades de AfroDate?", "هل تؤكد أنك لا تريد تلقي أخبار AfroDate بعد الآن؟", "Je, unathibitisha hutaki tena kupokea habari za AfroDate?"),
+    "Me désinscrire": ("Unsubscribe me", "Cancelar inscrição", "Darme de baja", "إلغاء اشتراكي", "Niondoe"),
+    "Vous êtes désinscrit(e)": ("You are unsubscribed", "Inscrição cancelada", "Te has dado de baja", "تم إلغاء اشتراكك", "Umejiondoa"),
+    "Vous ne recevrez plus nos actualités. Les messages liés à votre compte (sécurité, messages reçus) continuent d'être envoyés. Vous pouvez vous réabonner à tout moment dans vos paramètres.": ("You will no longer receive our news. Messages about your account (security, messages received) will still be sent. You can resubscribe at any time in your settings.", "Você não receberá mais nossas novidades. As mensagens da sua conta (segurança, mensagens recebidas) continuam a ser enviadas. Pode voltar a inscrever-se nas configurações.", "Ya no recibirás nuestras novedades. Los mensajes de tu cuenta (seguridad, mensajes recibidos) se seguirán enviando. Puedes volver a suscribirte en tus ajustes.", "لن تتلقى أخبارنا بعد الآن. ستستمر رسائل حسابك (الأمان، الرسائل الواردة). يمكنك إعادة الاشتراك من الإعدادات.", "Hutapokea tena habari zetu. Ujumbe wa akaunti yako (usalama, ujumbe uliopokelewa) utaendelea kutumwa. Unaweza kujiunga tena kwenye mipangilio."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _NW.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _NW.items() if _k not in TR["pt-BR"]})

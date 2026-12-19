@@ -1238,7 +1238,7 @@ def broadcast():
         if not subj or not body:
             flash("Objet et message requis.", "error")
             return redirect(url_for("admin.broadcast"))
-        sql, a = "SELECT id, email, email_verified FROM users WHERE status='active' AND newsletter=1", []
+        sql, a = "SELECT id, email, email_verified, lang FROM users WHERE status='active' AND newsletter=1 AND role='user' AND COALESCE(is_synthetic,0)=0", []
         if request.form.get("country"):
             sql += " AND country_res=?"
             a.append(request.form["country"])
@@ -1246,7 +1246,8 @@ def broadcast():
         for u in q(sql, a):
             ex("INSERT INTO notifications(user_id,kind,title,body,link,created_at) VALUES(?,?,?,?,?,?)", (u["id"], "announce", subj, body, "/notifications", now()))
             if request.form.get("email") and u["email"] and u["email_verified"]:
-                notify.send_email(u["email"], subj, body)
+                from ..services import newsletter as _nl
+                _nl.email_user(u, subj, body)
             n += 1
         audit(g.user["id"], "broadcast", f"{n} destinataires", subj)
         flash(f"Message diffusé à {n} membre(s) (ceux qui ont accepté les actualités).", "ok")

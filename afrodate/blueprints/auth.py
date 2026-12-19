@@ -122,6 +122,7 @@ def register():
                  (email, phone, generate_password_hash(f["password"]), name, f["birthdate"], f["gender"], f["seeking"], f.get("country") or None,
                   f.get("country") or None, (f.get("city") or "").strip()[:60] or None, marital, amin, amax, encrypt(wa) if wa else None,
                   now(), secrets.token_hex(4), fp, g.lang, now(), now()))
+        ex("UPDATE users SET newsletter=1 WHERE id=?", (uid,))  # accepté via les CGU (clause actualités), désinscription en un clic
         from ..services import photos as photos_svc
         photos_svc.submit(uid, request.files.get("photo"), main=True)
         _post_register(uid, email)

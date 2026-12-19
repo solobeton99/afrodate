@@ -427,3 +427,25 @@ def test_blog_post_ui_follows_article_language(app, make_user):
            ("en-art", "en", "English article", "Some text.\n\n" * 8, "x", "2026-12-01 10:00:00"))
     h = app.test_client().get("/blog/en-art").get_data(as_text=True)
     assert "Créer mon profil gratuit" not in h and "Créer" not in h.split('class="blogcta')[1][:600]
+
+
+def test_newsletter_unsubscribe_and_terms(app, make_user):
+    from afrodate.db import ex, q1, q
+    from afrodate.services import newsletter
+    _c, uid = make_user("nl1@x.org")
+    with app.app_context():
+        ex("UPDATE users SET newsletter=1, email_verified=1, lang='en' WHERE id=?", (uid,))
+        res = newsletter.send("Hello", "News body")
+        assert res["emails"] >= 1
+        row = q1("SELECT body FROM outbox WHERE target='nl1@x.org' ORDER BY id DESC LIMIT 1")
+        assert "/unsubscribe/" in row["body"] and "Unsubscribe in one click" in row["body"]
+        tok = newsletter.unsub_token(uid)
+    c = app.test_client()
+    assert "newsletter" in c.get(f"/unsubscribe/{tok}").get_data(as_text=True).lower()
+    r = c.post(f"/unsubscribe/{tok}")
+    assert r.status_code == 200
+    with app.app_context():
+        assert q1("SELECT newsletter FROM users WHERE id=?", (uid,))["newsletter"] == 0
+    assert c.get("/unsubscribe/bad-token").status_code == 404
+    assert "Actualités et offres" in c.get("/page/terms").get_data(as_text=True)
+    assert "par e-mail. Je peux me désinscrire" in c.get("/register").get_data(as_text=True)
