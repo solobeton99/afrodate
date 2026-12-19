@@ -1257,3 +1257,17 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _PHO.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _PHO.items() if _k not in TR["pt-BR"]})
+
+_FBP = {
+    "Voici exactement ce qui sera publié :": ("Here is exactly what will be published:", "Isto é exatamente o que será publicado:", "Esto es exactamente lo que se publicará:", "هذا بالضبط ما سيتم نشره:", "Hiki ndicho kitakachochapishwa hasa:"),
+    "sur AfroDate": ("on AfroDate", "no AfroDate", "en AfroDate", "على AfroDate", "kwenye AfroDate"),
+    "Avec votre lien personnel de profil": ("With your personal profile link", "Com o seu link pessoal de perfil", "Con su enlace personal de perfil", "مع رابط ملفك الشخصي", "Pamoja na kiungo chako cha wasifu"),
+    "Aucun numéro ni e-mail n'est publié.": ("No phone number or email is published.", "Nenhum número ou e-mail é publicado.", "No se publica ningún número ni correo.", "لا يُنشر أي رقم هاتف أو بريد إلكتروني.", "Hakuna namba wala barua pepe inayochapishwa."),
+    "Aucune photo de profil approuvée pour l'instant : ajoutez-en une dans « Mes photos ». Le lien public sera actif, la publication attendra votre photo.": ("No approved profile photo yet: add one in “My photos”. Your public link will be active; publishing will wait for your photo.", "Ainda sem foto de perfil aprovada: adicione uma em “Minhas fotos”. O link público ficará ativo; a publicação aguardará a sua foto.", "Aún no hay foto de perfil aprobada: añada una en «Mis fotos». El enlace público estará activo; la publicación esperará su foto.", "لا توجد صورة ملف معتمدة بعد: أضف واحدة في «صوري». سيكون الرابط العام فعالاً وسينتظر النشر صورتك.", "Bado hakuna picha ya wasifu iliyoidhinishwa: ongeza moja kwenye «Picha zangu». Kiungo cha umma kitakuwa hai; uchapishaji utasubiri picha yako."),
+    "Votre photo de profil actuelle": ("Your current profile photo", "Sua foto de perfil atual", "Su foto de perfil actual", "صورة ملفك الحالية", "Picha yako ya wasifu ya sasa"),
+    "C'est celle que tout le monde voit en premier.": ("This is the one everyone sees first.", "É a que todos veem primeiro.", "Es la que todos ven primero.", "هي الأولى التي يراها الجميع.", "Hii ndiyo ambayo kila mtu huiona kwanza."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _FBP.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _FBP.items() if _k not in TR["pt-BR"]})
