@@ -17,9 +17,14 @@ wh = Blueprint("webhooks", __name__)
 # --------------------------------------------------------------- authentification
 def _key():
     h = request.headers.get("Authorization", "")
-    if not h.startswith("Bearer "):
+    if h.startswith("Bearer "):
+        raw = h[7:].strip()
+    elif request.path == "/mcp" and request.args.get("key"):
+        # ChatGPT et d'autres clients MCP n'envoient pas d'en-tête : clé dans l'URL (/mcp?key=...)
+        raw = request.args.get("key", "").strip()
+    else:
         return None
-    k = q1("SELECT * FROM api_keys WHERE key_hash=? AND active=1", (sha(h[7:].strip()),))
+    k = q1("SELECT * FROM api_keys WHERE key_hash=? AND active=1", (sha(raw),))
     if k:
         ex("UPDATE api_keys SET last_used=? WHERE id=?", (now(), k["id"]))
     return k

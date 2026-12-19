@@ -253,3 +253,15 @@ def test_mcp_photo_tools_and_paging(app, make_user):
         for n in ("photo_limits", "set_photo_limits", "user_photos"):
             assert n in api.TOOLS
         assert api.TOOLS["set_photo_limits"][4] is True
+
+
+def test_mcp_key_in_url_for_chatgpt(app, client):
+    with app.app_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+    k = _key(app, "read")
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    assert client.post("/mcp?key=" + k, json=body).status_code == 200
+    assert client.post("/mcp?key=nope", json=body).status_code == 401
+    # la clé dans l'URL ne marche que pour /mcp, pas pour l'API REST
+    assert client.get("/api/v1/stats?key=" + k).status_code == 401
