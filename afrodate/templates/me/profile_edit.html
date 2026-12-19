@@ -14,7 +14,8 @@
 <div class="row"><div class="grow"><label>{{ _("Profession") }}</label><input name="profession" value="{{ me['profession'] or '' }}"></div><div class="grow"><label>{{ _("Religion") }}</label><input name="religion" value="{{ me['religion'] or '' }}"></div></div>
 <div class="row"><div class="grow"><label>{{ _("Études") }}</label><select name="education"><option value="">—</option>{% for k, v in edu %}<option value="{{ k }}" {{ 'selected' if me['education']==k }}>{{ _(v) }}</option>{% endfor %}</select></div>
 <div class="grow"><label>{{ _("Situation") }}</label><select name="marital"><option value="">—</option>{% for k, v in marital %}<option value="{{ k }}" {{ 'selected' if me['marital']==k }}>{{ _(v) }}</option>{% endfor %}</select></div>
-<div class="grow"><label>{{ _("Je cherche") }}</label><select name="goal"><option value="">—</option>{% for k, v in goals %}<option value="{{ k }}" {{ 'selected' if me['goal']==k }}>{{ _(v) }}</option>{% endfor %}</select></div></div>
+</div>
+<label>{{ _("Je cherche") }} <small class="muted">({{ _("jusqu'à 4 choix") }})</small></label><div class="row goalchk">{% set mine = goal_keys(me) %}{% for k, v, e in goal_list() %}<label class="chk"><input type="checkbox" name="goals" value="{{ k }}" {{ 'checked' if k in mine }}> {{ e }} {{ _(v) }}</label>{% endfor %}</div>
 <label>{{ _("Langues parlées") }}</label><div class="row">{% set mine = (me['languages'] or '').split(',') %}{% for l in spoken %}<label class="chk" style="margin:0"><input type="checkbox" name="languages" value="{{ l }}" {{ 'checked' if l in mine }}> {{ l }}</label>{% endfor %}</div>
 <label>{{ _("Centres d'intérêt") }}</label><input name="interests" value="{{ me['interests'] or '' }}" maxlength="300">
 <label>{{ _("À propos de moi") }}</label><textarea name="bio" maxlength="800">{{ me['bio'] or '' }}</textarea>

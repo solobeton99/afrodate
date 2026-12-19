@@ -208,6 +208,21 @@ def _hooks(app):
                     base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, qs_with=_qs_with, online=_online, boosted=_boosted, ustyle=_ustyle,
                     zodiac=_zodiac, flag_of=lambda c: __import__('afrodate.services.webstats', fromlist=['x']).flag(c), countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
 
+    @app.template_global("goals_of")
+    def _goals_of(u):
+        from .services import goals as goals_svc
+        return goals_svc.of(u)
+
+    @app.template_global("goal_list")
+    def _goal_list():
+        from .services.goals import GOALS
+        return GOALS
+
+    @app.template_global("goal_keys")
+    def _goal_keys(u):
+        from .services import goals as goals_svc
+        return goals_svc.keys_of(u)
+
     @app.template_global("profile_preview")
     def _profile_preview(u):
         from .services import profile_share

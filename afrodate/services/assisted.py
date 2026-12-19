@@ -51,6 +51,9 @@ def create_member(admin_id, f, photo=None):
               (f.get("city") or "").strip()[:60] or None, marital, (f.get("profession") or "").strip()[:80] or None,
               (f.get("bio") or "").strip()[:800] or None, f.get("goal") or None, (f.get("interests") or "").strip()[:300] or None,
               encrypt(wa) if wa else None, now(), secrets.token_hex(4), (f.get("lang") or "fr")[:5], now(), now(), 1 if phone else 0))
+    from . import goals as goals_svc
+    gl = f.getlist("goals") if hasattr(f, "getlist") else (f.get("goals") or f.get("goal"))
+    goals_svc.save(uid, gl)
     if photo is not None:
         from . import photos as photos_svc
         try:

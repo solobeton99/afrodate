@@ -6,6 +6,7 @@
  <div class="info">
   <div class="name">{% if online(u) %}<span class="dot" title="en ligne"></span>{% endif %}{{ u['display_name'] }}{% if age_of(u['birthdate']) %}, {{ age_of(u['birthdate']) }}{% endif %}{% if u['photo_verified'] or u['identity_verified'] %} <span class="ver" title="vérifié">✔</span>{% endif %}{% if boosted(u) %} <span title="boost">🚀</span>{% endif %}</div>
   <div class="small muted">{{ u['city'] or '' }}{% if u['city'] and u['country_res'] %}, {% endif %}{{ country_name(u['country_res']) }}</div>
+  {% set gl = goals_of(u) %}{% if gl %}<div class="small">{% for e, l in gl[:2] %}<span class="tag">{{ e }} {{ _(l) }}</span> {% endfor %}</div>{% endif %}
   {% if score is not none %}<div class="small"><span class="score">{{ score }}%</span> {{ _("compatible") }}</div>{% endif %}
   <div class="row mt" style="gap:6px">
    <form method="post" action="/like/{{ u['id'] }}" data-ajax data-done="{{ '♥' }}">{{ hidden() }}{% if liked %}<input type="hidden" name="undo" value="1">{% endif %}<button class="btn sm {{ '' if liked else 'alt' }}" type="submit">{{ '♥ ' ~ _('Aimé') if liked else '♡ ' ~ _('Liker') }}</button></form>

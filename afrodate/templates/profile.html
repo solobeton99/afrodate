@@ -7,6 +7,7 @@
  <div>
   <h1>{% if online %}<span class="dot"></span>{% endif %}{{ u['display_name'] }}{% if age %}, {{ age }}{% endif %}</h1>
   <p class="muted">{{ u['city'] or '' }}{% if u['city'] and u['country_res'] %}, {% endif %}{{ country_name(u['country_res']) }}{% if u['diaspora'] %} · {{ _("Diaspora") }}{% endif %}</p>
+  {% set gl = goals_of(u) %}{% if gl %}<p>{% for e, l in gl %}<span class="pill">{{ e }} {{ _(l) }}</span> {% endfor %}</p>{% endif %}
   <div>{% for b in badges %}<span class="bdg" title="{{ b['descr'] }}">{{ b['icon'] }} {{ b['name'] }}</span>{% endfor %}
    {% if u['phone_verified'] %}<span class="bdg">📱 {{ _("Téléphone vérifié") }}</span>{% endif %}{% if u['photo_verified'] %}<span class="bdg">✔ {{ _("Photo vérifiée") }}</span>{% endif %}{% if u['identity_verified'] %}<span class="bdg">🪪 {{ _("Identité vérifiée") }}</span>{% endif %}</div>
   {% if u['id'] != me['id'] %}<p class="mt"><span class="score" style="font-size:1.4rem">{{ score }}%</span> {{ _("de compatibilité") }}</p>{% if cb %}<details class="cbk"><summary>{{ _("Détail de la compatibilité") }}</summary>{% for k, l in [("intent","Intentions amoureuses"),("values","Valeurs personnelles"),("interests","Centres d'intérêt"),("life","Style de vie"),("prefs","Préférences mutuelles")] %}{% if cb.parts[k] is not none %}<div class="cbrow"><span>{{ _(l) }}</span><b>{{ cb.parts[k] }} %</b></div>{% endif %}{% endfor %}<p class="muted small">{{ _("Estimation basée sur les réponses des deux profils, pas une garantie.") }}</p></details>{% endif %}

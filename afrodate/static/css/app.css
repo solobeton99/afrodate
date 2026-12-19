@@ -363,3 +363,4 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 
 .adminfind{display:flex;align-items:center;gap:10px;margin:2px 0 10px}.adminfind input{flex:1;max-width:520px;height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px;font:inherit;background:#fff}
 .tabs a.nomatch{display:none}.tabs a.hit{outline:2px solid #f81b6b}
+.goalchk{gap:6px 14px;flex-wrap:wrap}.goalchk .chk{white-space:nowrap}

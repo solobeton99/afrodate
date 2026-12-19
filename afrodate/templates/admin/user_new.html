@@ -14,6 +14,7 @@
 <div class="row"><div class="grow"><label>E-mail</label><input type="email" name="email" value="{{ f.get('email','') }}"></div><div class="grow"><label>Téléphone (+237…)</label><input name="phone" value="{{ f.get('phone','') }}"></div></div>
 <p class="small muted">Au moins un des deux est requis.</p>
 <div class="row"><div class="grow"><label>Ville</label><input name="city" maxlength="60" value="{{ f.get('city','') }}"></div><div class="grow"><label>Pays</label><select name="country"><option value="">—</option>{% for c in countries() %}<option value="{{ c['code'] }}" {{ 'selected' if f.get('country')==c['code'] }}>{{ c['name'] }}</option>{% endfor %}</select></div></div>
+<label>Je cherche (jusqu'à 4)</label><div class="row goalchk">{% for k, v, e in goal_list() %}<label class="chk"><input type="checkbox" name="goals" value="{{ k }}" {{ 'checked' if k in f.getlist('goals') }}> {{ e }} {{ v }}</label>{% endfor %}</div>
 <label>Profession</label><input name="profession" maxlength="80" value="{{ f.get('profession','') }}">
 <label>Présentation</label><textarea name="bio" maxlength="800">{{ f.get('bio','') }}</textarea>
 <label>Photo de profil</label><input type="file" name="photo" accept="image/*">

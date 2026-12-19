@@ -229,7 +229,7 @@ def user_new():
     if not (has_perm(g.user, "moderation") or has_perm(g.user, "support")):
         abort(403)
     from ..services import assisted
-    f = request.form if request.method == "POST" else {}
+    f = request.form
     done = None
     if request.method == "POST":
         try:
@@ -238,7 +238,7 @@ def user_new():
             flash(str(e), "error")
             return render_template("admin/user_new.html", f=f, done=None), 400
         flash("Profil créé.", "ok")
-    return render_template("admin/user_new.html", f={} if done else f, done=done)
+    return render_template("admin/user_new.html", f=(f.__class__() if done else f), done=done)
 
 
 @bp.route("/users/<int:uid>/message", methods=["GET", "POST"])

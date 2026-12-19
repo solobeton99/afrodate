@@ -316,3 +316,21 @@ def test_mcp_public_link(app, make_user):
     kw = _key(app, "admin:write")
     r2 = rpc(c, kw, "tools/call", {"name": "set_profile_public", "arguments": {"user_id": uid, "confirm": True}}).get_json()
     assert "'public': True" in str(r2) or '"public": true' in str(r2).lower()
+
+
+def test_multiple_goals_save_show_and_filter(app, make_user):
+    from afrodate.db import q1, ex
+    from afrodate.services import goals as gs
+    a, aid = make_user("gl1@x.io", "Gl1")
+    b, bid = make_user("gl2@x.io", "Gl2")
+    with app.app_context():
+        gs.save(bid, ["marriage", "friendship", "bogus", "partner"])
+        u = q1("SELECT * FROM users WHERE id=?", (bid,))
+        assert gs.keys_of(u) == ["marriage", "friendship", "partner"] and u["goal"] == "marriage"
+        ex("UPDATE users SET main_photo='x.jpg', gender='woman', seeking='both', birthdate='1995-01-01', country_res='CM', public_profile=1 WHERE id=?", (bid,))
+        ex("UPDATE users SET gender='man', seeking='both', birthdate='1990-01-01' WHERE id=?", (aid,))
+    r = a.get("/discover?goal=partner")
+    assert r.status_code == 200 and b"Gl2" in r.data and "Partenaire de vie".encode() in r.data
+    assert b"Gl2" not in a.get("/discover?goal=travel").data
+    assert b"Gl2" in a.get("/discover?who=gl2").data
+    assert b"Gl2" not in a.get("/discover?who=zzz").data

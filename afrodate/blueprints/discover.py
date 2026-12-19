@@ -59,7 +59,9 @@ def search_users(viewer, a, page=1):
     if a.get("interest"):
         add("LOWER(u.interests) LIKE ?", f"%{a['interest'].lower()}%")
     if a.get("goal"):
-        add("u.goal=?", a["goal"])
+        add("(u.goals LIKE ? OR u.goal=?)", f"%,{a['goal']},%", a["goal"])
+    if a.get("who"):
+        add("LOWER(u.display_name) LIKE ?", f"%{a['who'].lower()[:40]}%")
     if a.get("near") == "1":  # proximité approximative : même ville, sinon même pays (aucune géolocalisation précise)
         if viewer["city"]:
             add("LOWER(u.city)=LOWER(?)", viewer["city"])

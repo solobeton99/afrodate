@@ -214,7 +214,7 @@ MIGRATIONS = [("photos", "risk", "INTEGER DEFAULT 0"), ("users", "digest_at", "T
               ("events", "lang", "TEXT"), ("speed_sessions", "lang", "TEXT"),
               ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER"), ("users", "extra", "LONGTEXT"), ("photos", "is_main", "INTEGER DEFAULT 0"), ("photos", "reason", "TEXT"), ("photos", "decided_at", "TEXT"),
               ("users", "is_synthetic", "INTEGER DEFAULT 0"), ("users", "sim_campaign", "INTEGER"),
-              ("announcements", "image", "TEXT"), ("announcements", "kind", "TEXT"), ("users", "fb_optin", "INTEGER"), ("short_links", "ext", "TEXT"), ("payments", "country", "TEXT")]
+              ("announcements", "image", "TEXT"), ("announcements", "kind", "TEXT"), ("users", "fb_optin", "INTEGER"), ("users", "goals", "TEXT"), ("short_links", "ext", "TEXT"), ("payments", "country", "TEXT")]
 
 
 def _decl(d):

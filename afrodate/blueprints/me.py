@@ -17,7 +17,8 @@ from ..services.core import COMMUNITY_LABEL, age_of, compat_breakdown, compatibi
 
 bp = Blueprint("me", __name__)
 
-GOALS = [("friendship", "Amitié"), ("dating", "Rencontres"), ("serious", "Relation sérieuse"), ("marriage", "Mariage")]
+from ..services.goals import GOALS as _G
+GOALS = [(k, l) for k, l, _e in _G]
 MARITAL = [("single", "Célibataire"), ("married", "Marié(e)"), ("divorced", "Divorcé(e)"), ("widowed", "Veuf(ve)"), ("separated", "Séparé(e)"), ("other", "Autre")]
 EDU = [("secondary", "Secondaire"), ("bachelor", "Licence / Bac+3"), ("master", "Master / Bac+5"), ("doctorate", "Doctorat"), ("vocational", "Formation professionnelle")]
 LANGS_SPOKEN = "Français,Anglais,Portugais,Espagnol,Arabe,Swahili,Lingala,Wolof,Bambara,Yoruba,Igbo,Hausa,Zoulou,Pidgin,Ewondo,Douala,Bassa"
@@ -93,8 +94,11 @@ def onboarding():
             ex("UPDATE users SET birthdate=?, terms_at=?, gender=COALESCE(?,gender), seeking=COALESCE(?,seeking) WHERE id=?",
                (f["birthdate"], now(), f.get("gender") or None, f.get("seeking") or None, u["id"]))
         photos_svc.submit(u["id"], request.files.get("photo"), main=True)
-        ex("UPDATE users SET goal=COALESCE(NULLIF(?,''),goal), bio=COALESCE(NULLIF(?,''),bio), interests=COALESCE(NULLIF(?,''),interests), country_res=COALESCE(NULLIF(?,''),country_res), city=COALESCE(NULLIF(?,''),city) WHERE id=?",
-           (f.get("goal"), (f.get("bio") or "")[:600], (f.get("interests") or "")[:300], f.get("country"), (f.get("city") or "")[:60], u["id"]))
+        from ..services import goals as goals_svc
+        if f.getlist("goals"):
+            goals_svc.save(u["id"], f.getlist("goals"))
+        ex("UPDATE users SET bio=COALESCE(NULLIF(?,''),bio), interests=COALESCE(NULLIF(?,''),interests), country_res=COALESCE(NULLIF(?,''),country_res), city=COALESCE(NULLIF(?,''),city) WHERE id=?",
+           ((f.get("bio") or "")[:600], (f.get("interests") or "")[:300], f.get("country"), (f.get("city") or "")[:60], u["id"]))
         refresh_badges(u["id"])
         return redirect(url_for("me.dashboard"))
     return render_template("me/onboarding.html")
@@ -147,13 +151,15 @@ def profile_edit():
         height = int(h) if (h or "").isdigit() and 120 <= int(h) <= 230 else None
         langs = ",".join(f.getlist("languages"))
         ex("""UPDATE users SET display_name=?, gender=?, seeking=?, country_origin=?, country_res=?, city=?, profession=?, education=?, marital=?, languages=?,
-              religion=?, height=?, interests=?, bio=?, goal=?, diaspora=?, video_url=?, community=?, distance_ok=?, travel_country=? WHERE id=?""",
+              religion=?, height=?, interests=?, bio=?, diaspora=?, video_url=?, community=?, distance_ok=?, travel_country=? WHERE id=?""",
            ((f.get("display_name") or u["display_name"]).strip()[:40], f.get("gender") or u["gender"], f.get("seeking") or u["seeking"],
             f.get("country_origin"), f.get("country_res"), (f.get("city") or "").strip()[:60], (f.get("profession") or "")[:80], f.get("education"),
-            f.get("marital"), langs, (f.get("religion") or "")[:40], height, (f.get("interests") or "")[:300], (f.get("bio") or "")[:800], f.get("goal"),
+            f.get("marital"), langs, (f.get("religion") or "")[:40], height, (f.get("interests") or "")[:300], (f.get("bio") or "")[:800],
             1 if f.get("diaspora") else 0, (f.get("video_url") or "")[:200] if (f.get("video_url") or "").startswith("https://") else None,
             f.get("community") if f.get("community") in COMMUNITY_LABEL else None, 1 if f.get("distance_ok") else 0,
             (f.get("travel_country") or None) if q1("SELECT 1 FROM countries WHERE code=?", (f.get("travel_country"),)) else None, u["id"]))
+        from ..services import goals as goals_svc
+        goals_svc.save(u["id"], f.getlist("goals"))
         sent = [photos_svc.submit(u["id"], request.files.get("photo"), main=True)]
         sent += [photos_svc.submit(u["id"], fl) for fl in request.files.getlist("gallery")[:6]]
         sent += [photos_svc.submit(u["id"], fl, private=True) for fl in request.files.getlist("private_album")[:10]]

@@ -1282,3 +1282,18 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _CAP.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _CAP.items() if _k not in TR["pt-BR"]})
+
+_GL = {
+    "Partenaire de vie": ("Life partner", "Parceiro(a) de vida", "Pareja de vida", "شريك حياة", "Mwenzi wa maisha"),
+    "Ami(e) de voyage": ("Travel buddy", "Companheiro(a) de viagem", "Compañero/a de viaje", "رفيق سفر", "Mwenzi wa safari"),
+    "Échange de langues": ("Language exchange", "Intercâmbio de idiomas", "Intercambio de idiomas", "تبادل اللغات", "Kubadilishana lugha"),
+    "Réseau professionnel": ("Professional network", "Rede profissional", "Red profesional", "شبكة مهنية", "Mtandao wa kitaaluma"),
+    "Communauté": ("Community", "Comunidade", "Comunidad", "مجتمع", "Jamii"),
+    "Discussion": ("Chat", "Conversa", "Conversación", "دردشة", "Mazungumzo"),
+    "jusqu'à 4 choix": ("up to 4 choices", "até 4 opções", "hasta 4 opciones", "حتى 4 خيارات", "hadi chaguo 4"),
+    "🔍 Rechercher un membre par prénom": ("🔍 Search a member by first name", "🔍 Procurar um membro pelo nome", "🔍 Buscar un miembro por nombre", "🔍 ابحث عن عضو بالاسم", "🔍 Tafuta mwanachama kwa jina"),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _GL.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _GL.items() if _k not in TR["pt-BR"]})
