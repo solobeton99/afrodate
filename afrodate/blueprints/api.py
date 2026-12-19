@@ -929,3 +929,57 @@ def stripe_webhook():
         return jsonify(ok=True, mismatch=True)
     payments.settle(p["id"], status, provider_ref=ev.get("data", {}).get("object", {}).get("id"), raw=raw.decode()[:4000])
     return jsonify(ok=True)
+
+
+@wh.route("/webhooks/paypal", methods=["POST"])
+def paypal_webhook():
+    """Webhook PayPal : capture automatique après approbation, crédit à la capture, reprise en cas de remboursement/litige.
+    Tout est idempotent (settle) : le retour client et le webhook peuvent arriver dans n'importe quel ordre."""
+    raw = request.get_data()
+    prov = payments.PROVIDERS["paypal"]
+    try:
+        ev = json.loads(raw.decode() or "{}")
+    except ValueError:
+        return jsonify(error="json"), 400
+    valid = prov.verify_webhook(raw, request.headers, ev)
+    pid, order_id, action, evid, amount, cur = prov.parse_event(ev)
+    ex("INSERT OR IGNORE INTO webhook_events(provider,event_id,valid,body,created_at) VALUES('paypal',?,?,?,?)", (evid or secrets.token_hex(4), 1 if valid else 0, raw.decode()[:4000], now()))
+    if not valid:
+        return jsonify(error="signature"), 401
+    p = q1("SELECT * FROM payments WHERE id=? AND provider='paypal'", (pid,)) if pid else None
+    if not p and order_id:
+        p = q1("SELECT * FROM payments WHERE provider='paypal' AND provider_ref=?", (order_id,))
+    if not p or not action:
+        return jsonify(ok=True, ignored=True)
+    if action == "capture":
+        if p["status"] != "pending":
+            return jsonify(ok=True, already=True)
+        try:
+            st, data = prov.capture(p)
+        except payments.PaymentError as e:
+            if "already" in str(e).lower():  # le retour client a capturé en premier : l'événement COMPLETED créditera
+                return jsonify(ok=True, already=True)
+            return jsonify(ok=False, error="capture"), 500  # PayPal réessaiera
+        if st in ("success", "failed"):
+            payments.settle(p["id"], st, raw=json.dumps(data)[:4000])
+        return jsonify(ok=True)
+    if action == "success":
+        try:
+            ok = abs(float(amount) - float(p["amount_local"])) < 0.01 and (not cur or cur == p["currency"])
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:  # montant/devise incohérents : jamais de crédit
+            if p["status"] == "pending":
+                payments.settle(p["id"], "failed", raw=raw.decode()[:4000])
+            audit(None, "payment.mismatch", p["id"], f"paypal {amount} {cur}")
+            return jsonify(ok=True, mismatch=True)
+        payments.settle(p["id"], "success", raw=raw.decode()[:4000])
+        return jsonify(ok=True)
+    if action == "failed":
+        if p["status"] == "pending":
+            payments.settle(p["id"], "failed", raw=raw.decode()[:4000])
+        return jsonify(ok=True)
+    if action == "refunded" and p["status"] == "success":
+        payments.refund(p["id"], None)  # reprend les AfroCoins et bloque l'AfroCash (anti-fraude)
+        audit(None, "payment.paypal_refund", p["id"], ev.get("event_type", ""))
+    return jsonify(ok=True)
