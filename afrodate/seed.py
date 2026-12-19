@@ -161,8 +161,11 @@ def seed_reference():
         ex("INSERT OR IGNORE INTO seo_pages(slug,kind,title,meta_descr,intro) VALUES(?,?,?,?,?)", (slug, "diaspora" if slug in ("diaspora", "londres", "paris", "bruxelles") else "country", title, meta, intro))
     for slug, (title, body) in PAGES.items():
         ex("INSERT OR IGNORE INTO pages(slug,lang,title,body) VALUES(?,?,?,?)", (slug, "fr", title, body))
-    ex("UPDATE pages SET body = body || ? WHERE slug='terms' AND lang='fr' AND body NOT LIKE '%Actualités et offres%'",
-       ("\n6. Actualités et offres : en créant un compte, vous acceptez de recevoir de temps en temps, par e-mail et dans l'application, les actualités, conseils et offres d'AfroDate. Chaque message contient un lien pour vous désinscrire en un clic, et vous pouvez aussi le faire dans vos paramètres. Les messages liés à votre compte (sécurité, messages reçus) restent envoyés.",))
+    _t = q1("SELECT body FROM pages WHERE slug='terms' AND lang='fr'")
+    if _t is not None and "Actualités et offres" not in (_t["body"] or ""):
+        _full = PAGES["terms"][1]  # texte complet (déjà avec la clause 6) ; restaure aussi un corps abîmé
+        _old = _t["body"] or ""
+        ex("UPDATE pages SET body=? WHERE slug='terms' AND lang='fr'", (_full if len(_old) < 100 else _old + "\n" + _full[_full.index("6. Actualités"):],))
     for g in q_countries():
         ex("INSERT INTO groups(name,kind,country) SELECT ?, 'country', ? WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='country' AND country=?)", (f"Célibataires — {g[1]}", g[0], g[0]))
     ex("INSERT INTO groups(name,kind) SELECT 'Diaspora africaine','diaspora' WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='diaspora')")
