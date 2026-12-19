@@ -5,6 +5,10 @@
 <label class="row" style="gap:8px"><input type="checkbox" name="enabled" value="1" style="width:auto" {{ 'checked' if st.enabled }}> <b>Règles actives</b> <span class="small muted">(décocher = tout désactivé, option d'urgence / tests)</span></label>
 <div class="tablewrap mt"><table><tr><th>Limite par jour</th>{% for t in tiers_ %}<th>{{ labels[t] }}</th>{% endfor %}<th>Vérifié</th></tr>
 {% for k, lab, a, b in limits %}<tr><td>{{ lab }}</td>{% for t in tiers_ %}<td><input type="number" min="0" name="{{ k }}.{{ t }}" value="{{ st.limits[k ~ '.' ~ t] }}" style="width:90px"></td>{% endfor %}<td>illimité</td></tr>{% endfor %}</table></div>
+<h3 class="mt">📷 Nombre de photos par membre</h3><p class="small muted">Par catégorie (publiques / privées). 0 = illimité. L'équipe n'est jamais limitée.</p>
+<div class="tablewrap"><table><tr><th></th><th>Photos publiques</th><th>Photos privées</th></tr>
+<tr><td>Membre gratuit</td><td><input type="number" min="0" name="photos.max_public" value="{{ ph['photos.max_public'] }}" style="width:90px"></td><td><input type="number" min="0" name="photos.max_private" value="{{ ph['photos.max_private'] }}" style="width:90px"></td></tr>
+<tr><td>Membre VIP</td><td><input type="number" min="0" name="photos.max_public_vip" value="{{ ph['photos.max_public_vip'] }}" style="width:90px"></td><td><input type="number" min="0" name="photos.max_private_vip" value="{{ ph['photos.max_private_vip'] }}" style="width:90px"></td></tr></table></div>
 <button class="btn mt">Enregistrer</button></form>
 <h3 class="mt">Règles fixes</h3><ul class="small"><li><b>Sans photo :</b> profil invisible dans Découvrir pour les autres, visiteurs masqués, filtres avancés et compatibilité astrale bloqués.</li>
 <li><b>Photo non vérifiée :</b> pas de photos/vocaux/vidéos en chat, pas d'événements, speed dating, salons ni lives, classement un peu plus bas.</li><li><b>Vérifié :</b> aucune limite.</li></ul>{% endblock %}

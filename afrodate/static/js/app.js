@@ -159,3 +159,5 @@ function run(){var v=norm(f.value.trim()),c=0,first=null;document.querySelectorA
 n.textContent=v?(c+" résultat"+(c>1?"s":"")):"";return first}
 f.addEventListener("input",run);f.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var a=run();if(a)location.href=a.getAttribute("href")}});
 document.addEventListener("keydown",function(e){if(e.key==="/"&&!/input|textarea|select/i.test((e.target.tagName||""))){e.preventDefault();f.focus()}});})();
+
+document.addEventListener("change",function(e){var i=e.target;if(i&&i.matches&&i.matches("input[data-autosubmit]")&&i.files&&i.files.length&&i.form)i.form.submit()});

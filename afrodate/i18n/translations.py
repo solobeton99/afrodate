@@ -1271,3 +1271,14 @@ for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
     for _k, _v in _FBP.items():
         TR[_l].setdefault(_k, _v[_i])
 TR["pt-BR"].update({_k: _v[1] for _k, _v in _FBP.items() if _k not in TR["pt-BR"]})
+
+_CAP = {
+    "Prendre une photo": ("Take a photo", "Tirar uma foto", "Hacer una foto", "التقاط صورة", "Piga picha"),
+    "photos dans cette catégorie": ("photos in this category", "fotos nesta categoria", "fotos en esta categoría", "صور في هذه الفئة", "picha katika kundi hili"),
+    "Limite atteinte : %(n)s photos maximum dans cette catégorie. Supprimez-en pour en ajouter d'autres.": ("Limit reached: %(n)s photos maximum in this category. Delete some to add more.", "Limite atingido: máximo de %(n)s fotos nesta categoria. Exclua algumas para adicionar outras.", "Límite alcanzado: máximo %(n)s fotos en esta categoría. Elimine algunas para añadir otras.", "تم بلوغ الحد: %(n)s صور كحد أقصى في هذه الفئة. احذف بعضها لإضافة أخرى.", "Kikomo kimefikiwa: picha %(n)s juu zaidi katika kundi hili. Futa baadhi ili kuongeza nyingine."),
+    "Seules les premières photos ont été prises : limite de %(n)s dans cette catégorie.": ("Only the first photos were kept: limit of %(n)s in this category.", "Apenas as primeiras fotos foram aceitas: limite de %(n)s nesta categoria.", "Solo se tomaron las primeras fotos: límite de %(n)s en esta categoría.", "تم قبول الصور الأولى فقط: الحد %(n)s في هذه الفئة.", "Picha za kwanza tu zilikubaliwa: kikomo cha %(n)s katika kundi hili."),
+}
+for _i, _l in enumerate(("en", "pt", "es", "ar", "sw")):
+    for _k, _v in _CAP.items():
+        TR[_l].setdefault(_k, _v[_i])
+TR["pt-BR"].update({_k: _v[1] for _k, _v in _CAP.items() if _k not in TR["pt-BR"]})

@@ -685,10 +685,16 @@ def limits():
                 v = request.form.get(f"{k}.{t}")
                 if v is not None and v.strip().isdigit():
                     set_setting(f"limits.{k}.{t}", v.strip())
+        for k in ("photos.max_public", "photos.max_private", "photos.max_public_vip", "photos.max_private_vip"):
+            v = request.form.get(k)
+            if v is not None and v.strip().isdigit():
+                set_setting(k, v.strip())
         audit(g.user["id"], "limits.settings", "enabled" if request.form.get("enabled") else "disabled", "")
         flash("Limites enregistrées.", "ok")
         return redirect(url_for("admin.limits"))
-    return render_template("admin/limits.html", st=tiers.status(), limits=tiers.LIMITS, tiers_=(tiers.NOPHOTO, tiers.UNVERIFIED), labels=tiers.LABEL)
+    from ..db import setting_int as _si
+    ph = {k: _si(k, 30 if k.endswith("_vip") else 10) for k in ("photos.max_public", "photos.max_private", "photos.max_public_vip", "photos.max_private_vip")}
+    return render_template("admin/limits.html", ph=ph, st=tiers.status(), limits=tiers.LIMITS, tiers_=(tiers.NOPHOTO, tiers.UNVERIFIED), labels=tiers.LABEL)
 
 
 @bp.route("/premium", methods=["GET", "POST"])

@@ -84,3 +84,17 @@ def pending_count():
 
 def pending_list(limit=50):
     return q("SELECT p.*, u.display_name, u.album_price FROM photos p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.risk DESC, p.id LIMIT ?", (int(limit),))
+
+
+def cap(u, private):
+    """Plafond de photos (publiques ou privées) : gratuit = réglage admin (10 par défaut), VIP = réglage VIP ; 0 = illimité ; l'équipe n'est jamais limitée."""
+    from ..db import setting_int
+    if u["role"] != "user":
+        return 0
+    kind = "private" if private else "public"
+    vip = bool(u["premium_tier"] and u["premium_until"] and u["premium_until"] > now())
+    return setting_int(f"photos.max_{kind}_vip" if vip else f"photos.max_{kind}", 30 if vip else 10)
+
+
+def used(uid, private):
+    return val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=? AND status IN ('ok','pending')", (uid, 1 if private else 0)) or 0

@@ -160,3 +160,19 @@ def test_announcement_approve_gives_feedback(app, make_user):
 def test_admin_find_box(app, make_user):
     a, _ = make_user("ad6@x.io", "Ad6", role="admin")
     assert b'id="adminfind"' in a.get("/admin/").data
+
+
+def test_photo_caps_and_camera(app, make_user):
+    c, uid = make_user("cap@x.io", "Cap")
+    a, _ = make_user("ad7@x.io", "Ad7", role="admin")
+    from afrodate.services import photos as ps
+    with app.app_context():
+        assert ps.cap(q1("SELECT * FROM users WHERE id=?", (uid,)), False) == 10
+        for i in range(10):
+            ex("INSERT INTO photos(user_id,file,private,status,created_at) VALUES(?,?,0,'ok','2026-01-01')", (uid, f"f{i}.jpg"))
+    pg = c.get("/me/photos").data
+    assert b"capture=" in pg and b"10 / 10" in pg
+    tok = csrf_of(a, "/admin/limits")
+    a.post("/admin/limits", data=dict(csrf_token=tok, _csrf=tok, enabled="1", **{"photos.max_public": "3"}))
+    with app.app_context():
+        assert ps.cap(q1("SELECT * FROM users WHERE id=?", (uid,)), False) == 3

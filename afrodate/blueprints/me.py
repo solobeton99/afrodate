@@ -179,7 +179,8 @@ def my_photos():
     priv = [(p, sign_media(p["file"], uid)) for p in ok if p["private"]]
     return render_template("me/photos.html", tab=tab, pub=pub, priv=priv, main=g.user["main_photo"],
                            waiting=[p for p in rows if p["status"] == "pending"], refused=[p for p in rows if p["status"] == "rejected"][:5],
-                           album_ok=album_svc.enabled())
+                           album_ok=album_svc.enabled(), cap_pub=photos_svc.cap(g.user, False), cap_priv=photos_svc.cap(g.user, True),
+                           used_pub=photos_svc.used(uid, False), used_priv=photos_svc.used(uid, True))
 
 
 @bp.route("/me/photos/upload", methods=["POST"])
@@ -187,6 +188,12 @@ def my_photos():
 def my_photos_upload():
     private = request.form.get("kind") == "private"
     files = [f for f in request.files.getlist("photos") if f and f.filename][: (10 if private else 6)]
+    cap = photos_svc.cap(g.user, private)
+    if cap:
+        room = max(0, cap - photos_svc.used(g.user["id"], private))
+        if len(files) > room:
+            files = files[:room]
+            flash(_("Limite atteinte : %(n)s photos maximum dans cette catégorie. Supprimez-en pour en ajouter d'autres.", n=cap) if room == 0 else _("Seules les premières photos ont été prises : limite de %(n)s dans cette catégorie.", n=cap), "error")
     sent = [photos_svc.submit(g.user["id"], f, private=private) for f in files]
     if any(sent):
         flash(_("Photos envoyées : elles seront visibles après approbation par un modérateur."), "ok")
