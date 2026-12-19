@@ -1,3 +1,4 @@
+import re
 import json
 
 from flask import Blueprint, Response, abort, g, jsonify, redirect, render_template, request, send_from_directory, url_for, current_app
@@ -33,8 +34,16 @@ BLOG_PER_PAGE = 25
 
 
 def _blog_img(p):
+    """Image unique par article (<slug>.webp) si elle existe, sinon image du champ, sinon thème."""
+    import os
+    from flask import current_app
     from ..services import blogfmt
-    return p["image"] if "image" in p.keys() and p["image"] else f"/static/img/blog/{blogfmt.theme_for(p['slug'], p['title'])}.webp"
+    slug = p["slug"]
+    if re.fullmatch(r"[a-z0-9-]+", slug or "") and os.path.isfile(os.path.join(current_app.static_folder, "img", "blog", slug + ".webp")):
+        return f"/static/img/blog/{slug}.webp"
+    if "image" in p.keys() and p["image"]:
+        return p["image"]
+    return f"/static/img/blog/{blogfmt.theme_for(slug, p['title'])}.webp"
 
 
 @bp.route("/blog")
