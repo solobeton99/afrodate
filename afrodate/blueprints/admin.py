@@ -431,7 +431,17 @@ def decide_announcement(aid, act, actor_id=None):
 def ann_decide(aid, act):
     q1("SELECT 1 FROM announcements WHERE id=?", (aid,)) or abort(404)
     try:
-        decide_announcement(aid, act, g.user["id"])
+        r = decide_announcement(aid, act, g.user["id"])
+        if act == "approve":
+            if r["status"] == "scheduled":
+                flash("Approuvée : programmée, elle partira à l'heure prévue.", "ok")
+            elif r["sent_to_publiax"]:
+                flash("✅ Approuvée et envoyée à Publiax. Vérifiez qu'elle est bien apparue sur la page Facebook.", "ok")
+            else:
+                err = q1("SELECT detail FROM audit_log WHERE action='publiax.error' AND target=? ORDER BY id DESC LIMIT 1", (str(aid),))
+                flash("⚠️ Approuvée, mais l'envoi à Publiax n'a pas abouti" + (f" ({err['detail'][:120]})" if err else " (Publiax non configuré ?)") + ". Vérifiez sur Facebook avant de renvoyer.", "error")
+        else:
+            flash("Annonce refusée.", "ok")
     except ValueError as e:
         flash(str(e), "error")
     return redirect(url_for("admin.moderation"))

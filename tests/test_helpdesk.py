@@ -145,3 +145,13 @@ def test_fb_preview_and_photos_main(app, make_user):
     assert b"exactement" in c.get("/me").data and b"/media/p/zz.jpg" in c.get("/me").data
     pg = c.get("/me/photos").data
     assert b"photo de profil actuelle" in pg.lower() and b"/media/p/zz.jpg" in pg
+
+
+def test_announcement_approve_gives_feedback(app, make_user):
+    a, aid = make_user("ad5@x.io", "Ad5", role="admin")
+    _, uid = make_user("mm5@x.io", "Mm5")
+    with app.app_context():
+        an = ex("INSERT INTO announcements(user_id,title,body,template,slug,status,consent,kind,created_at) VALUES(?,?,?,?,?,'pending',1,'profile','2026-01-01')", (uid, "T", "B", "rose", "s5"))
+    tok = csrf_of(a, "/admin/moderation")
+    r = a.post(f"/admin/moderation/announcement/{an}/approve", data=dict(csrf_token=tok, _csrf=tok), follow_redirects=True)
+    assert "Publiax".encode() in r.data
