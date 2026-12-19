@@ -499,3 +499,22 @@ def test_admin_profile_queue_page(app, make_user):
 def test_mcp_profile_queue_tools(app):
     from afrodate.blueprints import api
     assert {"schedule_profile_posts", "profile_queue", "unschedule_profile_post"} <= set(api.TOOLS)
+
+
+def test_mcp_create_blog_post_image(app):
+    from afrodate.blueprints import api
+    props = api.TOOLS["create_blog_post"][1]["properties"]
+    assert "image" in props
+    with app.app_context():
+        from afrodate import ensure_schema
+        ensure_schema(app)
+        base = {"slug": "img-test", "title": "T", "body": "Corps assez long pour un test.", "lang": "fr", "published": True}
+        assert api.d_create_blog(dict(base, image="https://exemple.org/a.webp"))["image"] == "https://exemple.org/a.webp"
+        assert val("SELECT image FROM blog_posts WHERE slug='img-test'") == "https://exemple.org/a.webp"
+        api.d_create_blog(dict(base, title="T2"))                       # sans image : l'ancienne est conservée
+        assert val("SELECT image FROM blog_posts WHERE slug='img-test'") == "https://exemple.org/a.webp"
+        for bad in ("http://exemple.org/a.webp", "javascript:alert(1)", "https://x.org/a b.webp"):
+            try:
+                api.d_create_blog(dict(base, image=bad)); assert False, bad
+            except ValueError:
+                pass

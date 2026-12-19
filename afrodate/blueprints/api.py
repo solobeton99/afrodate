@@ -130,15 +130,22 @@ def d_create_campaign(a):
 
 
 def d_blog(a):
-    return [dict(r) for r in q("SELECT id,slug,lang,title,published,created_at FROM blog_posts ORDER BY id DESC LIMIT 50")]
+    return [dict(r) for r in q("SELECT id,slug,lang,title,image,published,created_at FROM blog_posts ORDER BY id DESC LIMIT 50")]
 
 
 def d_create_blog(a):
     if not a.get("slug") or not a.get("title") or not a.get("body"):
         raise ValueError("slug, title, body requis")
-    ex("INSERT INTO blog_posts(slug,lang,title,body,meta_descr,published,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(slug,lang) DO UPDATE SET title=excluded.title, body=excluded.body, meta_descr=excluded.meta_descr, published=excluded.published",
-       (a["slug"], a.get("lang", "fr"), a["title"], a["body"], a.get("meta_descr", ""), 1 if a.get("published") else 0, now()))
-    return {"ok": True}
+    image = str(a.get("image") or "").strip()
+    if image and (not image.startswith("https://") or len(image) > 255 or any(c in image for c in " \"'<>\n\r")):
+        raise ValueError("image : URL https valide requise (255 caractères max)")
+    base = (a["slug"], a.get("lang", "fr"), a["title"], a["body"], a.get("meta_descr", ""), 1 if a.get("published") else 0, now())
+    if image:   # sans image dans l'appel, l'image déjà enregistrée est conservée
+        ex("INSERT INTO blog_posts(slug,lang,title,body,meta_descr,published,created_at,image) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(slug,lang) DO UPDATE SET title=excluded.title, body=excluded.body, meta_descr=excluded.meta_descr, published=excluded.published, image=excluded.image",
+           base + (image,))
+    else:
+        ex("INSERT INTO blog_posts(slug,lang,title,body,meta_descr,published,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(slug,lang) DO UPDATE SET title=excluded.title, body=excluded.body, meta_descr=excluded.meta_descr, published=excluded.published", base)
+    return {"ok": True, "image": image or None}
 
 
 def d_marketing(a):
@@ -784,7 +791,7 @@ TOOLS = {
     "upsert_badge": ("Crée ou modifie un badge (jamais de vérification payante).", S({"code": {"type": "string"}, "name": {"type": "string"}, "category": {"type": "string"}, "icon": {"type": "string"}, "price_xaf": {"type": "integer"}, "threshold_xaf": {"type": "integer"}}, ("code", "name", "category")), d_upsert_badge, "write", False),
     "create_afroly_campaign": ("Crée une campagne publicitaire (par défaut vers Afroly.org).", S({"title": {"type": "string"}, "body": {"type": "string"}, "url": {"type": "string"}, "placements": {"type": "string"}, "countries": {"type": "string"}, "langs": {"type": "string"}}, ("title",)), d_create_campaign, "write", False),
     "list_blog_posts": ("Articles de blog.", S({}), d_blog, "read", False),
-    "create_blog_post": ("Crée/met à jour un article (published=true pour publier).", S({"slug": {"type": "string"}, "title": {"type": "string"}, "body": {"type": "string"}, "lang": {"type": "string"}, "published": {"type": "boolean"}}, ("slug", "title", "body")), d_create_blog, "write", False),
+    "create_blog_post": ("Crée/met à jour un article (published=true pour publier).", S({"slug": {"type": "string"}, "title": {"type": "string"}, "body": {"type": "string"}, "lang": {"type": "string"}, "meta_descr": {"type": "string"}, "image": {"type": "string", "description": "URL HTTPS de l'illustration (utilisée si aucune image <slug>.webp n'existe sur le site)"}, "published": {"type": "boolean"}}, ("slug", "title", "body")), d_create_blog, "write", False),
     "marketing_performance": ("Performances des campagnes (impressions, clics, conversions Afroly).", S({}), d_marketing, "read", False),
     "list_errors": ("Erreurs techniques récentes.", S({}), d_errors, "read", False),
     "suspend_user": ("SENSIBLE : suspend un compte. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_suspend, "admin:write", True),
