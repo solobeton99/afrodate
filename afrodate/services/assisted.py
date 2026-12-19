@@ -45,15 +45,18 @@ def create_member(admin_id, f, photo=None):
         raise ValueError("Mot de passe : 8 caractères minimum.")
     country = (f.get("country") or "").strip() or None
     uid = ex("""INSERT INTO users(email,phone,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,marital,
-                profession,bio,goal,interests,pref_age_min,pref_age_max,wa_enc,wa_policy,terms_at,referral_code,lang,created_at,last_seen,email_verified)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,18,99,?,'private',?,?,?,?,?,0)""",
+                profession,bio,goal,interests,pref_age_min,pref_age_max,wa_enc,wa_policy,terms_at,referral_code,lang,created_at,last_seen,status,email_verified,phone_verified)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,18,99,?,'private',?,?,?,?,?,'active',1,?)""",
              (email, phone, generate_password_hash(pwd), name, f["birthdate"], f["gender"], f["seeking"], country, country,
               (f.get("city") or "").strip()[:60] or None, marital, (f.get("profession") or "").strip()[:80] or None,
               (f.get("bio") or "").strip()[:800] or None, f.get("goal") or None, (f.get("interests") or "").strip()[:300] or None,
-              encrypt(wa) if wa else None, now(), secrets.token_hex(4), (f.get("lang") or "fr")[:5], now(), now()))
+              encrypt(wa) if wa else None, now(), secrets.token_hex(4), (f.get("lang") or "fr")[:5], now(), now(), 1 if phone else 0))
     if photo is not None:
         from . import photos as photos_svc
-        photos_svc.submit(uid, photo, main=True)
+        try:
+            photos_svc.add_by_admin(uid, photo, main=True, reviewer_id=admin_id)
+        except ValueError:
+            pass  # la photo pourra être ajoutée ensuite depuis la fiche du membre
     bonus = setting_int("welcome.bonus_coins", 0)
     if bonus:
         wallet.grant_promo(uid, bonus, "welcome", uid, f"welcome:{uid}", "Bonus de bienvenue")

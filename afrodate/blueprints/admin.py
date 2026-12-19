@@ -292,6 +292,18 @@ def user_detail(uid):
                 ex("UPDATE user_sessions SET revoked=1 WHERE user_id=?", (uid,))
                 notify.send(uid, "security", name="Votre compte a été suspendu. Vous pouvez faire appel depuis la page de connexion.")
             audit(g.user["id"], f"user.{act}", uid, request.form.get("reason", ""))
+        elif act == "activate" and has_perm(g.user, "moderation") and u["status"] != "deleted":
+            ex("UPDATE users SET status='active', pause_reason=NULL, email_verified=1, phone_verified=CASE WHEN phone IS NOT NULL THEN 1 ELSE phone_verified END WHERE id=?", (uid,))
+            audit(g.user["id"], "user.activate", uid, "")
+            flash("Membre activé.", "ok")
+        elif act == "photo" and (has_perm(g.user, "moderation") or has_perm(g.user, "support")) and u["status"] != "deleted":
+            from ..services import photos as photos_svc
+            try:
+                r = photos_svc.add_by_admin(uid, request.files.get("photo"), private=bool(request.form.get("private")), main=bool(request.form.get("main")) and not request.form.get("private"), reviewer_id=g.user["id"])
+                audit(g.user["id"], "user.photo_added", uid, f"photo {r['photo_id']}")
+                flash("Photo ajoutée." if r["status"] == "ok" else "Photo reçue, laissée en modération (" + r.get("note", "") + ").", "ok")
+            except ValueError as e:
+                flash(str(e), "error")
         elif act == "delete" and has_perm(g.user, "*") and u["role"] == "user" and uid != g.user["id"] and u["status"] != "deleted":
             _admin_delete_user(uid)
             audit(g.user["id"], "user.delete", uid, request.form.get("reason", ""))

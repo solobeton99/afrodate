@@ -98,3 +98,16 @@ def cap(u, private):
 
 def used(uid, private):
     return val("SELECT COUNT(*) FROM photos WHERE user_id=? AND private=? AND status IN ('ok','pending')", (uid, 1 if private else 0)) or 0
+
+
+def add_by_admin(uid, file_storage, private=False, main=False, reviewer_id=None):
+    """Photo envoyée par un admin pour un membre (ex. reçue par WhatsApp) : approuvée tout de suite, sauf risque élevé.
+    Retourne {'ok', 'photo_id', 'status'} ou lève ValueError."""
+    pid = submit(uid, file_storage, private=private, main=main)
+    if not pid:
+        raise ValueError("Image invalide (JPEG/PNG/WebP, 8 Mo max) ou trop de photos en attente.")
+    risk = val("SELECT risk FROM photos WHERE id=?", (pid,)) or 0
+    if risk and risk >= 0.6:
+        return {"ok": True, "photo_id": pid, "status": "pending", "note": "risque élevé : laissée en modération"}
+    approve(pid, reviewer_id)
+    return {"ok": True, "photo_id": pid, "status": "ok"}

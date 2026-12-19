@@ -196,6 +196,35 @@ def d_admin_inbox(a):  # sensible (messages privés reçus par l'équipe)
     return {"admin_id": snd["id"], "messages": [dict(r) for r in rows]}
 
 
+def d_activate_user(a):  # sensible
+    uid = int(a["user_id"])
+    u = q1("SELECT status FROM users WHERE id=?", (uid,))
+    if not u or u["status"] == "deleted":
+        raise ValueError("membre introuvable")
+    ex("UPDATE users SET status='active', pause_reason=NULL, email_verified=1, phone_verified=CASE WHEN phone IS NOT NULL THEN 1 ELSE phone_verified END WHERE id=?", (uid,))
+    audit(None, "user.activate", uid, "MCP")
+    return {"ok": True}
+
+
+def d_add_user_photo(a):  # sensible
+    import base64
+    import io
+    from werkzeug.datastructures import FileStorage
+    from ..services import photos as photos_svc
+    uid = int(a["user_id"])
+    u = q1("SELECT status FROM users WHERE id=?", (uid,))
+    if not u or u["status"] == "deleted":
+        raise ValueError("membre introuvable")
+    try:
+        raw = base64.b64decode(str(a.get("image_base64", "")).split(",")[-1], validate=False)
+    except Exception:
+        raise ValueError("image_base64 invalide")
+    private = bool(a.get("private"))
+    r = photos_svc.add_by_admin(uid, FileStorage(stream=io.BytesIO(raw), filename="photo.jpg"), private=private, main=bool(a.get("main", True)) and not private)
+    audit(None, "user.photo_added", uid, f"MCP photo {r['photo_id']}")
+    return r
+
+
 def d_create_member(a):  # sensible
     from ..services import assisted
     r = assisted.create_member(None, {**a, "terms": a.get("terms_accepted")})
@@ -653,7 +682,9 @@ TOOLS = {
     "list_errors": ("Erreurs techniques récentes.", S({}), d_errors, "read", False),
     "suspend_user": ("SENSIBLE : suspend un compte. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_suspend, "admin:write", True),
     "reactivate_user": ("SENSIBLE : réactive (débloque) un compte suspendu. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_reactivate, "admin:write", True),
-    "create_member": ("SENSIBLE : crée le profil d'un membre à sa place (il ne sait pas utiliser l'app). Obligatoires : display_name, birthdate (AAAA-MM-JJ, 18+), gender (man|woman), seeking (man|woman|both), email ou phone, terms_accepted=true (le membre a accepté les CGU) et confirm=true. Optionnels : password (sinon généré), country (code ISO), city, profession, bio, goal, interests, marital, wa_number, lang, send_email. Retourne l'identifiant, le mot de passe provisoire et un lien de choix du mot de passe. Pas de photo par MCP : l'admin l'ajoute dans l'interface.", S({"display_name": {"type": "string"}, "birthdate": {"type": "string"}, "gender": {"type": "string", "enum": ["man", "woman"]}, "seeking": {"type": "string", "enum": ["man", "woman", "both"]}, "email": {"type": "string"}, "phone": {"type": "string"}, "password": {"type": "string"}, "country": {"type": "string"}, "city": {"type": "string"}, "profession": {"type": "string"}, "bio": {"type": "string"}, "goal": {"type": "string"}, "interests": {"type": "string"}, "marital": {"type": "string"}, "wa_number": {"type": "string"}, "lang": {"type": "string"}, "send_email": {"type": "boolean"}, "terms_accepted": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("display_name", "birthdate", "gender", "seeking", "terms_accepted", "confirm")), d_create_member, "admin:write", True),
+    "activate_user": ("SENSIBLE : active un membre (statut actif, e-mail/téléphone marqués vérifiés). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_activate_user, "admin:write", True),
+    "add_user_photo": ("SENSIBLE : ajoute une photo à un membre (reçue de lui). Image en base64 (JPEG/PNG/WebP, 8 Mo max), approuvée immédiatement ; main=true (défaut) la définit comme photo de profil ; private=true pour l'album privé. Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "image_base64": {"type": "string"}, "main": {"type": "boolean"}, "private": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("user_id", "image_base64", "confirm")), d_add_user_photo, "admin:write", True),
+    "create_member": ("SENSIBLE : crée le profil d'un membre à sa place (il ne sait pas utiliser l'app). Obligatoires : display_name, birthdate (AAAA-MM-JJ, 18+), gender (man|woman), seeking (man|woman|both), email ou phone, terms_accepted=true (le membre a accepté les CGU) et confirm=true. Optionnels : password (sinon généré), country (code ISO), city, profession, bio, goal, interests, marital, wa_number, lang, send_email. Retourne l'identifiant, le mot de passe provisoire et un lien de choix du mot de passe. Le compte est créé actif et vérifié ; ajoutez la photo ensuite avec add_user_photo.", S({"display_name": {"type": "string"}, "birthdate": {"type": "string"}, "gender": {"type": "string", "enum": ["man", "woman"]}, "seeking": {"type": "string", "enum": ["man", "woman", "both"]}, "email": {"type": "string"}, "phone": {"type": "string"}, "password": {"type": "string"}, "country": {"type": "string"}, "city": {"type": "string"}, "profession": {"type": "string"}, "bio": {"type": "string"}, "goal": {"type": "string"}, "interests": {"type": "string"}, "marital": {"type": "string"}, "wa_number": {"type": "string"}, "lang": {"type": "string"}, "send_email": {"type": "boolean"}, "terms_accepted": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("display_name", "birthdate", "gender", "seeking", "terms_accepted", "confirm")), d_create_member, "admin:write", True),
     "delete_user": ("SENSIBLE, IRRÉVERSIBLE : supprime un compte membre (anonymisé, photos effacées). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "reason": {"type": "string"}, "confirm": {"type": "boolean"}}, ("user_id", "confirm")), d_delete_user, "admin:write", True),
     "send_message": ("SENSIBLE : écrit à un membre depuis le compte admin (messagerie + notification, e-mail en option). Exige scope admin:write et confirm=true.", S({"user_id": {"type": "integer"}, "body": {"type": "string"}, "email": {"type": "boolean"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("user_id", "body", "confirm")), d_send_message, "admin:write", True),
     "admin_inbox": ("SENSIBLE : lit les derniers messages privés reçus par le compte admin (réponses des membres). Exige scope admin:write et confirm=true.", S({"limit": {"type": "integer"}, "sender_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("confirm",)), d_admin_inbox, "admin:write", True),

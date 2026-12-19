@@ -282,3 +282,22 @@ def test_mcp_create_member(app, make_user):
     with app.app_context():
         assert q1("SELECT 1 FROM users WHERE email='kofi@ex.io'")
     assert call({**args, "confirm": True})["result"].get("isError") is True  # doublon
+
+
+def test_mcp_photo_and_activate(app, make_user):
+    import base64, io
+    from PIL import Image
+    from afrodate.db import q1, ex
+    _c, uid = make_user("mem3@x.io", "Mem3")
+    with app.app_context():
+        ex("UPDATE users SET status='paused' WHERE id=?", (uid,))
+    k = _key(app, "admin:write")
+    c = app.test_client()
+    buf = io.BytesIO(); Image.new("RGB", (60, 60), (10, 90, 200)).save(buf, "JPEG")
+    b64 = base64.b64encode(buf.getvalue()).decode()
+    call = lambda n, a: rpc(c, k, "tools/call", {"name": n, "arguments": a}).get_json()
+    assert call("add_user_photo", {"user_id": uid, "image_base64": b64, "confirm": True})["result"].get("isError") is not True
+    assert call("activate_user", {"user_id": uid, "confirm": True})["result"].get("isError") is not True
+    with app.app_context():
+        u = q1("SELECT * FROM users WHERE id=?", (uid,))
+    assert u["status"] == "active" and u["main_photo"]

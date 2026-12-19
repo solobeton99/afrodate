@@ -193,3 +193,23 @@ def test_admin_creates_member_profile(app, make_user):
         u = q1("SELECT * FROM users WHERE phone='+237677000111'")
     assert u and u["display_name"] == "Mama Ngo" and u["role"] == "user"
     assert client.post("/admin/users/new", data=data).status_code == 400  # doublon
+
+
+def test_admin_adds_photo_and_activates(app, make_user):
+    import io
+    from PIL import Image
+    from afrodate.db import q1, ex
+    a, _aid = make_user("adm2@x.io", "Adm2", role="admin")
+    _c, uid = make_user("mem2@x.io", "Mem2")
+    with app.app_context():
+        ex("UPDATE users SET status='paused', email_verified=0 WHERE id=?", (uid,))
+    buf = io.BytesIO(); Image.new("RGB", (80, 80), (200, 100, 50)).save(buf, "JPEG"); buf.seek(0)
+    tok = csrf_of(a, f"/admin/users/{uid}")
+    r = a.post(f"/admin/users/{uid}", data={"csrf_token": tok, "act": "photo", "main": "on", "photo": (buf, "p.jpg")}, content_type="multipart/form-data")
+    assert r.status_code in (200, 302)
+    r = a.post(f"/admin/users/{uid}", data={"csrf_token": tok, "act": "activate"})
+    with app.app_context():
+        u = q1("SELECT * FROM users WHERE id=?", (uid,))
+        ph = q1("SELECT * FROM photos WHERE user_id=?", (uid,))
+    assert ph and ph["status"] == "ok" and u["main_photo"]
+    assert u["status"] == "active" and u["email_verified"] == 1
