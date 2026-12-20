@@ -507,6 +507,24 @@ def d_profile_queue(a):
     return {"a_venir": [dict(r) for r in up], "deja_publies": [dict(r) for r in done]}
 
 
+def d_blog_share_status(a):
+    from ..services import blog_share
+    return blog_share.status()
+
+
+def d_blog_share_set(a):
+    from ..services import blog_share
+    blog_share.set_config(a.get("enabled"), a.get("hour_utc"))
+    audit(None, "blogshare.config", 0, str({k: a.get(k) for k in ("enabled", "hour_utc")}))
+    return blog_share.status()
+
+
+def d_blog_share_now(a):
+    from ..services import blog_share
+    r = blog_share.publish_next(force=True, slug=a.get("slug") or None)
+    return r
+
+
 def d_unschedule_profile(a):
     n = ex("UPDATE announcements SET status='draft', scheduled_at=NULL WHERE id=? AND kind='profile' AND status='scheduled'", (int(a["announcement_id"]),))
     audit(None, "profiles.unschedule", int(a["announcement_id"]))
@@ -749,6 +767,9 @@ TOOLS = {
     "approve_announcement": ("SENSIBLE (publication publique Facebook via Publiax) : approuve et publie une annonce / un profil. Exige scope write et confirm=true après accord explicite de l'humain.", S({"announcement_id": {"type": "integer"}, "confirm": {"type": "boolean"}}, ("announcement_id", "confirm")), d_ann_approve, "write", True),
     "schedule_profile_posts": ("SENSIBLE (publications publiques Facebook via Publiax) : programme les profils d'une liste d'ID de membres, un tous les every_days jours à partir de start (AAAA-MM-JJ HH:MM, UTC). Sont retenus les profils créés par l'admin (membres ajoutés par l'admin) et ceux des membres ayant accepté la publication. Sans confirm=true : simulation (rien n'est programmé). Exige scope write.", S({"user_ids": {"type": "array", "items": {"type": "integer"}}, "start": {"type": "string"}, "every_days": {"type": "number"}, "confirm": {"type": "boolean"}}, ("user_ids",)), d_schedule_profiles, "write", False),
     "profile_queue": ("File des profils programmés sur Facebook : à venir (avec date) et déjà publiés (avec date). À consulter avant de programmer pour ne pas répéter.", S({"limit": {"type": "integer"}}), d_profile_queue, "read", False),
+    "blog_share_status": ("Publication quotidienne d'un article de blog sur Facebook : état (actif, heure UTC), 7 prochains articles et 10 derniers envois (statut, lien court).", S({}), d_blog_share_status, "read", False),
+    "blog_share_set": ("Active/met en pause la publication quotidienne du blog sur Facebook et règle l'heure (UTC). Exige scope write.", S({"enabled": {"type": "boolean"}, "hour_utc": {"type": "integer"}}), d_blog_share_set, "write", False),
+    "blog_share_now": ("SENSIBLE (publication publique Facebook via Publiax) : publie tout de suite le prochain article (ou slug précis), sans attendre l'heure ni la limite d'un par jour. Un statut 'uncertain' = vérifier sur Facebook avant de renvoyer.", S({"slug": {"type": "string"}}), d_blog_share_now, "write", True),
     "unschedule_profile_post": ("Annule la programmation d'un profil (announcement_id vu dans profile_queue). Exige scope write.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_unschedule_profile, "write", False),
     "reject_announcement": ("Refuse une annonce (retour en brouillon). Exige scope write.", S({"announcement_id": {"type": "integer"}}, ("announcement_id",)), d_ann_reject, "write", False),
     "facebook_share_stats": ("Statistiques du partage de profils : réponses Oui/Non, profils publics, annonces par statut.", S({}), d_share_stats, "read", False),

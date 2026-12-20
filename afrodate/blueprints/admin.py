@@ -1052,6 +1052,32 @@ def profile_queue():
     next_start = (base + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
     return render_template("admin/profile_queue.html", upcoming=upcoming, done=done, failed=failed, result=result, next_start=next_start)
 
+# --------------------------------------------------- article de blog quotidien sur Facebook
+@bp.route("/blog-share", methods=["GET", "POST"])
+@needs("*")
+def blog_share_admin():
+    from ..services import blog_share
+    if request.method == "POST":
+        act = request.form.get("act")
+        if act == "toggle":
+            blog_share.set_config(enabled_=not blog_share.enabled())
+            flash("Publication quotidienne " + ("activée." if blog_share.enabled() else "mise en pause."), "ok")
+        elif act == "hour":
+            blog_share.set_config(hour_=request.form.get("hour", type=int) or 0)
+            flash("Heure enregistrée.", "ok")
+        elif act == "now":
+            r = blog_share.publish_next(force=True, user_id=g.user["id"], slug=(request.form.get("slug") or None))
+            flash(f"Résultat : {r['status']}" + (f" — {r.get('title', '')}" if r.get("title") else "") + (" ⚠️ vérifiez sur Facebook avant de renvoyer." if r["status"] == "uncertain" else ""), "ok" if r["status"] == "published" else "error")
+        return redirect(url_for("admin.blog_share_admin"))
+    pv = None
+    try:
+        pv = blog_share.preview()
+    except Exception as e:  # noqa
+        flash(f"Aperçu indisponible : {str(e)[:100]}", "error")
+    return render_template("admin/blog_share.html", on=blog_share.enabled(), hour=blog_share.hour(), upcoming=blog_share.queue(14), hist=blog_share.history(), pv=pv,
+                           total=len(blog_share._posts()), done_today=blog_share.shared_today())
+
+
 # --------------------------------------------------- posters publicitaires Facebook
 @bp.route("/posters", methods=["GET", "POST"])
 @needs("*")
@@ -1243,6 +1269,13 @@ def run_jobs():
     for a in q("SELECT * FROM announcements WHERE status='scheduled' AND scheduled_at<=?", (now(),)):
         ex("UPDATE announcements SET status='published', published_at=? WHERE id=?", (now(), a["id"]))
         publish_announcement(a["id"])
+    try:
+        from ..services import blog_share
+        r = blog_share.run_daily()
+        if r:
+            out.append(f"article de blog Facebook : {r['status']} ({r['slug']})")
+    except Exception as e:  # noqa
+        out.append(f"blog FB : {str(e)[:80]}")
     try:
         from ..services import fb_posters
         k = fb_posters.run_scheduled()

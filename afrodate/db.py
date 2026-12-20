@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS ad_events(id INTEGER PRIMARY KEY, campaign_id INTEGER
 CREATE INDEX IF NOT EXISTS ix_adev ON ad_events(campaign_id, kind);
 CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, body TEXT, template TEXT, slug TEXT UNIQUE, status TEXT DEFAULT 'draft', consent INTEGER DEFAULT 0, scheduled_at TEXT, published_at TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS fb_posters(id INTEGER PRIMARY KEY, image TEXT, poster TEXT, headline TEXT, tagline TEXT, caption TEXT, dest_url TEXT, link TEXT, template TEXT, status TEXT DEFAULT 'draft', scheduled_at TEXT, published_at TEXT, http_status INTEGER, response TEXT, created_by INTEGER, created_at TEXT);
+CREATE TABLE IF NOT EXISTS blog_shares(id INTEGER PRIMARY KEY, slug TEXT, lang TEXT, title TEXT, link TEXT, status TEXT, http_status INTEGER, response TEXT, day TEXT, published_at TEXT, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_blogshares ON blog_shares(slug);
 CREATE TABLE IF NOT EXISTS referral_earnings(id INTEGER PRIMARY KEY, referrer_id INTEGER, referred_id INTEGER, payment_id INTEGER UNIQUE, base_xaf INTEGER, amount_xaf INTEGER, status TEXT DEFAULT 'pending', release_at TEXT, created_at TEXT);
 CREATE INDEX IF NOT EXISTS ix_refearn ON referral_earnings(referrer_id);
 CREATE TABLE IF NOT EXISTS album_purchases(owner_id INTEGER, viewer_id INTEGER, coins INTEGER DEFAULT 0, created_at TEXT, PRIMARY KEY(owner_id, viewer_id));

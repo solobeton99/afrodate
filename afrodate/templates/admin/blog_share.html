@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}{% from "partials/macros.html" import hidden with context %}{% block admin %}
+<h2>📰 Article de blog quotidien sur Facebook</h2>
+<p class="small muted">Chaque jour à l'heure choisie (UTC), un article est publié via Publiax : illustration, titre, début de l'article et lien court vers l'article complet. Un article n'est jamais répété avant d'avoir fait le tour des {{ total }} articles.</p>
+<div class="card mb row between"><div><strong>{{ "🟢 Actif" if on else "⏸ En pause" }}</strong> · {{ "déjà publié aujourd'hui" if done_today else "rien publié aujourd'hui" }}</div>
+<div class="row"><form method="post" class="row">{{ hidden() }}<input type="number" name="hour" min="0" max="23" value="{{ hour }}" style="max-width:80px"> h UTC <button class="btn ghost sm" name="act" value="hour">Enregistrer</button></form>
+<form method="post">{{ hidden() }}<button class="btn ghost sm" name="act" value="toggle">{{ "Mettre en pause" if on else "Réactiver" }}</button></form>
+<form method="post">{{ hidden() }}<button class="btn sm" name="act" value="now" data-confirm="Publier le prochain article maintenant sur Facebook ?">Publier maintenant</button></form></div></div>
+{% if pv %}<div class="card mb"><h3>Prochaine publication</h3><div class="row"><img src="{{ pv.image }}" alt="" style="width:140px;border-radius:12px"><div><strong>{{ pv.title }}</strong><pre style="white-space:pre-wrap;font-family:inherit">{{ pv.text }}</pre><div class="small">{{ pv.link }}</div></div></div></div>{% endif %}
+<h3>⏳ File d'attente</h3><ol>{% for p in upcoming %}<li>{{ p['title'] }} <span class="small muted">({{ p['lang'] }})</span></li>{% endfor %}</ol>
+<h3>✅ Historique</h3>
+{% for h in hist %}<div class="card mb"><strong>{{ h['title'] }}</strong><div class="small">{{ (h['published_at'] or h['created_at'])[:16] }} UTC · <a href="{{ h['link'] }}" target="_blank" rel="noopener">{{ h['link'] }}</a></div>
+<span class="pill {{ 'bad' if h['status'] != 'published' else '' }}">{{ {'published': 'Envoyé à Publiax', 'uncertain': '⚠️ Incertain : vérifiez sur Facebook avant de renvoyer', 'failed': 'Échec'}[h['status']] }}</span></div>{% else %}<div class="empty">—</div>{% endfor %}
+{% endblock %}

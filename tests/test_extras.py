@@ -2,7 +2,7 @@ import hashlib
 import hmac
 import json
 
-from afrodate.db import ex, q1, val, set_setting
+from afrodate.db import ex, q, q1, val, set_setting
 from afrodate.security import sha
 from afrodate.services import wallet
 from conftest import csrf_of
@@ -518,3 +518,36 @@ def test_mcp_create_blog_post_image(app):
                 api.d_create_blog(dict(base, image=bad)); assert False, bad
             except ValueError:
                 pass
+
+
+def test_blog_share_daily(app, monkeypatch):
+    from afrodate.services import blog_share, publiax
+    sent = []
+    monkeypatch.setattr(publiax, "send", lambda text, link, image: (sent.append((text, link, image)) or ("accepted", 200, "ok")))
+    with app.test_request_context("/"):
+        from afrodate import ensure_schema
+        ensure_schema(app)
+        for i, slug in enumerate(("a-un", "b-deux")):
+            ex("INSERT INTO blog_posts(slug,lang,title,body,published,created_at) VALUES(?,?,?,?,1,'2026-01-01')",
+               (slug, "fr", f"Titre {i}", "## Intro\n\nLa séduction devient fatigante lorsqu'on essaie d'impressionner à chaque phrase. Il est plus simple de créer un climat.\n\nSuite secrète de l'article."))
+        t = blog_share.teaser(q1("SELECT body FROM blog_posts WHERE slug='a-un'")["body"])
+        assert t.startswith("La séduction") and "secrète" not in t and "#" not in t
+        assert blog_share.publish_next(force=True)["status"] == "published"
+        assert blog_share.publish_next(force=True)["slug"] != sent and len(sent) == 2
+        slugs = [r["slug"] for r in q("SELECT slug FROM blog_shares ORDER BY id")]
+        assert set(slugs) == {"a-un", "b-deux"}                       # tour complet avant répétition
+        assert "Lire l'article en entier" in sent[0][0] and "secrète" not in sent[0][0] and sent[0][2].startswith("http")
+        assert blog_share.publish_next()["status"] in ("not_due", "paused")  # pas de doublon dans la journée / hors heure
+        blog_share.set_config(enabled_=False)
+        assert blog_share.publish_next()["status"] == "paused"
+
+
+def test_admin_blog_share_page_and_mcp(app, make_user):
+    adm, _ = make_user("bs_adm@x.org", role="admin")
+    with app.app_context():
+        ex("INSERT INTO blog_posts(slug,lang,title,body,published,created_at) VALUES('p-test','fr','Un titre','Un paragraphe assez long pour servir de début à la publication Facebook.',1,'2026-01-01')")
+    r = adm.get("/admin/blog-share"); assert r.status_code == 200 and "Un titre" in r.get_data(as_text=True)
+    from afrodate.blueprints import api
+    assert {"blog_share_status", "blog_share_set", "blog_share_now"} <= set(api.TOOLS)
+    with app.app_context():
+        assert api.d_blog_share_status({})["articles_total"] >= 1
