@@ -68,6 +68,38 @@ def queue(limit=None):
     return rows[:limit] if limit else rows
 
 
+def _overlay(im, title):
+    """Bandeau sombre en bas de l'illustration avec le titre en GRAS (Facebook n'a pas de gras dans le texte d'une publication)."""
+    from PIL import Image, ImageDraw
+    from .fb_posters import FONT_FILE, _font
+    w, h = im.size
+    size = max(34, w // 20)
+    f = _font(size)
+    lines, cur = [], ""
+    for word in title.split():  # retour à la ligne mesuré sur la police réelle : rien ne déborde
+        if cur and f.getlength(cur + " " + word) > w - 2 * size:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = (cur + " " + word).strip()
+    lines = (lines + [cur])[:4]
+    lh = int(size * 1.25)
+    band = lh * len(lines) + size * 2
+    grad = Image.new("RGBA", (w, band + size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(grad)
+    for y in range(grad.height):
+        d.line([(0, y), (w, y)], fill=(20, 5, 15, int(235 * min(1, y / (size * 1.2)))))
+    im = im.convert("RGBA")
+    im.alpha_composite(grad, (0, h - grad.height))
+    d = ImageDraw.Draw(im)
+    y = h - band - size // 2 + size
+    for ln in lines:
+        d.text((size, y), ln, font=f, fill=(255, 255, 255, 255))
+        y += lh
+    d.text((size, h - int(size * 1.1)), "afrodate.org", font=_font(max(22, size // 2)), fill=(255, 140, 170, 255))
+    return im.convert("RGB")
+
+
 def image_url(p):
     """URL publique de l'illustration (JPEG : accepté partout par Facebook), créée à la demande depuis l'image de l'article."""
     from PIL import Image
@@ -81,11 +113,12 @@ def image_url(p):
         return base + img
     d = os.path.join(current_app.config["UPLOAD_DIR"], "posters")
     os.makedirs(d, exist_ok=True)
-    name = f"poster_blog_{re.sub(r'[^a-z0-9-]', '', p['slug'])[:60]}.jpg"
+    name = f"poster_blog_v2_{re.sub(r'[^a-z0-9-]', '', p['slug'])[:60]}.jpg"
     out = os.path.join(d, name)
     if not os.path.isfile(out) or os.path.getmtime(out) < os.path.getmtime(src):
         im = Image.open(src).convert("RGB")
         im.thumbnail((1600, 1600))
+        im = _overlay(im, p["title"])
         im.save(out, "JPEG", quality=88)
     return f"{base}/media/poster/{name}"
 
