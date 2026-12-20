@@ -12,7 +12,7 @@ from flask import current_app
 from ..db import audit, ex, now, q, q1, set_setting, setting, setting_int, val
 from . import blogfmt, publiax, shortlinks
 
-CTA = {"fr": "👉 Lire l'article en entier :", "en": "👉 Read the full article:"}
+CTA = {"fr": "Lire l'article en entier :", "en": "Read the full article:"}
 UTM = "?utm_source=facebook&utm_medium=social&utm_campaign=blog_daily"
 DONE = ("published", "uncertain")
 
