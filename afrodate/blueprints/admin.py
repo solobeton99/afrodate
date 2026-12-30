@@ -373,11 +373,11 @@ def moderation():
                            events=q("SELECT * FROM events WHERE status='pending'"), anns=q("SELECT a.*, u.display_name FROM announcements a JOIN users u ON u.id=a.user_id WHERE a.status='pending'"))
 
 
-@bp.route("/moderation/report/<int:rid>", methods=["POST"])
-@needs("moderation")
-def report_decide(rid):
-    r = q1("SELECT * FROM reports WHERE id=?", (rid,)) or abort(404)
-    act = request.form.get("act")
+def decide_report(rid, act, actor_id=None):
+    """Clôt un signalement ; utilisé par l'interface admin et par le MCP. Renvoie ce qui a réellement été fait."""
+    r = q1("SELECT * FROM reports WHERE id=? AND target_type!='support'", (rid,))
+    if not r:
+        raise ValueError("signalement introuvable")
     target_user = None
     if r["target_type"] == "user":
         target_user = r["target_id"]
@@ -397,8 +397,18 @@ def report_decide(rid):
             ex("DELETE FROM posts WHERE id=?", (r["target_id"],))
     elif act == "warn" and target_user:
         notify.send(target_user, "security", name="Avertissement de la modération : respectez les règles de la communauté.")
-    ex("UPDATE reports SET status='closed', reviewer_id=?, decision=? WHERE id=?", (g.user["id"], act, rid))
-    audit(g.user["id"], f"report.{act}", rid, f"{r['target_type']}#{r['target_id']}")
+    ex("UPDATE reports SET status='closed', reviewer_id=?, decision=? WHERE id=?", (actor_id, act, rid))
+    audit(actor_id, f"report.{act}", rid, f"{r['target_type']}#{r['target_id']}")
+    return {"ok": True, "report_id": rid, "decision": act, "member_id": target_user}
+
+
+@bp.route("/moderation/report/<int:rid>", methods=["POST"])
+@needs("moderation")
+def report_decide(rid):
+    try:
+        decide_report(rid, request.form.get("act"), g.user["id"])
+    except ValueError:
+        abort(404)
     return redirect(url_for("admin.moderation"))
 
 
@@ -423,15 +433,25 @@ def post_decide(pid, act):
     return redirect(url_for("admin.moderation"))
 
 
-@bp.route("/moderation/appeal/<int:aid>/<act>", methods=["POST"])
-@needs("moderation")
-def appeal_decide(aid, act):
-    a = q1("SELECT * FROM appeals WHERE id=?", (aid,)) or abort(404)
+def decide_appeal(aid, act, actor_id=None):
+    a = q1("SELECT * FROM appeals WHERE id=?", (aid,))
+    if not a:
+        raise ValueError("appel introuvable")
     ex("UPDATE appeals SET status=? WHERE id=?", ("accepted" if act == "accept" else "rejected", aid))
     if act == "accept":
         ex("UPDATE users SET status='active' WHERE id=?", (a["user_id"],))
     notify.send(a["user_id"], "security", name="Votre appel a été " + ("accepté : compte réactivé." if act == "accept" else "examiné et refusé."))
-    audit(g.user["id"], f"appeal.{act}", aid)
+    audit(actor_id, f"appeal.{act}", aid)
+    return {"ok": True, "member_id": a["user_id"], "decision": act}
+
+
+@bp.route("/moderation/appeal/<int:aid>/<act>", methods=["POST"])
+@needs("moderation")
+def appeal_decide(aid, act):
+    try:
+        decide_appeal(aid, act, g.user["id"])
+    except ValueError:
+        abort(404)
     return redirect(url_for("admin.moderation"))
 
 
@@ -640,9 +660,8 @@ def payout_decide(aid, act):
     return redirect(url_for("admin.withdrawals"))
 
 
-@bp.route("/finance")
-@needs("finance")
-def finance():
+def finance_figures():
+    """Compte de résultat simplifié (page Finance et MCP)."""
     cv = wallet.coin_value_xaf()
     d30 = now(delta_days=-30)
     net_coins = lambda rt: -val("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE bucket IN ('coins_bought','coins_promo') AND ref_type=?", (rt,))
@@ -665,6 +684,13 @@ def finance():
     rows["net"] = rows["badges"] + rows["boosts"] + rows["gifts"] + rows["wa"] + rows["commissions"] + rows["ads"] - rows["fees"]
     # couverture : AfroCash dû ≤ encaissements nets des remboursements
     rows["coverage_ok"] = rows["owed"] + rows["wd_done"] <= max(0, rows["recharges"] - rows["refunds"])
+    return rows
+
+
+@bp.route("/finance")
+@needs("finance")
+def finance():
+    rows = finance_figures()
     by_country = q("SELECT u.country_res c, COALESCE(SUM(p.amount_xaf),0) rec FROM payments p JOIN users u ON u.id=p.user_id WHERE p.status='success' AND p.purpose='coins' GROUP BY u.country_res ORDER BY rec DESC")
     return render_template("admin/finance.html", r=rows, by_country=by_country)
 
