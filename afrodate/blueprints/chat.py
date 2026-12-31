@@ -7,7 +7,7 @@ from ..db import ex, now, parse_dt, q, q1, setting_int, val
 from ..i18n import _
 from ..services import safety
 from ..security import login_required, save_audio, save_image, scam_signal, throttle
-from ..services import notify, tiers
+from ..services import funnel, notify, tiers
 from ..services.core import is_online, ai_run, AIError
 
 bp = Blueprint("chat", __name__)
@@ -160,6 +160,7 @@ def _send(me, other):
     if reply and not q1("SELECT 1 FROM messages WHERE id=? AND ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?))", (reply, me["id"], uid, uid, me["id"])):
         reply = None
     mid = ex("INSERT INTO messages(sender_id,recipient_id,body,kind,media,reply_to,created_at,flagged) VALUES(?,?,?,?,?,?,?,?)", (me["id"], uid, body, kind, media, reply, now(), flagged))
+    funnel.once("first_message_sent", me["id"])
     if flagged:
         ex("INSERT INTO reports(reporter_id,target_type,target_id,reason,detail,created_at) VALUES(0,'message',?,?,?,?)", (mid, "scam_signal", "Signal automatique : demande d'argent suspecte", now()))
         safety.register_scam_flag(me["id"])

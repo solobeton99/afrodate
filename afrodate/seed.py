@@ -100,9 +100,9 @@ PAGES = {
  "how": ("Comment ça marche", "1. Créez votre profil gratuitement. 2. Parcourez les profils, likez, trouvez vos matchs. 3. Discutez sans limite. Les options payantes sont facultatives et décrites sur la page Cadeaux et crédits."),
  "safety": ("Centre de sécurité", "Vérifiez toujours un profil avant de partager vos informations. Ne versez jamais d'argent à quelqu'un que vous n'avez pas rencontré. Un badge de vérification n'est pas une garantie absolue de sécurité ou d'honnêteté. Signalez et bloquez en un clic. Rencontrez-vous dans un lieu public et prévenez un proche."),
  "help": ("Centre d'aide", "Consultez la FAQ, le centre de sécurité ou contactez le support depuis la page Assistance de votre compte."),
- "terms": ("Conditions générales d'utilisation", "Document de travail à faire valider juridiquement avant la mise en production.\n\n1. Réservé aux personnes de 18 ans et plus.\n2. Un seul compte par personne ; les informations doivent être exactes.\n3. Sont interdits : comptes de mineurs, exploitation sexuelle, services sexuels commerciaux, escroqueries sentimentales, chantage, usurpation d'identité, publication de données privées sans consentement, faux comptes présentés comme de vrais célibataires.\n4. La messagerie texte est gratuite. Les options payantes sont facultatives et ne donnent aucun droit à une relation, une réponse ou une rencontre.\n5. AfroDate peut suspendre un compte en cas de violation, avec possibilité d'appel.\n6. Actualités et offres : en créant un compte, vous acceptez de recevoir de temps en temps, par e-mail et dans l'application, les actualités, conseils et offres d'AfroDate. Chaque message contient un lien pour vous désinscrire en un clic, et vous pouvez aussi le faire dans vos paramètres. Les messages liés à votre compte (sécurité, messages reçus) restent envoyés.\n7. Mise en avant : votre profil (prénom, âge, ville, photo principale) peut être présenté sur les pages et réseaux sociaux d'AfroDate pour promouvoir le service. Aucun numéro de téléphone ni e-mail n'est jamais publié. Vous pouvez demander le retrait à tout moment depuis vos paramètres ou en nous écrivant."),
+ "terms": ("Conditions générales d'utilisation", "Document de travail à faire valider juridiquement avant la mise en production.\n\n1. Réservé aux personnes de 18 ans et plus.\n2. Un seul compte par personne ; les informations doivent être exactes.\n3. Sont interdits : comptes de mineurs, exploitation sexuelle, services sexuels commerciaux, escroqueries sentimentales, chantage, usurpation d'identité, publication de données privées sans consentement, faux comptes présentés comme de vrais célibataires.\n4. La messagerie texte est gratuite. Les options payantes sont facultatives et ne donnent aucun droit à une relation, une réponse ou une rencontre.\n5. AfroDate peut suspendre un compte en cas de violation, avec possibilité d'appel.\n6. Actualités et offres : si vous l'avez accepté (case facultative à l'inscription ou dans vos paramètres), vous recevez de temps en temps, par e-mail et dans l'application, les actualités, conseils et offres d'AfroDate. Chaque message contient un lien pour vous désinscrire en un clic, et vous pouvez aussi le faire dans vos paramètres. Les messages liés à votre compte (sécurité, messages reçus) restent envoyés.\n7. Mise en avant : uniquement si vous l'avez accepté (case facultative), votre profil (prénom, âge, ville, photo principale) peut être présenté sur l'accueil et les réseaux sociaux d'AfroDate pour promouvoir le service. Aucun numéro de téléphone ni e-mail n'est jamais publié. Vous pouvez demander le retrait à tout moment depuis vos paramètres ou en nous écrivant."),
  "privacy": ("Politique de confidentialité", "Document de travail à faire valider juridiquement.\n\nDonnées collectées : compte, profil, messages, journaux techniques. Les documents d'identité et selfies sont chiffrés au repos, accessibles uniquement aux personnes habilitées, consultations journalisées, et supprimés après la décision de vérification. Aucun numéro WhatsApp n'est affiché sans votre accord. Les données de rencontre ne sont jamais transmises à Afroly ni aux annonceurs. Vous pouvez télécharger ou supprimer vos données depuis Paramètres."),
- "cookies": ("Politique de cookies", "AfroDate utilise des cookies de session (indispensables), de préférence de langue/thème et une mesure d'audience anonyme sans publicité ciblée."),
+ "cookies": ("Politique de cookies", "AfroDate utilise des cookies de session (indispensables), de préférence de langue/thème et une mesure d'audience anonyme. Un cookie publicitaire de Meta (Facebook, Instagram) n'est déposé que si vous l'acceptez ; il sert à mesurer nos publicités et vous pouvez changer d'avis en bas de page. Le site fonctionne de la même façon si vous refusez."),
  "rules": ("Règles de la communauté", "Respect, honnêteté, consentement. Aucune demande d'argent, aucun contenu sexuel non consenti, aucun harcèlement. Les contenus publics sont modérés."),
  "refund": ("Politique de remboursement", "Document de travail. Les recharges d'AfroCoins non utilisées peuvent être remboursées sur demande selon les conditions du prestataire de paiement. Les AfroCoins dépensés ne sont pas remboursables, sauf erreur technique avérée."),
  "credits": ("Politique des crédits et cadeaux", "Les AfroCoins sont une monnaie virtuelle interne. Les cadeaux virtuels ne sont pas des objets physiques livrés. Les AfroCoins promotionnels ne sont jamais convertibles en argent. Le paiement n'accorde aucun droit à une relation, à une réponse ou à une rencontre."),
@@ -132,6 +132,16 @@ AFROLY_CAMPAIGNS = [
 PLACEMENTS = "dashboard,discover,feed,gifts,wallet,recharge_ok,withdraw_ok,public,menu"
 
 AI_FEATURES_MODEL = "openai/gpt-4o-mini"
+
+
+OPTIN_WORDING = [
+    ("terms", "6. Actualités et offres : en créant un compte, vous acceptez de recevoir de temps en temps, par e-mail et dans l'application, les actualités, conseils et offres d'AfroDate.",
+     "6. Actualités et offres : si vous l'avez accepté (case facultative à l'inscription ou dans vos paramètres), vous recevez de temps en temps, par e-mail et dans l'application, les actualités, conseils et offres d'AfroDate."),
+    ("terms", "7. Mise en avant : votre profil (prénom, âge, ville, photo principale) peut être présenté sur les pages et réseaux sociaux d'AfroDate pour promouvoir le service.",
+     "7. Mise en avant : uniquement si vous l'avez accepté (case facultative), votre profil (prénom, âge, ville, photo principale) peut être présenté sur l'accueil et les réseaux sociaux d'AfroDate pour promouvoir le service."),
+    ("cookies", "une mesure d'audience anonyme sans publicité ciblée.",
+     "une mesure d'audience anonyme. Un cookie publicitaire de Meta (Facebook, Instagram) n'est déposé que si vous l'acceptez ; il sert à mesurer nos publicités et vous pouvez changer d'avis en bas de page. Le site fonctionne de la même façon si vous refusez."),
+]
 
 
 def seed_reference():
@@ -168,6 +178,11 @@ def seed_reference():
         _full = PAGES["terms"][1]  # texte complet (déjà avec la clause 6) ; restaure aussi un corps abîmé
         _old = _t["body"] or ""
         ex("UPDATE pages SET body=? WHERE slug='terms' AND lang='fr'", (_full if len(_old) < 100 else _old + "\n" + _full[_full.index("6. Actualités"):],))
+    # textes déjà en base : seules les phrases d'origine, non modifiées par l'administrateur, sont mises à jour
+    for _slug, _old_s, _new_s in OPTIN_WORDING:
+        _p = q1("SELECT body FROM pages WHERE slug=? AND lang='fr'", (_slug,))
+        if _p is not None and _old_s in (_p["body"] or ""):
+            ex("UPDATE pages SET body=? WHERE slug=? AND lang='fr'", (_p["body"].replace(_old_s, _new_s), _slug))
     for g in q_countries():
         ex("INSERT INTO groups(name,kind,country) SELECT ?, 'country', ? WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='country' AND country=?)", (f"Célibataires — {g[1]}", g[0], g[0]))
     ex("INSERT INTO groups(name,kind) SELECT 'Diaspora africaine','diaspora' WHERE NOT EXISTS(SELECT 1 FROM groups WHERE kind='diaspora')")
@@ -182,7 +197,7 @@ def seed_reference():
         "legal.contact_email": "", "payments.mode": "sandbox", "payments.live_enabled": "0",
         "cash.coin_value_xaf": "5", "cash.creator_share": "0.5", "cash.hold_days": "30", "fraud.new_days": "14", "fraud.new_daily_xaf": "30000", "fraud.new_weekly_xaf": "60000", "fraud.big_buy_xaf": "100000", "fraud.new_gift_cap_coins": "2000", "fraud.suspend_on_chargeback": "1",
         "withdraw.commission_pct": "10", "withdraw.min_xaf": "5000", "withdraw.auto_approve": "0",
-        "reg.max_per_device_day": "3", "social.facebook": "", "social.instagram": "", "social.x": "", "social.telegram": "", "social.tiktok": "",
+        "reg.max_per_device_day": "3", "reg.max_per_ip_hour": "80", "social.facebook": "", "social.instagram": "", "social.x": "", "social.telegram": "", "social.tiktok": "",
         "ai.monthly_budget_usd": "0", "verif.retention_days": "7", "welcome.bonus_coins": "20", "referral.bonus_coins": "50", "referral.cap": "20",
         "msg.unanswered_cap": "3", "wa.min_xaf": "0",
     }

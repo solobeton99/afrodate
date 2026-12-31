@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}{{ _("Aperçu des membres") }} — {{ site_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block content %}<section class="block"><div class="wrap"><h1>{{ _("Aperçu des membres") }}</h1><p class="muted">{{ _("Seuls les membres qui ont donné leur accord apparaissent ici. Créez un compte gratuit pour voir tous les profils, aimer et écrire.") }}</p>
+{% if members %}{% include "partials/members.html" %}{% else %}<div class="card center"><p>{{ _("Pour protéger nos membres, les profils sont visibles après une inscription gratuite.") }}</p><a class="btn" href="/register">{{ _("Créer mon compte gratuit") }}</a></div>{% endif %}
+</div></section>{% include "partials/sticky_cta.html" %}{% endblock %}

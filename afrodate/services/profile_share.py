@@ -10,6 +10,14 @@ from ..db import ex, now, q1
 PHONE_RE = re.compile(r"\+?\d[\d\s().-]{7,}")
 
 
+CONTACT_RE = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+|(?:https?://|www\.)\S+|\b(?:wa\.me|t\.me)/\S+|@[\w.]{3,}", re.I)
+
+
+def public_text(s):
+    """Texte libre d'un membre montré à un visiteur non inscrit : téléphones, e-mails, liens et pseudos retirés."""
+    return re.sub(r"[ \t]{2,}", " ", CONTACT_RE.sub("", PHONE_RE.sub("", s or ""))).strip()
+
+
 def profile_url(u):
     return f"{current_app.config['BASE_URL']}/p/{u['referral_code']}"
 
@@ -27,7 +35,7 @@ def profile_text(u):
         pass
     place = ", ".join(x for x in (u["city"], u["country_res"]) if x)
     head = f"{who}{', ' + str(age) + ' ans' if age else ''}{(' — ' + place) if place else ''}."
-    bio = PHONE_RE.sub("", (u["bio"] or "").strip())[:240]
+    bio = public_text(u["bio"])[:240]
     return f"{head} Je cherche {seek}." + (f"\n\n{bio}" if bio else "")
 
 
@@ -45,6 +53,8 @@ def ensure_profile_post(uid):
 
 def set_optin(uid, yes):
     """OUI : active le lien public + met le profil en file d'approbation. NON : retire les publications non encore publiées."""
+    from ..db import consent_log
+    consent_log(uid, "social", yes, "membre")
     if yes:
         ex("UPDATE users SET fb_optin=1, public_profile=1 WHERE id=?", (uid,))
         return ensure_profile_post(uid)

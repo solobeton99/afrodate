@@ -9,8 +9,22 @@ from flask import Flask, flash, g, render_template, request, session, redirect, 
 from markupsafe import Markup
 
 from . import db as dbm
-import time as _time
-_ASSET_V = str(int(_time.time()))
+
+
+def _asset_version():
+    """Empreinte du contenu de /static (css + js) : elle ne change que si un fichier change.
+    Avant, elle valait l'heure de démarrage de chaque processus : les visiteurs retéléchargeaient tout à chaque redémarrage."""
+    import hashlib
+    h = hashlib.sha256()
+    root = os.path.join(os.path.dirname(__file__), "static")
+    for sub in ("css", "js"):
+        for f in sorted(os.listdir(os.path.join(root, sub))):
+            with open(os.path.join(root, sub, f), "rb") as fh:
+                h.update(f.encode() + fh.read())
+    return h.hexdigest()[:10]
+
+
+_ASSET_V = _asset_version()
 from .db import get_db, q, q1, ex, now, setting, flag, close_db, init_db
 from .i18n import _, best_lang, CODES, RTL, LANGS, fmt_num
 from .security import check_csrf, client_ip, csrf_token, has_perm, sha
@@ -96,10 +110,8 @@ def _device(ua):
 
 
 def _browser(ua):
-    for k in ("Edg", "OPR", "Firefox", "Chrome", "Safari"):
-        if k in (ua or ""):
-            return {"Edg": "Edge", "OPR": "Opera"}.get(k, k)
-    return "autre"
+    from .services.funnel import browser_of
+    return browser_of(ua)
 
 
 IMP_BLOCKED = {"me.delete_account", "me.settings", "shop.withdraw", "shop.payout_account", "shop.buy", "shop.sandbox_pay"}
@@ -147,14 +159,24 @@ def _hooks(app):
         resp.headers.setdefault("Content-Security-Policy",
                                 "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
                                 "script-src 'self'; connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.twitch.tv https://www.facebook.com; frame-ancestors 'self'; form-action 'self'; base-uri 'self'")
+        from .services import metaads as _ma
+        if not (g.get("user") and not g.get("fbq_event")) and resp.mimetype == "text/html" and _ma.pixel_id():
+            resp.headers["Content-Security-Policy"] = resp.headers["Content-Security-Policy"].replace("script-src 'self'", "script-src 'self' https://connect.facebook.net") \
+                .replace("connect-src 'self'", "connect-src 'self' https://www.facebook.com https://connect.facebook.net")
+        if resp.mimetype == "text/html" and (g.get("user") or request.path.startswith(("/register", "/login", "/onboarding", "/forgot", "/reset", "/auth/", "/me"))):
+            resp.headers["Cache-Control"] = "private, no-store"  # inscription, connexion et espace membre : jamais une copie périmée ni partagée
+        elif request.path.startswith("/static/") and request.args.get("v") and resp.status_code == 200:
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         try:
             p = request.path
-            if request.method == "GET" and resp.status_code == 200 and resp.mimetype == "text/html" \
+            prefetch = "prefetch" in (request.headers.get("Sec-Purpose") or request.headers.get("Purpose") or "").lower()
+            if request.method == "GET" and p != "/offline" and not prefetch and resp.status_code == 200 and resp.mimetype == "text/html" \
                     and not p.startswith(("/static", "/media", "/api", "/admin", "/poll", "/webhooks", "/ad/", "/sw.js")) and "/poll" not in p:
                 vid = request.cookies.get("vid")
                 new = False
                 if not vid:
                     vid, new = secrets.token_hex(8), True
+                    g.new_vid = vid
                 from .services import webstats as _ws
                 ref = _ws.host_of(request.referrer)
                 src = request.args.get("utm_source") or (ref if ref and ref not in request.host else "direct")
@@ -164,8 +186,12 @@ def _hooks(app):
                     ex("INSERT INTO pageviews(path,vid,user_id,country,device,browser,source,utm,created_at,lang,os,ref_url,utmm) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                        (p[:200], vid, g.user["id"] if g.user else None, country, _device(ua), _browser(ua), src[:80], request.args.get("utm_campaign"), now(),
                         _ws.lang_of(request.headers.get("Accept-Language")), _ws.os_of(ua), None if src == "direct" else _ws.ref_url_of(request.referrer), (request.args.get("utm_medium") or "")[:30] or None))
+                from .services import funnel as _fn
+                _fn.attribution()
+                if not g.user and p in ("/", "/register"):
+                    _fn.record("homepage_view" if p == "/" else "register_page_view", vid=vid)
                 if new:
-                    resp.set_cookie("vid", vid, max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax")
+                    resp.set_cookie("vid", vid, max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax", secure=app.config["SESSION_COOKIE_SECURE"])
         except Exception:
             pass
         return resp
@@ -203,7 +229,7 @@ def _hooks(app):
             unread_notif = q1("SELECT COUNT(*) c FROM notifications WHERE user_id=? AND `read`=0", (g.user["id"],))["c"]
         from .services.core import COMMUNITIES, COMMUNITY_LABEL
         return dict(COMMUNITIES=COMMUNITIES, COMMUNITY_LABEL=COMMUNITY_LABEL, _=_, t=_, csrf_token=csrf_token, cash_money=cash_money, cash_eur=cash_eur, pay_logo=__import__('afrodate.services.payments', fromlist=['x']).pay_logo, lang=g.get("lang", "fr"), dir=g.get("dir", "ltr"), LANGS=LANGS,
-                    me=g.get("user"), on_phone=bool(__import__("re").search(r"mobi|android|iphone|ipad", (request.headers.get("User-Agent") or "").lower())), asset_v=_ASSET_V, is_vip=bool(g.get("user") and g.user["premium_tier"] and g.user["premium_until"] and g.user["premium_until"] > now()), unread_msg=unread_msg, nav_matches=nav_matches, unread_notif=unread_notif, setting=setting, flag=flag,
+                    me=g.get("user"), ads_pixel=_ads_pixel, inapp=_inapp(), on_phone=bool(__import__("re").search(r"mobi|android|iphone|ipad", (request.headers.get("User-Agent") or "").lower())), asset_v=_ASSET_V, is_vip=bool(g.get("user") and g.user["premium_tier"] and g.user["premium_until"] and g.user["premium_until"] > now()), unread_msg=unread_msg, nav_matches=nav_matches, unread_notif=unread_notif, setting=setting, flag=flag,
                     has_perm=has_perm, ad_slot=_ad_slot, money=money, age_of=_age, fmt=fmt_num, site_name=setting("site.name", "AfroDate"),
                     base_url=app.config["BASE_URL"], completion=_completion, badges_of=_badges_of, qs_with=_qs_with, online=_online, boosted=_boosted, ustyle=_ustyle,
                     zodiac=_zodiac, flag_of=lambda c: __import__('afrodate.services.webstats', fromlist=['x']).flag(c), countries=lambda: q("SELECT * FROM countries WHERE active=1 ORDER BY name"), country_name=_country_name, OTP_ECHO=app.config["OTP_ECHO"])
@@ -240,6 +266,11 @@ def _hooks(app):
         except Exception:  # noqa
             return url
 
+    @app.template_filter("nocontact")
+    def _nocontact(s):
+        from .services.profile_share import public_text
+        return public_text(s)
+
     @app.template_filter("nl2br")
     def _nl2br(s):
         from markupsafe import escape
@@ -256,6 +287,21 @@ def _hooks(app):
     @app.template_filter("csvlist")
     def _csvlist(s):
         return [x.strip() for x in (s or "").split(",") if x.strip()]
+
+
+def _inapp():
+    from .services.funnel import inapp_of
+    return inapp_of(request.headers.get("User-Agent"))
+
+
+def _ads_pixel():
+    """Contexte du Pixel Facebook pour la page en cours : None si non configuré ou dans l'espace membre."""
+    from .services import metaads
+    pid = metaads.pixel_id()
+    ev = g.get("fbq_event")
+    if not pid or (g.get("user") and not ev):
+        return None
+    return dict(id=pid, consent=metaads.consent(), event=ev)
 
 
 def _zodiac(bd):

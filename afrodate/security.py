@@ -47,17 +47,26 @@ def sha(s):
 def csrf_token():
     if "csrf" not in session:
         session["csrf"] = secrets.token_urlsafe(24)
+        # sinon le jeton disparaît dès que le téléphone ferme l'appli Facebook en arrière-plan : le formulaire répondait « 400 CSRF »
+        session.permanent = True
     return session["csrf"]
 
 
+CSRF_SOFT = {"auth.register", "auth.login"}  # ces vues réaffichent leur formulaire avec un message clair au lieu d'une page d'erreur
+
+
 def check_csrf():
+    g.csrf_expired = False
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
     ep = request.endpoint or ""
-    if ep.startswith(("api.", "webhooks.")) or request.path in ("/mcp",) or request.path.startswith(("/api/v1/", "/webhooks/", "/unsubscribe/")):
+    if ep.startswith(("api.", "webhooks.")) or request.path in ("/mcp", "/t/e") or request.path.startswith(("/api/v1/", "/webhooks/", "/unsubscribe/")):
         return
     tok = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
     if not tok or not hmac.compare_digest(tok, session.get("csrf", "")):
+        if ep in CSRF_SOFT:
+            g.csrf_expired = True  # la vue ne traite RIEN et redonne un jeton neuf
+            return
         abort(400, "CSRF")
 
 

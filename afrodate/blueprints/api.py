@@ -625,6 +625,14 @@ def d_poster_cancel(a):
     return {"ok": True}
 
 
+def d_funnel(a):
+    """Entonnoir d'inscription : étapes, abandons, erreurs, coupures. Aucune donnée personnelle."""
+    from ..services import funnel, metaads
+    r = funnel.report(a.get("days") or 7, str(a.get("start") or ""), str(a.get("end") or ""), **{k: a.get(k) for k, _c in funnel.FILTERS})
+    r["publicite_meta"] = metaads.status()
+    return r
+
+
 def d_web_stats(a):
     """Statistiques web : visiteurs, pages vues, pays, sources, heures, pages, appareils, entonnoir (période 1/7/30/90 j, filtres country/source)."""
     from ..services import webstats
@@ -1028,6 +1036,7 @@ TOOLS = {
     "create_fb_poster": ("Crée un poster publicitaire Facebook depuis une image (image_base64 ou image_url https), avec titre/sous-titre/légende variés automatiquement et un lien court NEUF unique. Option scheduled_at (UTC). Ne publie pas.", S({"image_base64": {"type": "string"}, "image_url": {"type": "string"}, "headline": {"type": "string"}, "tagline": {"type": "string"}, "caption": {"type": "string"}, "dest_url": {"type": "string"}, "template": {"type": "string"}, "scheduled_at": {"type": "string"}}), d_poster_create, "write", False),
     "publish_fb_poster": ("SENSIBLE (publication publique Facebook via Publiax) : publie un poster. Plafond quotidien anti-spam (force=true pour passer outre). Exige scope write et confirm=true. Rapporte le statut réel ; ne renvoie jamais après un statut incertain sans vérification.", S({"poster_id": {"type": "integer"}, "force": {"type": "boolean"}, "confirm": {"type": "boolean"}}, ("poster_id", "confirm")), d_poster_publish, "write", True),
     "cancel_fb_poster": ("Annule la programmation d'un poster (retour en brouillon).", S({"poster_id": {"type": "integer"}}, ("poster_id",)), d_poster_cancel, "write", False),
+    "conversion_funnel": ("Entonnoir de conversion : accueil, bouton, formulaire, compte créé, profil, photo, premier message ; visiteurs uniques, taux et abandons par étape, erreurs du formulaire, vraies coupures, découpage par pays, appareil, navigateur, source, campagne. Filtres : days, start/end (AAAA-MM-JJ), country, device, browser, source, medium, utm.", S({"days": {"type": "integer"}, "start": {"type": "string"}, "end": {"type": "string"}, "country": {"type": "string"}, "device": {"type": "string"}, "browser": {"type": "string"}, "source": {"type": "string"}, "medium": {"type": "string"}, "utm": {"type": "string"}}), d_funnel, "read", False),
     "web_stats": ("Statistiques web complètes : KPI (visiteurs, pages vues, nouveaux, rebond, inscriptions, conversion) avec variation vs période précédente, tendance, pays, sources/réseaux sociaux/campagnes, heures, pages, appareils, langues, entonnoir. Params : days (1/7/30/90), country (code ISO), source, tz (décalage heures).", S({"days": {"type": "integer"}, "country": {"type": "string"}, "source": {"type": "string"}, "tz": {"type": "integer"}}), d_web_stats, "read", False),
     "profile_visits_stats": ("Visites de profils entre membres : totaux 7/30 jours, membres qui se cachent, notifications envoyées. Chiffres globaux uniquement, jamais de noms.", S({}), d_visits_stats, "read", False),
     "premium_status": ("Fonctionnalités premium : paiements actifs ou non, membres réels / seuil (1000), prix et modes de chaque fonctionnalité.", S({}), d_premium_status, "read", False),

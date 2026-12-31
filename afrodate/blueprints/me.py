@@ -2,16 +2,17 @@ import json
 import os
 import random
 import secrets
+from datetime import datetime
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for)
 from werkzeug.security import check_password_hash
 
-from ..db import audit, ex, now, q, q1, setting, setting_int, val
+from ..db import audit, consent_log, ex, now, q, q1, setting, setting_int, val
 from ..i18n import _
-from ..security import (_fernet, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
+from ..security import (_fernet, client_ip, decrypt, encrypt, login_required, norm_phone, save_audio, save_image, sign_media, throttle)
 from ..services import visits as visits_svc
 from ..services import album as album_svc
-from ..services import notify, tiers, wallet
+from ..services import funnel, notify, tiers, wallet
 from ..services import photos as photos_svc
 from ..services.core import COMMUNITY_LABEL, age_of, compat_breakdown, compatibility, completion, grant_badge, is_online, refresh_badges, user_badges
 
@@ -77,31 +78,117 @@ def suggestions(viewer, n=6):
 
 
 # ------------------------------------------------------------- onboarding
+# (clé, facultatif) — « birth » n'apparaît que pour les comptes créés avec Google
+ONB = [("birth", False), ("you", False), ("place", False), ("photo", True), ("goals", True), ("bio", True), ("whatsapp", True), ("verify", True)]
+
+
+def onb_steps(u):
+    return [k for k, _o in ONB if k != "birth" or not u["birthdate"]]
+
+
+def onb_next(u):
+    """Première étape utile : on ne redemande jamais ce qui est déjà rempli."""
+    if not u["birthdate"]:
+        return "birth"
+    if not u["gender"] or not u["seeking"]:
+        return "you"
+    if not u["country_res"]:
+        return "place"
+    if not u["main_photo"] and not val("SELECT COUNT(*) FROM photos WHERE user_id=? AND status='pending'", (u["id"],)):
+        return "photo"
+    if not (u["goals"] or "").strip(","):
+        return "goals"
+    if not u["bio"]:
+        return "bio"
+    return "whatsapp" if not u["wa_enc"] else "verify"
+
+
+def _onb_save(u, step, f):
+    """Enregistre une étape. Retourne un message d'erreur ou None."""
+    uid = u["id"]
+    if step == "birth":
+        from .auth import account_completed, birth_error, read_birthdate
+        birth = read_birthdate(f)
+        err = birth_error(birth)
+        if err:
+            funnel.errors([err])
+            return _("AfroDate est réservé aux personnes de 18 ans et plus.") if err == "underage" else _("Date de naissance invalide.")
+        if not f.get("terms"):
+            funnel.errors(["terms"])
+            return _("Vous devez accepter les conditions générales.")
+        ex("UPDATE users SET newsletter=?, birthdate=?, terms_at=? WHERE id=?", (1 if f.get("marketing") else 0, birth, now(), uid))
+        account_completed(uid, u["email"], f, "google" if u["oauth_provider"] == "google" else "social")
+    elif step == "you":
+        if f.get("gender") not in ("man", "woman") or f.get("seeking") not in ("man", "woman", "both"):
+            return _("Choisissez une réponse à chaque question.")
+        ex("UPDATE users SET gender=?, seeking=? WHERE id=?", (f["gender"], f["seeking"], uid))
+    elif step == "place":
+        if not q1("SELECT 1 FROM countries WHERE code=? AND active=1", (f.get("country") or "",)):
+            return _("Choisissez votre pays.")
+        ex("UPDATE users SET country_res=?, country_origin=COALESCE(country_origin,?), city=COALESCE(NULLIF(?,''),city) WHERE id=?", (f["country"], f["country"], (f.get("city") or "").strip()[:60], uid))
+    elif step == "photo":
+        if not photos_svc.submit(uid, request.files.get("photo"), main=True):
+            return _("Ajoutez une photo (JPG ou PNG, 8 Mo maximum) ou passez cette étape.")
+    elif step == "goals":
+        from ..services import goals as goals_svc
+        if not goals_svc.clean(f.getlist("goals")):
+            return _("Choisissez au moins un objectif ou passez cette étape.")
+        goals_svc.save(uid, f.getlist("goals"))
+    elif step == "bio":
+        if not (f.get("bio") or "").strip():
+            return _("Écrivez quelques mots ou passez cette étape.")
+        ex("UPDATE users SET bio=? WHERE id=?", (f["bio"].strip()[:600], uid))
+    elif step == "whatsapp":
+        num = norm_phone(f.get("wa_number"))
+        if not num:
+            return _("Numéro WhatsApp invalide (format international, ex. +237...).")
+        ex("UPDATE users SET wa_enc=?, wa_policy='private' WHERE id=?", (encrypt(num), uid))
+    return None
+
+
+def _onb_finish(uid):
+    u = q1("SELECT * FROM users WHERE id=?", (uid,))
+    if u["gender"] and u["seeking"] and u["country_res"] and not u["onboarded_at"]:
+        ex("UPDATE users SET onboarded_at=? WHERE id=?", (now(), uid))
+        funnel.once("onboarding_completed", uid)
+    refresh_badges(uid)
+
+
 @bp.route("/onboarding", methods=["GET", "POST"])
 @login_required
 def onboarding():
+    """Profil complété petit à petit après la création du compte : une question par écran, étapes facultatives à passer."""
+    from .auth import MONTHS
+    from ..services import metaads, webstats
     u = g.user
+    steps = onb_steps(u)
+    optional = {k for k, o in ONB if o}
+    step = request.values.get("step") or onb_next(u)
+    if step not in steps or (not u["birthdate"] and step != "birth"):
+        step = steps[0] if u["birthdate"] else "birth"
+    error = None
     if request.method == "POST":
-        f = request.form
-        if not u["birthdate"]:
-            a = age_of(f.get("birthdate"))
-            if a is None or a < 18 or a > 100:
-                flash(_("AfroDate est réservé aux personnes de 18 ans et plus."), "error")
-                return render_template("me/onboarding.html"), 400
-            if not f.get("terms"):
-                flash(_("Vous devez accepter les conditions générales."), "error")
-                return render_template("me/onboarding.html"), 400
-            ex("UPDATE users SET newsletter=1, birthdate=?, terms_at=?, gender=COALESCE(?,gender), seeking=COALESCE(?,seeking) WHERE id=?",
-               (f["birthdate"], now(), f.get("gender") or None, f.get("seeking") or None, u["id"]))
-        photos_svc.submit(u["id"], request.files.get("photo"), main=True)
-        from ..services import goals as goals_svc
-        if f.getlist("goals"):
-            goals_svc.save(u["id"], f.getlist("goals"))
-        ex("UPDATE users SET bio=COALESCE(NULLIF(?,''),bio), interests=COALESCE(NULLIF(?,''),interests), country_res=COALESCE(NULLIF(?,''),country_res), city=COALESCE(NULLIF(?,''),city) WHERE id=?",
-           ((f.get("bio") or "")[:600], (f.get("interests") or "")[:300], f.get("country"), (f.get("city") or "")[:60], u["id"]))
-        refresh_badges(u["id"])
-        return redirect(url_for("me.dashboard"))
-    return render_template("me/onboarding.html")
+        skip = request.form.get("skip") and step in optional
+        error = None if skip or step == "verify" else _onb_save(u, step, request.form)
+        if not error:
+            i = steps.index(step)
+            nxt = steps[i + 1] if i + 1 < len(steps) else None
+            if step == "place" or nxt is None:
+                _onb_finish(u["id"])  # l'essentiel est là : le membre peut déjà découvrir et écrire
+            if step == "birth":
+                nxt = "you"
+            if nxt:
+                return redirect(url_for("me.onboarding", step=nxt))
+            flash(_("Bravo, votre profil est prêt ! Découvrez les membres."), "ok")
+            return redirect(url_for("discover.index"))
+    else:
+        funnel.once("onboarding_started", u["id"])
+        g.fbq_event = metaads.pop_browser_event()  # une seule fois, juste après la création réelle du compte
+    guess = u["country_res"] or webstats.country_of(request.headers, client_ip())
+    y = datetime.utcnow().year
+    i = steps.index(step)
+    return render_template("me/onboarding.html", step=step, n=i + 1, total=len(steps), pct=int(100 * (i + 1) / (len(steps) + 1)), optional=step in optional, error=error, guess=guess, f=request.form,
+                           months=MONTHS, years=range(y - 18, y - 100, -1), prev=steps[i - 1] if i and steps[i - 1] != "birth" else None), 400 if error else 200
 
 
 def set_main_photo(uid, name):
@@ -451,6 +538,11 @@ def settings():
             ex("UPDATE users SET notif_prefs=? WHERE id=?", (json.dumps(prefs), u["id"]))
         elif sec == "news":
             ex("UPDATE users SET newsletter=? WHERE id=?", (1 if f.get("newsletter") else 0, u["id"]))
+            if bool(f.get("newsletter")) != bool(u["newsletter"]):
+                consent_log(u["id"], "marketing", bool(f.get("newsletter")), "paramètres")
+            if f.get("has_social") and bool(f.get("social")) != (u["fb_optin"] == 1):
+                from ..services import profile_share
+                profile_share.set_optin(u["id"], bool(f.get("social")))
         elif sec == "display":
             ex("UPDATE users SET theme=?, lang=? WHERE id=?", (f.get("theme", "light"), f.get("lang", "fr"), u["id"]))
             session["lang"] = f.get("lang", "fr")

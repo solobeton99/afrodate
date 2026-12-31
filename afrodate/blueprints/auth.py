@@ -9,10 +9,10 @@ from datetime import datetime
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..db import audit, ex, now, parse_dt, q, q1, setting, setting_int, val
+from ..db import audit, consent_log, ex, now, parse_dt, q, q1, setting, setting_int, val
 from ..i18n import _
 from ..security import (EMAIL_RE, client_ip, encrypt, save_image, login_required, new_totp_secret, norm_phone, rate_limit, sha, throttle, verify_totp)
-from ..services import notify, wallet
+from ..services import funnel, metaads, notify, wallet
 from ..services.core import age_of, refresh_badges
 
 bp = Blueprint("auth", __name__)
@@ -22,7 +22,10 @@ def start_session(user_id):
     token = secrets.token_urlsafe(24)
     ex("INSERT INTO user_sessions(token,user_id,ua,ip,created_at,last_seen) VALUES(?,?,?,?,?,?)",
        (token, user_id, request.headers.get("User-Agent", "")[:200], client_ip(), now(), now()))
+    src = session.get("src")  # provenance de la visite : conservée pour relier l'inscription à la publicité
     session.clear()
+    if src:
+        session["src"] = src
     session["sid"] = token
     session.permanent = True
     ex("UPDATE users SET last_seen=? WHERE id=?", (now(), user_id))
@@ -64,80 +67,148 @@ def make_token(uid, kind, hours=48):
 
 
 # --------------------------------------------------------------- inscription
+MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"]
+
+
+def read_birthdate(f):
+    """Date AAAA-MM-JJ à partir de trois listes (jour, mois, année) ou d'un champ date. None si impossible (31 février…).
+    Trois listes : le calendrier d'Android s'ouvre sur aujourd'hui et oblige à remonter 20 ou 30 ans mois par mois."""
+    if f.get("birthdate"):
+        return f["birthdate"].strip()[:10]
+    try:
+        return datetime(int(f.get("birth_y", "")), int(f.get("birth_m", "")), int(f.get("birth_d", ""))).strftime("%Y-%m-%d")
+    except ValueError:
+        return None
+
+
+def birth_error(birthdate):
+    age = age_of(birthdate)
+    if age is None or age > 100 or age < 0:
+        return "birth_invalid"
+    return "underage" if age < 18 else None
+
+
+def _reg_msgs():
+    return {
+        "email_missing": _("Indiquez votre e-mail."), "email_invalid": _("E-mail invalide."), "phone_invalid": _("Numéro invalide (format international, ex. +237...)."),
+        "password_short": _("Mot de passe : 8 caractères minimum."), "name_missing": _("Indiquez votre prénom."), "birth_invalid": _("Date de naissance invalide."),
+        "underage": _("AfroDate est réservé aux personnes de 18 ans et plus."), "terms": _("Vous devez accepter les conditions générales."),
+        "exists": _("Ce compte existe déjà. Connectez-vous."), "limit": _("Trop d'inscriptions depuis cet appareil. Réessayez plus tard."),
+        "session": _("La page était restée ouverte trop longtemps. Saisissez de nouveau votre mot de passe et validez."), "bot": _("Inscription refusée. Rechargez la page et réessayez."),
+    }
+
+
+def register_limit_reached():
+    """Anti-abus par APPAREIL (cookie), avec un plafond large par adresse IP.
+    L'ancienne règle comptait « adresse IP + navigateur » : les opérateurs mobiles partagent une adresse entre des milliers d'abonnés et tous les
+    Chrome Android récents se présentent de la même façon. Trois inscrits suffisaient donc à bloquer tout un quartier pendant 24 h."""
+    day = now(delta_days=-1)
+    vid = (request.cookies.get("vid") or "")[:40]
+    per_device = setting_int("reg.max_per_device_day", 3)
+    if vid:
+        if val("SELECT COUNT(*) FROM users WHERE reg_vid=? AND created_at>?", (vid, day)) >= per_device:
+            return True
+    elif val("SELECT COUNT(*) FROM users WHERE reg_fp=? AND created_at>?", (_fp(), day)) >= per_device:
+        return True  # navigateur sans cookie : profil type d'un robot, l'ancienne règle stricte s'applique
+    return False
+
+
+def _fp():
+    return sha(client_ip() + request.headers.get("User-Agent", ""))
+
+
+def _form_page(f, codes=(), status=200):
+    msgs = _reg_msgs()
+    y = datetime.utcnow().year
+    return render_template("auth/register.html", f=f, codes=list(codes), errors=[(c, msgs[c]) for c in codes], months=MONTHS, years=range(y - 18, y - 100, -1),
+                           chrome_url=chrome_intent("/register")), status
+
+
+def chrome_intent(path):
+    """Lien qui rouvre la page dans Chrome (Android) : Google interdit sa connexion dans les navigateurs intégrés à Facebook et Instagram."""
+    if "android" not in request.headers.get("User-Agent", "").lower():
+        return None
+    base = urllib.parse.urlparse(current_app.config["BASE_URL"])
+    src = session.get("src") or {}
+    args = {k: v for k, v in (("utm_source", src.get("s")), ("utm_medium", src.get("m")), ("utm_campaign", src.get("c")), ("ref", session.get("ref"))) if v}
+    url = path + ("?" + urllib.parse.urlencode(args) if args else "")
+    full = f"{base.scheme}://{base.netloc}{url}"
+    return f"intent://{base.netloc}{url}#Intent;scheme={base.scheme};package=com.android.chrome;S.browser_fallback_url={urllib.parse.quote(full, safe='')};end"
+
+
 @bp.route("/register", methods=["GET", "POST"])
 def register():
+    """Inscription en une seule étape : prénom, e-mail, date de naissance, mot de passe, conditions. Le reste se complète après (/onboarding)."""
     if g.user:
         return redirect(url_for("me.dashboard"))
     if request.args.get("ref"):
         session["ref"] = request.args["ref"][:20]
-    if request.method == "POST":
-        throttle("register", 10, 3600)
-        f = request.form
-        errs = []
-        email = (f.get("email") or "").strip().lower() or None
-        phone = norm_phone(f.get("phone")) if f.get("phone") else None
-        if not email and not phone:
-            errs.append(_("Indiquez un e-mail ou un numéro de téléphone."))
-        if email and not EMAIL_RE.match(email):
-            errs.append(_("E-mail invalide."))
-        if f.get("phone") and not phone:
-            errs.append(_("Numéro invalide (format international, ex. +237...)."))
-        if len(f.get("password", "")) < 8:
-            errs.append(_("Mot de passe : 8 caractères minimum."))
-        name = (f.get("display_name") or "").strip()[:40]
-        if len(name) < 2:
-            errs.append(_("Indiquez un prénom ou pseudo."))
-        age = age_of(f.get("birthdate"))
-        if age is None:
-            errs.append(_("Date de naissance invalide."))
-        elif age < 18:
-            errs.append(_("AfroDate est réservé aux personnes de 18 ans et plus."))
-        elif age > 100:
-            errs.append(_("Date de naissance invalide."))
-        if f.get("gender") not in ("man", "woman") or f.get("seeking") not in ("man", "woman", "both"):
-            errs.append(_("Genre et préférence requis."))
-        amin, amax = (f.get("age_min") or "").strip(), (f.get("age_max") or "").strip()
-        amin = int(amin) if amin.isdigit() and 18 <= int(amin) <= 99 else 18
-        amax = int(amax) if amax.isdigit() and 18 <= int(amax) <= 99 else 99
-        if amin > amax:
-            amin, amax = amax, amin
-        marital = f.get("marital") if f.get("marital") in ("single", "married", "other") else None
-        wa_raw = (f.get("wa_number") or "").strip()
-        wa = norm_phone(wa_raw) if wa_raw else None
-        if wa_raw and not wa:
-            errs.append(_("Numéro WhatsApp invalide (format international, ex. +237...)."))
-        if not f.get("terms"):
-            errs.append(_("Vous devez accepter les conditions générales."))
-        if email and q1("SELECT 1 FROM users WHERE email=?", (email,)) or phone and q1("SELECT 1 FROM users WHERE phone=?", (phone,)):
-            errs.append(_("Ce compte existe déjà. Connectez-vous."))
-        fp = sha(client_ip() + request.headers.get("User-Agent", ""))
-        if val("SELECT COUNT(*) FROM users WHERE reg_fp=? AND created_at>?", (fp, now(delta_days=-1))) >= setting_int("reg.max_per_device_day", 3):
-            errs.append(_("Trop d'inscriptions depuis cet appareil. Réessayez plus tard."))
-        if errs:
-            for e in errs:
-                flash(e, "error")
-            return render_template("auth/register.html", f=f, start=_first_step(f, errs)), 400
-        uid = ex("""INSERT INTO users(email,phone,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,marital,pref_age_min,pref_age_max,wa_enc,wa_policy,terms_at,referral_code,reg_fp,lang,created_at,last_seen)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,'private',?,?,?,?,?,?)""",
-                 (email, phone, generate_password_hash(f["password"]), name, f["birthdate"], f["gender"], f["seeking"], f.get("country") or None,
-                  f.get("country") or None, (f.get("city") or "").strip()[:60] or None, marital, amin, amax, encrypt(wa) if wa else None,
-                  now(), secrets.token_hex(4), fp, g.lang, now(), now()))
-        ex("UPDATE users SET newsletter=1 WHERE id=?", (uid,))  # accepté via les CGU (clause actualités), désinscription en un clic
-        from ..services import photos as photos_svc
-        photos_svc.submit(uid, request.files.get("photo"), main=True)
-        _post_register(uid, email)
-        start_session(uid)
-        return redirect(url_for("me.dashboard"))
-    return render_template("auth/register.html", f={}, start=1)
+    if request.method == "GET":
+        return _form_page({})
+    f = request.form
+    if g.get("csrf_expired"):
+        funnel.errors(["session"])
+        return _form_page(f, ["session"], 400)
+    funnel.record("registration_submitted")
+    if (f.get("site_web") or "").strip():  # champ invisible : seul un robot le remplit
+        funnel.errors(["bot"])
+        return _form_page({}, ["bot"], 400)
+    vid = (request.cookies.get("vid") or "")[:40]
+    if not rate_limit(f"register:ip:{client_ip()}", setting_int("reg.max_per_ip_hour", 80), 3600) or not rate_limit(f"register:dev:{vid or _fp()}", 15, 3600):
+        funnel.errors(["limit"])
+        return _form_page(f, ["limit"], 429)
+    codes = []
+    name = (f.get("display_name") or "").strip()[:40]
+    email = (f.get("email") or "").strip().lower() or None
+    phone = norm_phone(f.get("phone")) if f.get("phone") else None
+    birth = read_birthdate(f)
+    if len(name) < 2:
+        codes.append("name_missing")
+    if not email and not phone:
+        codes.append("email_missing")
+    if email and (not EMAIL_RE.match(email) or len(email) > 150):
+        codes.append("email_invalid")
+    if f.get("phone") and not phone:
+        codes.append("phone_invalid")
+    if birth_error(birth):
+        codes.append(birth_error(birth))
+    if len(f.get("password", "")) < 8:
+        codes.append("password_short")
+    if not f.get("terms"):
+        codes.append("terms")
+    if not codes and (email and q1("SELECT 1 FROM users WHERE email=?", (email,)) or phone and q1("SELECT 1 FROM users WHERE phone=?", (phone,))):
+        codes.append("exists")
+    if not codes and register_limit_reached():
+        codes.append("limit")
+    if codes:
+        funnel.errors(codes)
+        return _form_page(f, codes, 400)
+    # genre, préférence, pays : facultatifs ici (demandés juste après) ; acceptés s'ils sont envoyés
+    gender = f.get("gender") if f.get("gender") in ("man", "woman") else None
+    seeking = f.get("seeking") if f.get("seeking") in ("man", "woman", "both") else None
+    country = f.get("country") if f.get("country") and q1("SELECT 1 FROM countries WHERE code=?", (f["country"],)) else None
+    uid = ex("""INSERT INTO users(email,phone,password_hash,display_name,birthdate,gender,seeking,country_res,country_origin,city,pref_age_min,pref_age_max,wa_policy,newsletter,terms_at,
+                referral_code,reg_fp,reg_vid,lang,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?,18,99,'private',?,?,?,?,?,?,?,?)""",
+             (email, phone, generate_password_hash(f["password"]), name, birth, gender, seeking, country, country, (f.get("city") or "").strip()[:60] or None,
+              1 if f.get("marketing") else 0, now(), secrets.token_hex(4), _fp(), vid or None, g.lang, now(), now()))
+    _post_register(uid, email)
+    start_session(uid)
+    account_completed(uid, email, f)
+    return redirect(url_for("me.onboarding"))
 
 
-def _first_step(f, errs):
-    """Étape de l'assistant d'inscription à rouvrir après une erreur de validation."""
-    if not (f.get("display_name") or "").strip() or not (f.get("email") or "").strip() or not f.get("birthdate"):
-        return 1
-    if f.get("gender") not in ("man", "woman") or f.get("seeking") not in ("man", "woman", "both"):
-        return 2
-    return 3 if errs else 1
+def account_completed(uid, email, f, origin="inscription"):
+    """Le compte est réellement utilisable (18 ans et conditions acceptées) : accords datés, entonnoir, puis conversion publicitaire si acceptée."""
+    consent_log(uid, "terms", True, origin)
+    consent_log(uid, "marketing", bool(f.get("marketing")), origin)
+    if f.get("social"):
+        from ..services import profile_share
+        profile_share.set_optin(uid, True)
+    funnel.record("registration_completed", user_id=uid, detail=origin)
+    try:
+        metaads.registration_completed(uid, email)
+    except Exception:  # noqa — la publicité ne doit jamais bloquer une inscription
+        current_app.logger.exception("metaads")
 
 
 def _post_register(uid, email):
@@ -183,6 +254,8 @@ def verify_email(token):
     ex("UPDATE tokens SET used=1 WHERE token=?", (token,))
     was = val("SELECT email_verified FROM users WHERE id=?", (t["user_id"],))
     ex("UPDATE users SET email_verified=1 WHERE id=?", (t["user_id"],))
+    if not was:
+        funnel.once("email_verified", t["user_id"])
     bonus = setting_int("email.verify_bonus_coins", 10)
     if not was and bonus > 0:
         wallet.grant_promo(t["user_id"], bonus, "email_verify", t["user_id"], f"emailverify:{t['user_id']}", "Bonus confirmation e-mail")
@@ -199,7 +272,10 @@ def login():
         return redirect(url_for("me.dashboard"))
     if request.method == "POST":
         ident = (request.form.get("identifier") or "").strip().lower()
-        if not rate_limit(f"login:{client_ip()}", 20, 600) or not rate_limit(f"login:{ident}", 8, 600):
+        if g.get("csrf_expired"):
+            flash(_("La page était restée ouverte trop longtemps. Saisissez de nouveau votre mot de passe et validez."), "error")
+            return render_template("auth/login.html", next=safe_next(request.form.get("next"))), 400
+        if not rate_limit(f"login:{client_ip()}", 80, 600) or not rate_limit(f"login:{ident}", 8, 600):
             abort(429)
         u = q1("SELECT * FROM users WHERE (email=? OR phone=?) AND status!='deleted'", (ident, norm_phone(ident) or "-"))
         if u and u["password_hash"] and check_password_hash(u["password_hash"], request.form.get("password", "")):
@@ -406,6 +482,10 @@ def oauth_start(prov):
     if not cid:
         flash(_("Connexion {p} non configurée.", p=prov.title()), "error")
         return redirect(url_for("auth.login"))
+    if prov == "google" and funnel.inapp_of(request.headers.get("User-Agent")):  # Google afficherait « Erreur 403 : disallowed_useragent »
+        funnel.errors(["google_inapp"])
+        flash(_("Google ne fonctionne pas dans ce navigateur. Inscrivez-vous avec votre e-mail, ou ouvrez la page dans Chrome ou Safari."), "error")
+        return redirect(url_for("auth.register"))
     state = secrets.token_urlsafe(16)
     session["oauth_state"] = state
     params = {"client_id": cid, "redirect_uri": current_app.config["BASE_URL"] + f"/auth/{prov}/callback", "response_type": "code", "scope": cfg["scope"], "state": state}
@@ -416,7 +496,9 @@ def oauth_start(prov):
 def oauth_callback(prov):
     cfg = OAUTH.get(prov) or abort(404)
     if request.args.get("state") != session.pop("oauth_state", None) or not request.args.get("code"):
-        abort(400)
+        funnel.errors(["google_failed"])
+        flash(_("La connexion n'a pas abouti. Réessayez, ou continuez avec votre e-mail."), "error")
+        return redirect(url_for("auth.register"))
     try:
         data = urllib.parse.urlencode({"code": request.args["code"], "client_id": oauth_keys(prov)[0], "client_secret": oauth_keys(prov)[1],
                                        "redirect_uri": current_app.config["BASE_URL"] + f"/auth/{prov}/callback", "grant_type": "authorization_code"}).encode()
@@ -426,21 +508,26 @@ def oauth_callback(prov):
         with urllib.request.urlopen(req, timeout=15) as r:
             info = json.loads(r.read())
     except Exception:
+        funnel.errors(["google_failed"])
         flash(_("Échec de la connexion sociale."), "error")
         return redirect(url_for("auth.login"))
     oid = str(info.get("sub") or info.get("id"))
     email = (info.get("email") or "").lower() or None
     u = q1("SELECT * FROM users WHERE oauth_provider=? AND oauth_id=?", (prov, oid)) or (email and q1("SELECT * FROM users WHERE email=?", (email,)))
     if not u:
-        uid = ex("INSERT INTO users(email,display_name,oauth_provider,oauth_id,email_verified,referral_code,lang,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?,?)",
-                 (email, (info.get("name") or "Membre").split(" ")[0][:40], prov, oid, 1 if email else 0, secrets.token_hex(4), g.lang, now(), now()))
+        if register_limit_reached():
+            funnel.errors(["limit"])
+            flash(_("Trop d'inscriptions depuis cet appareil. Réessayez plus tard."), "error")
+            return redirect(url_for("auth.register"))
+        uid = ex("INSERT INTO users(reg_fp,reg_vid,email,display_name,oauth_provider,oauth_id,email_verified,referral_code,lang,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                 (_fp(), (request.cookies.get("vid") or "")[:40] or None, email, (info.get("name") or "Membre").split(" ")[0][:40], prov, oid, 1 if email else 0, secrets.token_hex(4), g.lang, now(), now()))
         _post_register(uid, None)
     else:
         uid = u["id"]
         if not u["oauth_id"]:
             ex("UPDATE users SET oauth_provider=?, oauth_id=? WHERE id=?", (prov, oid, uid))
     start_session(uid)
-    return redirect(url_for("me.onboarding"))
+    return redirect(url_for("me.dashboard" if u and u["birthdate"] else "me.onboarding"))
 
 
 # ------------------------------------------------------------------ connexion en un clic (démo / admin de démonstration)

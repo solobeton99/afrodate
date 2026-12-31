@@ -386,3 +386,31 @@ body.pub:has(.reg) .top,body.pub:has(.reg) .foot,body.pub:has(.reg) .bnav{displa
 .blogrel .blogcard h3{font-size:.95rem}
 @media(max-width:640px){.blogbody{font-size:1.02rem}.blogcta{padding:16px}.blogcta .btn{width:100%;text-align:center}}
 .bloglist{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+
+/* ===== Inscription en une étape, profil progressif ===== */
+.reg-main.one{max-width:560px}.reg-main.one .reg-sub{font-size:1.05rem;margin-bottom:16px}.one .reg-card{padding:22px 26px 24px}.one .gbtn{margin-top:0}
+.one .fld,.onb .fld{margin:14px 0 0}.fld legend{font-weight:700;padding:0;margin-bottom:7px}.fld legend i,.rterms i{color:var(--pink);font-style:normal}fieldset.fld{border:0;padding:0;min-width:0}
+.birth3{display:grid;grid-template-columns:1fr 1.5fr 1.15fr;gap:8px}.birth3 select{height:56px;border:1.5px solid #e3d0d6;border-radius:16px;background:#fff;color:#2b1420;font:inherit;font-weight:400;padding:0 10px;margin:0;width:100%;min-width:0}
+.birth3 select:focus{border-color:var(--pink);outline:0;box-shadow:0 0 0 3px rgba(245,27,104,.15)}.birth.bad select{border-color:#d11a4a}
+.pweye{border:0;background:none;color:#8a6b76;width:44px;height:44px;margin-right:-10px;display:grid;place-items:center;cursor:pointer;flex:none}.pweye[aria-pressed=true]{color:var(--pink)}
+.hpx{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.one .chk,.onb .chk{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:14px 0 0;line-height:1.45}.one .chk input,.onb .chk input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--pink)}.one .chk a{text-decoration:underline}
+.ropt{color:var(--muted);font-size:.92rem;margin-top:10px!important}.ropt-note{display:block;margin:8px 0 0 32px}.rterms.bad{outline:2px solid #d11a4a;outline-offset:6px;border-radius:6px}
+.regbtn{margin-top:18px;padding:17px;font-size:1.15rem;border-radius:99px}.regbtn.busy{opacity:.7}.regsafe{font-size:.9rem;color:var(--muted);text-align:center;margin:12px 0 0}
+.gin{margin-top:16px;border-top:1px solid #f0dfe4;padding-top:12px;font-size:.95rem}.gin summary{cursor:pointer;font-weight:600;padding:8px 0}.gin summary svg{vertical-align:-4px;margin-right:4px}
+.onb{max-width:560px;padding:20px 16px 40px}.onbar{height:9px;border-radius:9px;background:rgba(245,27,104,.14);overflow:hidden}.onbar i{display:block;height:100%;background:linear-gradient(90deg,#f51b68,#ff7a45)}
+.onbn{margin:8px 0 14px;color:var(--muted)}.onbn b{color:var(--text)}.onbh{display:flex;gap:14px;align-items:center}.onbh>span{font-size:2.2rem}.onbh h1{font-size:1.5rem;margin:0}.onbh p{margin:2px 0 0}
+.onbf{display:flex;justify-content:space-between;align-items:center;margin-top:14px}.onbf form{margin:0}.linkbtn{border:0;background:none;color:var(--pink);font:inherit;font-weight:700;padding:12px 0;cursor:pointer}.onbup{height:240px;margin:14px 0}
+/* ===== Accueil : bouton fixe, aperçu des membres ===== */
+.herofree{font-size:1rem!important;font-weight:600}.stickcta{display:none}.safelist{list-style:none;padding:0;margin:14px auto 0;text-align:left;max-width:480px}.safelist li{padding:5px 0}
+.pubact{display:flex;gap:6px;margin-top:10px}.pubact .btn{flex:1;padding:10px 4px;font-size:.88rem;white-space:nowrap}.quote p{margin:0 0 8px}
+.adsbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:70;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:12px 16px;display:flex;gap:14px;align-items:center;justify-content:center;font-size:.92rem}.adsbar[hidden]{display:none}.adsbar p{margin:0}.adsbar div{display:flex;gap:8px;flex:none}
+@media(max-width:860px){
+ .stickcta{display:block;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(8px + env(safe-area-inset-bottom));text-align:center;box-shadow:0 -6px 20px rgba(0,0,0,.12)}.stickcta .btn{padding:15px;font-size:1.1rem;border-radius:99px}.stickcta small{display:block;margin-top:5px;color:var(--muted)}
+ body.pub:has(.stickcta){padding-bottom:104px}body.adson .stickcta{display:none}.adsbar{flex-direction:column;align-items:stretch;gap:10px}.adsbar .btn{flex:1;padding:12px}
+ .one .reg-card{padding:18px 16px 20px}.reg-main.one h1{margin-top:4px}.one .reg-sub{margin-bottom:12px}.reg-logo svg{width:30px;height:30px}
+ .pubm{grid-template-columns:1fr 1fr;gap:10px}.pubact{flex-direction:column}
+}
+[data-theme=dark] .birth3 select,[data-theme=dark] .one .inp{color:#2b1420}
+@media(min-width:861px){.hero .wrap{padding-top:34px;padding-bottom:0}}
+@media(max-width:860px){.hero>.wrap .cta{display:none}body.pub:has(.stickcta) .top a.btn[href="/register"]{display:none}body.pub:has(.stickcta) .top a.btn[href="/login"]{display:inline-flex!important}}

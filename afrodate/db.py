@@ -100,6 +100,12 @@ CREATE TABLE IF NOT EXISTS app_installs(id INTEGER PRIMARY KEY, dev TEXT UNIQUE,
 CREATE TABLE IF NOT EXISTS pageviews(id INTEGER PRIMARY KEY, path TEXT, vid TEXT, user_id INTEGER, country TEXT, device TEXT, browser TEXT, source TEXT, utm TEXT, created_at TEXT);
 CREATE INDEX IF NOT EXISTS ix_pv ON pageviews(created_at);
 CREATE INDEX IF NOT EXISTS ix_pv_vid ON pageviews(vid);
+CREATE TABLE IF NOT EXISTS funnel_events(id INTEGER PRIMARY KEY, event TEXT, vid TEXT, user_id INTEGER, country TEXT, device TEXT, browser TEXT, source TEXT, medium TEXT, utm TEXT, content TEXT, detail TEXT, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_fe_date ON funnel_events(created_at);
+CREATE INDEX IF NOT EXISTS ix_fe_user ON funnel_events(user_id);
+CREATE TABLE IF NOT EXISTS consents(id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, granted INTEGER, origin TEXT, created_at TEXT);
+CREATE INDEX IF NOT EXISTS ix_consents ON consents(user_id);
+CREATE TABLE IF NOT EXISTS capi_queue(id INTEGER PRIMARY KEY, event_id TEXT, payload TEXT, status TEXT, tries INTEGER DEFAULT 0, error TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS blog_posts(id INTEGER PRIMARY KEY, slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, meta_descr TEXT, published INTEGER DEFAULT 0, created_at TEXT, UNIQUE(slug, lang));
 CREATE TABLE IF NOT EXISTS pages(slug TEXT, lang TEXT DEFAULT 'fr', title TEXT, body TEXT, PRIMARY KEY(slug, lang));
 CREATE TABLE IF NOT EXISTS seo_pages(slug TEXT PRIMARY KEY, kind TEXT, country TEXT, city TEXT, title TEXT, meta_descr TEXT, intro TEXT, body TEXT, active INTEGER DEFAULT 1);
@@ -216,7 +222,8 @@ MIGRATIONS = [("photos", "risk", "INTEGER DEFAULT 0"), ("users", "digest_at", "T
               ("events", "lang", "TEXT"), ("speed_sessions", "lang", "TEXT"),
               ("users", "pref_age_min", "INTEGER"), ("users", "pref_age_max", "INTEGER"), ("users", "extra", "LONGTEXT"), ("photos", "is_main", "INTEGER DEFAULT 0"), ("photos", "reason", "TEXT"), ("photos", "decided_at", "TEXT"),
               ("users", "is_synthetic", "INTEGER DEFAULT 0"), ("users", "sim_campaign", "INTEGER"),
-              ("announcements", "image", "TEXT"), ("announcements", "kind", "TEXT"), ("users", "fb_optin", "INTEGER"), ("users", "goals", "TEXT"), ("users", "gifts_blocked", "INTEGER DEFAULT 0"), ("blog_posts", "image", "TEXT"), ("short_links", "ext", "TEXT"), ("payments", "country", "TEXT")]
+              ("announcements", "image", "TEXT"), ("announcements", "kind", "TEXT"), ("users", "fb_optin", "INTEGER"), ("users", "goals", "TEXT"), ("users", "gifts_blocked", "INTEGER DEFAULT 0"), ("blog_posts", "image", "TEXT"), ("short_links", "ext", "TEXT"), ("payments", "country", "TEXT"),
+              ("users", "reg_vid", "TEXT"), ("users", "onboarded_at", "TEXT")]
 
 
 def _decl(d):
@@ -265,6 +272,11 @@ def setting_int(key, default=0):
 def flag(key, default=True):
     r = q1("SELECT enabled FROM feature_flags WHERE k=?", (key,))
     return bool(r["enabled"]) if r else default
+
+
+def consent_log(user_id, kind, granted, origin):
+    """Trace datée d'un accord ou d'un retrait (conditions, actualités, publication sociale)."""
+    ex("INSERT INTO consents(user_id,kind,granted,origin,created_at) VALUES(?,?,?,?,?)", (user_id, kind, 1 if granted else 0, origin, now()))
 
 
 def audit(actor_id, action, target="", detail="", ip=None):

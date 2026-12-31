@@ -1,14 +1,27 @@
 {% extends "base.html" %}{% from "partials/macros.html" import hidden with context %}
-{% block content %}<div class="narrow" style="padding:28px 16px"><div class="card"><h1>{{ _("Bienvenue ! Complétons votre profil") }}</h1>
-<form method="post" enctype="multipart/form-data">{{ hidden() }}
-{% if not me['birthdate'] %}
-<label for="birthdate">{{ _("Date de naissance") }}</label><input id="birthdate" type="date" name="birthdate" required>
-<div class="row"><div class="grow"><label>{{ _("Je suis") }}</label><select name="gender"><option value="man">{{ _("Un homme") }}</option><option value="woman">{{ _("Une femme") }}</option></select></div><div class="grow"><label>{{ _("Je recherche") }}</label><select name="seeking"><option value="woman">{{ _("Une femme") }}</option><option value="man">{{ _("Un homme") }}</option><option value="both">{{ _("Les deux") }}</option></select></div></div>
-<label class="chk"><input type="checkbox" name="terms" value="1" required><span>{{ _("J'ai 18 ans ou plus et j'accepte les conditions générales.") }}</span></label><small class="muted" style="display:block">{{ _("En créant mon compte, j'accepte de recevoir de temps en temps les actualités d'AfroDate par e-mail. Je peux me désinscrire à tout moment en un clic.") }}</small>
-{% endif %}
-{% include "partials/photo_rules.html" %}<label>{{ _("Photo de profil") }}</label><input type="file" name="photo" accept="image/*" data-preview="#pv"><img id="pv" hidden alt="" style="max-width:160px;border-radius:12px;margin-top:8px">
-<div class="row"><div class="grow"><label>{{ _("Pays de résidence") }}</label><select name="country"><option value="">—</option>{% for c in countries() %}<option value="{{ c['code'] }}" {{ 'selected' if me['country_res']==c['code'] }}>{{ c['name'] }}</option>{% endfor %}</select></div><div class="grow"><label>{{ _("Ville") }}</label><input name="city" value="{{ me['city'] or '' }}"></div></div>
-<label>{{ _("Je cherche") }} <small class="muted">({{ _("jusqu'à 4 choix") }})</small></label><div class="row goalchk">{% for k, v, e in goal_list() %}<label class="chk"><input type="checkbox" name="goals" value="{{ k }}"> {{ e }} {{ _(v) }}</label>{% endfor %}</div>
-<label>{{ _("À propos de moi") }}</label><textarea name="bio" maxlength="600"></textarea>
-<label>{{ _("Centres d'intérêt (séparés par des virgules)") }}</label><input name="interests" placeholder="musique, voyage, cuisine">
-<button class="btn block mt" type="submit">{{ _("Terminer") }}</button></form></div></div>{% endblock %}
+{% block title %}{{ _("Mon profil") }} — {{ site_name }}{% endblock %}
+{% set T = {"birth": ("🎂", _("Une dernière vérification"), _("AfroDate est réservé aux adultes.")), "you": ("👋", _("Qui êtes-vous ?"), _("Pour vous proposer les bonnes personnes.")), "place": ("📍", _("Où vivez-vous ?"), _("Nous vous montrons d'abord les membres proches de vous.")),
+ "photo": ("📷", _("Ajoutez votre photo"), _("Les profils avec photo sont visibles et peuvent écrire davantage.")), "goals": ("💞", _("Que cherchez-vous ?"), _("Jusqu'à 4 choix.")), "bio": ("✍️", _("Parlez de vous"), _("Deux phrases simples suffisent.")),
+ "whatsapp": ("📲", _("Votre WhatsApp"), _("Votre numéro n'est jamais affiché. Il n'est transmis qu'avec votre accord explicite.")), "verify": ("🛡️", _("Votre profil n'est pas encore vérifié"), _("La vérification est gratuite et facultative. Elle donne le badge « Vérifié » et lève les limites."))}[step] %}
+{% block content %}<div class="narrow onb"><div class="onbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="{{ _('Progression du profil') }}"><i style="width:{{ pct }}%"></i></div>
+<p class="onbn"><b>{{ _("Étape {n} sur {t}", n=n, t=total) }}</b> · {{ _("Bienvenue !") if n == 1 else (_("Bon début !") if pct < 45 else (_("Vous y êtes presque !") if pct < 80 else _("Dernière ligne droite !"))) }}</p>
+<div class="card"><div class="onbh"><span aria-hidden="true">{{ T[0] }}</span><div><h1>{{ T[1] }}</h1><p class="muted">{{ T[2] }}</p></div></div>
+{% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/onboarding" enctype="multipart/form-data" id="onbform">{{ hidden() }}<input type="hidden" name="step" value="{{ step }}">
+{% if step == "birth" %}{% include "partials/birth.html" %}{% include "partials/consents.html" %}
+{% elif step == "you" %}
+<fieldset class="fld"><legend>{{ _("Je suis") }}</legend><div class="pills">{% for k, v in [('man', _("Un homme")), ('woman', _("Une femme"))] %}<label><input type="radio" name="gender" value="{{ k }}" required {{ 'checked' if (f.get('gender') or me['gender']) == k }}><span>{{ v }}</span></label>{% endfor %}</div></fieldset>
+<fieldset class="fld"><legend>{{ _("Je recherche") }}</legend><div class="pills">{% for k, v in [('woman', _("Une femme")), ('man', _("Un homme")), ('both', _("Les deux"))] %}<label><input type="radio" name="seeking" value="{{ k }}" required {{ 'checked' if (f.get('seeking') or me['seeking']) == k }}><span>{{ v }}</span></label>{% endfor %}</div></fieldset>
+{% elif step == "place" %}
+<label class="fld"><span>{{ _("Pays de résidence") }}</span><select name="country" required autocomplete="country"><option value="">—</option>{% for c in countries() %}<option value="{{ c['code'] }}" {{ 'selected' if (f.get('country') or guess) == c['code'] }}>{{ c['name'] }}</option>{% endfor %}</select></label>
+<label class="fld"><span>{{ _("Ville") }}</span><input name="city" maxlength="60" autocomplete="address-level2" value="{{ f.get('city') or me['city'] or '' }}"></label>
+{% elif step == "photo" %}
+<label class="upl onbup"><input type="file" name="photo" accept="image/*" data-preview="#pv" data-shrink="1280"><img id="pv" hidden alt=""><span>📷 {{ _("Choisir une photo") }}</span></label>{% include "partials/photo_rules.html" %}
+{% elif step == "goals" %}<div class="row goalchk">{% for k, v, e in goal_list() %}<label class="chk"><input type="checkbox" name="goals" value="{{ k }}" {{ 'checked' if k in goal_keys(me) }}> {{ e }} {{ _(v) }}</label>{% endfor %}</div>
+{% elif step == "bio" %}<label class="fld"><span>{{ _("À propos de moi") }}</span><textarea name="bio" maxlength="600" rows="5" placeholder="{{ _('Ce que j\'aime, ce que je fais, la personne que j\'espère rencontrer…') }}">{{ f.get('bio') or me['bio'] or '' }}</textarea></label>
+{% elif step == "whatsapp" %}<label class="fld"><span>{{ _("Numéro WhatsApp (facultatif)") }}</span><input type="tel" name="wa_number" inputmode="tel" autocomplete="tel" placeholder="+237 6XX XXX XXX" value="{{ f.get('wa_number') or '' }}"></label>
+{% elif step == "verify" %}<p><span class="pill warn">{{ _("Profil non vérifié") }}</span></p><p><a class="btn alt block" href="/me/verify">🛡️ {{ _("Vérifier mon profil maintenant") }}</a></p>{% endif %}
+<button class="btn block mt regbtn" type="submit">{{ _("Découvrir les membres") if step == "verify" else _("Continuer") }}</button></form>
+<div class="onbf">{% if prev %}<a href="/onboarding?step={{ prev }}">← {{ _("Retour") }}</a>{% else %}<span></span>{% endif %}
+{% if optional and step != "verify" %}<form method="post" action="/onboarding">{{ hidden() }}<input type="hidden" name="step" value="{{ step }}"><input type="hidden" name="skip" value="1"><button class="linkbtn">{{ _("Passer cette étape") }} →</button></form>{% endif %}</div>
+</div>{% if step in ("photo", "goals", "bio", "whatsapp") %}<p class="center small"><a href="/discover">{{ _("Terminer plus tard et voir les membres") }}</a></p>{% endif %}</div>{% endblock %}

@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from functools import wraps
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
@@ -13,6 +14,16 @@ from .me import gender_clause, suggestions, visible_filter
 bp = Blueprint("discover", __name__)
 
 PER_PAGE = 24
+
+
+def needs_prefs(f):
+    """Comptes créés avec le formulaire court : on demande d'abord « je suis / je recherche », sinon les profils proposés n'auraient aucun sens."""
+    @wraps(f)
+    def w(*a, **k):
+        if g.user["role"] == "user" and (not g.user["gender"] or not g.user["seeking"]):
+            return redirect(url_for("me.onboarding", step="you"))
+        return f(*a, **k)
+    return w
 
 
 def search_users(viewer, a, page=1):
@@ -90,6 +101,7 @@ def search_users(viewer, a, page=1):
 
 @bp.route("/discover")
 @login_required
+@needs_prefs
 def index():
     a = {k: v for k, v in request.args.items() if v}
     page = max(1, request.args.get("page", 1, type=int))
@@ -120,12 +132,14 @@ def saved_delete(sid):
 
 @bp.route("/suggestions")
 @login_required
+@needs_prefs
 def daily():
     return render_template("discover/suggestions.html", sugg=suggestions(g.user, 12))
 
 
 @bp.route("/swipe")
 @login_required
+@needs_prefs
 def swipe():
     return render_template("discover/swipe.html")
 

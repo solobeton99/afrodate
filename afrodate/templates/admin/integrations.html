@@ -5,6 +5,10 @@
 <h3>📘 {{ _("Publiax — Facebook AfroDate et réseaux sociaux") }}</h3><p class="small muted">{{ _("Utilisé quand un membre publie son profil ou une annonce (après modération). Variables du gabarit : {text} {link} {image} {destinations}.") }}</p>
 {% for k, l, p in keys if k.startswith('publiax.') %}{{ field(k, l, p) }}{% endfor %}<button class="btn mt">{{ _("Enregistrer") }}</button></form>
 <form method="post" action="/admin/integrations/test/publiax" class="mb">{{ hidden() }}<button class="btn sm alt">{{ _("Tester la connexion Publiax") }}</button> <span class="small muted">{{ _("(aucune publication envoyée)") }}</span></form>
+<form method="post" class="card mb" id="meta">{{ hidden() }}<input type="hidden" name="act" value="save"><input type="hidden" name="anchor" value="meta">
+<h3>🎯 Publicités Facebook — Pixel et API Conversions <span class="pill {{ 'ok' if vals['meta.pixel_id'] else 'warn' }}">{{ 'Pixel renseigné' if vals['meta.pixel_id'] else 'non configuré' }}</span></h3>
+<p class="small muted">Se trouve dans Meta Business › Gestionnaire d'évènements › votre Pixel › Paramètres. Rien n'est envoyé sans l'accord du visiteur. Seule l'inscription réelle (CompleteRegistration) est transmise ; aucun budget publicitaire n'est modifié.</p>
+{% for k, l, p in keys if k.startswith('meta.') %}{{ field(k, l, p) }}{% endfor %}<button class="btn mt">{{ _("Enregistrer") }}</button></form>
 <form method="post" class="card mb" id="ia">{{ hidden() }}<input type="hidden" name="act" value="save"><input type="hidden" name="anchor" value="ia">
 <h3>🤖 {{ _("IA — OpenRouter") }} <span class="pill {{ 'ok' if ai_set else 'bad' }}">{{ 'configurée' if ai_set else 'non configurée' }}</span></h3>
 {% for k, l, p in keys if k.startswith('ai.') %}{{ field(k, l, p) }}{% endfor %}<button class="btn mt">{{ _("Enregistrer") }}</button></form>

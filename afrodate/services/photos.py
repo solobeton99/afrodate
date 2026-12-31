@@ -36,7 +36,10 @@ def submit(uid, file_storage, private=False, main=False):
             risk = nsfw.score(fh.read())
     except Exception:  # noqa — la pré-analyse ne bloque jamais l'envoi
         risk = 0
-    return ex("INSERT INTO photos(user_id,file,private,status,is_main,created_at,risk) VALUES(?,?,?,'pending',?,?,?)", (uid, name, 1 if private else 0, 1 if main else 0, now(), risk))
+    pid = ex("INSERT INTO photos(user_id,file,private,status,is_main,created_at,risk) VALUES(?,?,?,'pending',?,?,?)", (uid, name, 1 if private else 0, 1 if main else 0, now(), risk))
+    from . import funnel
+    funnel.once("first_photo_uploaded", uid)
+    return pid
 
 
 def location(p):

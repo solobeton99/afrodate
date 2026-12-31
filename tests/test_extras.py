@@ -448,7 +448,7 @@ def test_newsletter_unsubscribe_and_terms(app, make_user):
         assert q1("SELECT newsletter FROM users WHERE id=?", (uid,))["newsletter"] == 0
     assert c.get("/unsubscribe/bad-token").status_code == 404
     assert "Actualités et offres" in c.get("/page/terms").get_data(as_text=True)
-    assert "par e-mail. Je peux me désinscrire" in c.get("/register").get_data(as_text=True)
+    assert "si vous l'avez accepté" in c.get("/page/terms").get_data(as_text=True).replace("&#39;", "'")
 
 
 def test_schedule_profile_posts(app, make_user):

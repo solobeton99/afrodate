@@ -129,10 +129,10 @@ def test_compatibility_uses_new_answers_and_stays_bounded(app, make_user):
     assert "Détail de la compatibilité" in h
 
 
-def test_register_goes_to_dashboard(client):
+def test_register_goes_to_onboarding(client):
     from conftest import register
     r = register(client, "reg-pc@x.org", "Zoe")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/me")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/onboarding")
 
 
 def test_wallet_blocks_withdrawal_until_identity_3_photos(app, make_user):
@@ -220,9 +220,9 @@ def test_reject_removes_file_and_notifies(app, make_user):
 
 def test_nudity_rule_shown_on_every_upload_form(app, make_user, client):
     c, uid = make_user("ph3@x.org")
-    for path in ("/me/profile", "/me/complete/media"):
+    for path in ("/me/profile", "/me/complete/media", "/onboarding?step=photo"):
         assert "nudité est interdite" in c.get(path).get_data(as_text=True), path
-    assert "nudité est interdite" in client.get("/register").get_data(as_text=True)
+    assert 'type="file"' not in client.get("/register").get_data(as_text=True)  # la photo se demande après l'inscription
 
 
 def test_admin_photo_queue_and_mcp_tools(app, make_user):

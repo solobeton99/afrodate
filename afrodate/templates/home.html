@@ -6,27 +6,31 @@
   <h1>{{ _("L'amour sans frontières.") }}</h1>
   <p>{{ _("Rencontrez des célibataires africains et afrodescendants partout dans le monde. Inscription, recherche et messagerie gratuites.") }}</p>
   <p class="small" style="opacity:.9">{{ _("Afrique • Amériques • Europe • Caraïbes • Partout dans le monde") }}<br>{{ _("Une communauté. Plusieurs cultures. Des connexions infinies.") }}</p>
-  <p><a class="cta" href="/register">{{ _("S'inscrire gratuitement") }}</a></p>
+  <p><a class="cta" href="/register">{{ _("Créer mon compte gratuit") }}</a></p>
+  <p class="herofree">✓ {{ _("Inscription 100 % gratuite") }} &nbsp; ✓ {{ _("Aucune carte bancaire") }} &nbsp; ✓ {{ _("Moins de 30 secondes") }}</p>
   <p>{{ _("Déjà membre ?") }} <a href="/login" style="color:#fff;text-decoration:underline">{{ _("Se connecter") }}</a></p>
  </div>
- <div class="photo"><img src="/static/img/hero-couple.jpg" alt="{{ _('Un couple souriant') }}" width="792" height="740" fetchpriority="high"></div>
+ <div class="photo">{% include "partials/hero_img.html" %}</div>
 </div></section>
 <div class="strip"><div class="wrap">
  <div><span>💬</span>{{ _("Messages illimités") }}</div><div><span>👥</span>{{ _("Profils réels") }}</div><div><span>🎁</span>{{ _("Cadeaux virtuels") }}</div><div><span>🛡️</span>{{ _("Profils vérifiés") }}</div>
 </div></div>
 <section class="block"><div class="wrap"><h2>{{ _("Comment ça marche ?") }}</h2>
  <div class="steps">
-  <div class="step"><div class="n">1</div><h3>{{ _("Créez votre profil") }}</h3><p class="muted">{{ _("Quelques minutes suffisent. C'est gratuit.") }}</p></div>
+  <div class="step"><div class="n">1</div><h3>{{ _("Créez votre profil") }}</h3><p class="muted">{{ _("Prénom, e-mail, date de naissance, mot de passe : c'est tout pour commencer.") }}</p></div>
   <div class="step"><div class="n">2</div><h3>{{ _("Trouvez des personnes compatibles") }}</h3><p class="muted">{{ _("Recherchez par pays, ville, âge, centres d'intérêt.") }}</p></div>
   <div class="step"><div class="n">3</div><h3>{{ _("Discutez et rencontrez-vous") }}</h3><p class="muted">{{ _("Échangez librement, à votre rythme, en sécurité.") }}</p></div>
  </div></div></section>
 {% if members %}
 <section class="block" style="padding-top:0"><div class="wrap"><h2>{{ _("Ils sont déjà là") }}</h2>
- <div class="grid g4">{% for u in members %}<div class="pcard"><div class="ph"><img src="/media/p/{{ u['main_photo'] }}" alt="{{ u['display_name'] }}" loading="lazy"></div><div class="info"><div class="name">{{ u['display_name'] }}{% if age_of(u['birthdate']) %}, {{ age_of(u['birthdate']) }}{% endif %}</div><div class="small muted">{{ u['city'] or '' }} {{ country_name(u['country_res']) }}</div></div></div>{% endfor %}</div>
- <p class="small center muted mt">{{ _("Profils affichés avec l'accord des membres.") }}</p></div></section>
+ {% include "partials/members.html" %}
+ <p class="small center muted mt">{{ _("Profils affichés avec l'accord des membres.") }} <a href="/apercu">{{ _("Voir plus de profils") }}</a></p></div></section>
 {% endif %}
 <section class="block" style="padding-top:0"><div class="wrap narrow card center" style="max-width:760px">
  <h2 style="margin-bottom:8px">🛡️ {{ _("Votre sécurité compte") }}</h2>
- <p class="muted">{{ _("Vérification du téléphone, de la photo et de l'identité, signalement et blocage en un clic, photos privées : vous gardez le contrôle.") }}</p></div></section>
-<section class="band"><h2>{{ _("Prêt(e) à rencontrer quelqu'un ?") }}</h2><a class="btn light" href="/register">{{ _("S'inscrire gratuitement") }}</a></section>
+ <p class="muted">{{ _("Vérification du téléphone, de la photo et de l'identité, signalement et blocage en un clic, photos privées : vous gardez le contrôle.") }}</p>
+ <ul class="safelist"><li>🔒 {{ _("Votre e-mail et votre numéro ne sont jamais affichés.") }}</li><li>👁️ {{ _("Chaque photo est vérifiée par un modérateur avant d'être visible.") }}</li><li>🗑️ {{ _("Vous pouvez supprimer votre compte à tout moment.") }}</li></ul></div></section>
+{% if quotes %}<section class="block" style="padding-top:0"><div class="wrap"><h2>{{ _("Ils se sont rencontrés sur AfroDate") }}</h2><div class="grid g3">{% for t in quotes %}<blockquote class="card quote"><p>« {{ (t['body']|nocontact)[:260] }} »</p><footer class="small muted">{{ t['display_name'].split(' ')[0] }}{% if t['partner_name'] %} &amp; {{ t['partner_name'].split(' ')[0] }}{% endif %}</footer></blockquote>{% endfor %}</div></div></section>{% endif %}
+<section class="band"><h2>{{ _("Prêt(e) à rencontrer quelqu'un ?") }}</h2><a class="btn light" href="/register">{{ _("Créer mon compte gratuit") }}</a></section>
+{% include "partials/sticky_cta.html" %}
 {% endblock %}

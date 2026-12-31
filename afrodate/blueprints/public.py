@@ -3,8 +3,9 @@ import json
 
 from flask import Blueprint, Response, abort, g, jsonify, redirect, render_template, request, send_from_directory, url_for, current_app
 
-from ..db import ex, now, q, q1, setting, val
+from ..db import consent_log, ex, now, q, q1, setting, val
 from ..i18n import CODES
+from ..security import client_ip, rate_limit
 from ..services.core import with_utm
 
 bp = Blueprint("public", __name__)
@@ -12,9 +13,45 @@ bp = Blueprint("public", __name__)
 
 @bp.route("/")
 def home():
-    members = q("""SELECT * FROM users WHERE public_profile=1 AND status='active' AND invisible=0 AND main_photo IS NOT NULL AND main_photo!=''
-                   AND phone_verified=1 ORDER BY id DESC LIMIT 6""")
-    return render_template("home.html", members=members)
+    from ..services import webstats
+    here = webstats.country_of(request.headers, client_ip())
+    quotes = q("""SELECT t.body, t.partner_name, t.since, u.display_name FROM testimonials t JOIN users u ON u.id=t.user_id
+                  WHERE t.status='approved' AND COALESCE(u.is_synthetic,0)=0 AND COALESCE(u.email,'') NOT LIKE '%@demo.afrodate.org' ORDER BY t.id DESC LIMIT 3""")
+    return render_template("home.html", members=public_members(6, here), quotes=quotes)
+
+
+def public_members(n, country=None):
+    """Vrais membres seulement, avec leur accord : profil public activé, photo approuvée par un modérateur. Les comptes de démonstration, de simulation
+    et ceux créés par l'administrateur (sans accord personnel) sont exclus. Le pays du visiteur passe d'abord, puis les profils vérifiés."""
+    return q("""SELECT u.* FROM users u WHERE u.public_profile=1 AND u.status='active' AND u.invisible=0 AND u.role='user' AND u.main_photo IS NOT NULL AND u.main_photo!=''
+                AND u.birthdate IS NOT NULL AND COALESCE(u.is_synthetic,0)=0 AND COALESCE(u.email,'') NOT LIKE '%@demo.afrodate.org'
+                AND (u.fb_optin=1 OR NOT EXISTS(SELECT 1 FROM audit_log a WHERE a.action='user.create_assisted' AND a.target=CAST(u.id AS CHAR)))
+                ORDER BY CASE WHEN u.country_res=? THEN 0 ELSE 1 END, (u.photo_verified+u.identity_verified+u.phone_verified) DESC, u.id DESC LIMIT ?""", (country or "", n))
+
+
+@bp.route("/apercu")
+def preview():
+    """Aperçu limité avant inscription : prénom, âge, ville, photo. Aimer ou écrire demande un compte gratuit."""
+    if g.user:
+        return redirect(url_for("discover.index"))
+    from ..services import webstats
+    resp = Response(render_template("preview.html", members=public_members(24, webstats.country_of(request.headers, client_ip()))))
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return resp
+
+
+@bp.route("/t/e", methods=["POST"])
+def track():
+    """Trois évènements venant du navigateur (bouton touché, formulaire commencé, vraie coupure). Le nom seul est accepté : aucune donnée saisie."""
+    from ..services import funnel
+    o = request.headers.get("Origin")
+    if o and o.split("//")[-1] != request.host:
+        abort(403)
+    ev = (request.form.get("e") or "")[:40]
+    if ev not in funnel.CLIENT_EVENTS or not rate_limit(f"te:{request.cookies.get('vid') or client_ip()}", 60, 3600):
+        return "", 204
+    funnel.record(ev, detail=re.sub(r"[^a-z_]", "", (request.form.get("d") or "").lower())[:20] or None)
+    return "", 204
 
 
 @bp.route("/unsubscribe/<token>", methods=["GET", "POST"])
@@ -26,6 +63,7 @@ def unsubscribe(token):
         abort(404)
     if request.method == "POST":
         ex("UPDATE users SET newsletter=0 WHERE id=?", (uid,))
+        consent_log(uid, "marketing", False, "lien e-mail")
         return render_template("unsubscribe.html", done=True, token=token)
     return render_template("unsubscribe.html", done=False, token=token)
 
@@ -155,7 +193,10 @@ def manifest():
 
 @bp.route("/sw.js")
 def sw():
-    r = send_from_directory(current_app.static_folder, "js/sw.js")
+    import os
+    from .. import _ASSET_V
+    with open(os.path.join(current_app.static_folder, "js", "sw.js"), encoding="utf8") as fh:
+        r = Response(fh.read().replace("__V__", _ASSET_V), mimetype="application/javascript")
     r.headers["Service-Worker-Allowed"] = "/"
     r.headers["Cache-Control"] = "no-cache"
     return r
@@ -185,7 +226,10 @@ def app_installed():
 
 @bp.route("/offline")
 def offline():
-    return render_template("error.html", code="…", msg="Vous êtes hors ligne.")
+    """Page de secours affichée par le service worker. Volontairement identique pour tous : ni nom, ni photo, ni jeton, car elle est gardée dans le téléphone."""
+    r = Response(render_template("offline.html"))
+    r.headers["Cache-Control"] = "no-cache"
+    return r
 
 
 @bp.route("/health")

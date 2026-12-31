@@ -43,7 +43,7 @@ def s_signup(app, cid):
         s["csrf"] = "t"
     h = {"X-CSRF-Token": "t", "User-Agent": "SimLab"}
     base = {"email": f"valid.{secrets.token_hex(3)}.c{cid}@{DOMAIN}", "password": "Motdepasse9!", "display_name": "Testeur", "birthdate": "1990-01-01", "gender": "man", "seeking": "woman", "terms": "1", "country": "CM"}
-    bad = {"sans conditions": {**base, "terms": ""}, "mineur": {**base, "birthdate": "2012-01-01"}, "mot de passe court": {**base, "password": "abc"}, "e-mail invalide": {**base, "email": "nope"}, "genre manquant": {**base, "gender": ""}}
+    bad = {"sans conditions": {**base, "terms": ""}, "mineur": {**base, "birthdate": "2012-01-01"}, "mot de passe court": {**base, "password": "abc"}, "e-mail invalide": {**base, "email": "nope"}, "date impossible": {**base, "birthdate": "1990-02-31"}}
     for name, f in bad.items():
         r = c.post("/register", data=f, headers=h)
         if r.status_code != 400:
@@ -53,8 +53,11 @@ def s_signup(app, cid):
     if r.status_code not in (302, 303) or not u:
         return "failed", f"inscription valide refusée (HTTP {r.status_code})"
     ex("UPDATE users SET is_synthetic=1, sim_campaign=? WHERE id=?", (cid, u["id"]))
-    r2 = c.post("/register", data=base, headers=h)
-    if r2.status_code != 400:
+    c2 = app.test_client()  # autre navigateur : le premier est maintenant connecté
+    with c2.session_transaction() as s:
+        s["csrf"] = "t"
+    r2 = c2.post("/register", data=base, headers=h)
+    if r2.status_code != 400 or q1("SELECT COUNT(*) n FROM users WHERE email=?", (base["email"],))["n"] != 1:
         return "failed", "doublon d'e-mail accepté"
     return "passed", "5 cas invalides refusés (400), inscription valide créée, doublon refusé"
 

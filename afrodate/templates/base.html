@@ -11,7 +11,8 @@
 <link rel="icon" href="/static/img/icon-192.png">
 <link rel="apple-touch-icon" href="/static/img/icon-192.png">
 {% block head %}{% endblock %}
-<script src="/static/js/theme.js"></script>
+{% set px = ads_pixel() %}{% if px %}<meta name="fbpx" content="{{ px.id }}" data-consent="{{ px.consent or '' }}" data-event="{{ px.event or '' }}">{% endif %}
+<script src="/static/js/theme.js?v={{ asset_v }}"></script>
 <link rel="stylesheet" href="/static/css/app.css?v={{ asset_v }}">
 <meta property="og:title" content="{{ self.title() }}">
 <meta property="og:type" content="website">
@@ -112,7 +113,7 @@
  <div id="helpmsgs" class="hpmsgs"><div class="hpb">{{ _("Bonjour ! Posez votre question sur l'application, je vous réponds.") }}</div></div>
  <form id="helpform" class="hpform"><input id="helpq" maxlength="400" placeholder="{{ _('Votre question…') }}" autocomplete="off"><button class="btn sm" type="submit">➤</button></form>
 </div>
-<script src="/static/js/help.js" defer></script>
+<script src="/static/js/help.js?v={{ asset_v }}" defer></script>
 <footer class="appfoot"><a href="/" class="logo">Afro<b>Date</b></a><span>{{ _("L'amour sans frontières.") }} 💛</span>
  <nav><a href="/installer" id="installapp" hidden>📲 {{ _("Installer l'appli") }}</a><a href="/page/about">{{ _("À propos d'AfroDate") }}</a><a href="/page/safety">{{ _("Aide et sécurité") }}</a><a href="/page/terms">{{ _("Conditions générales") }}</a><a href="/page/privacy">{{ _("Confidentialité") }}</a><a href="/contact">{{ _("Contact") }}</a></nav>
  <span>© AfroDate — {{ _("Tous droits réservés") }} · <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a></span></footer>
@@ -132,12 +133,13 @@
    <select class="langsel" aria-label="Langue" style="margin-top:10px">{% for code, name in LANGS %}<option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>{% endfor %}</select></div>
   <div><strong>{{ _("AfroDate") }}</strong><ul><li><a href="/page/about">{{ _("À propos d'AfroDate") }}</a></li><li><a href="/how">{{ _("Comment ça marche") }}</a></li><li><a href="/rencontres">{{ _("Rencontres par pays") }}</a></li><li><a href="/blog">{{ _("Blog") }}</a></li><li><a href="/testimonials">{{ _("Témoignages") }}</a></li><li><a href="{{ setting('afroly.url', 'https://afroly.org') }}?utm_source=afrodate&utm_medium=footer&utm_campaign=decouvrir" rel="noopener" target="_blank">{{ _("Découvrir Afroly.org") }}</a></li></ul></div>
   <div><strong>{{ _("Aide et sécurité") }}</strong><ul><li><a href="/page/safety">{{ _("Sécurité") }}</a></li><li><a href="/page/help">{{ _("Centre d'aide") }}</a></li><li><a href="/contact">{{ _("Contact") }}</a></li><li><a href="/support">{{ _("Assistance") }}</a></li><li><a href="/page/rules">{{ _("Règles de la communauté") }}</a></li><li><a href="/page/delete">{{ _("Suppression du compte") }}</a></li></ul></div>
-  <div><strong>{{ _("Légal") }}</strong><ul><li><a href="/page/terms">{{ _("Conditions générales") }}</a></li><li><a href="/page/privacy">{{ _("Politique de confidentialité") }}</a></li><li><a href="/page/cookies">{{ _("Politique de cookies") }}</a></li><li><a href="/page/refund">{{ _("Politique de remboursement") }}</a></li><li><a href="/page/credits">{{ _("Politique des crédits et cadeaux") }}</a></li><li><a href="/page/withdrawals">{{ _("Politique des retraits") }}</a></li><li><a href="/page/data">{{ _("Données et consentement") }}</a></li><li><a href="/page/biometrics">{{ _("Données biométriques") }}</a></li><li><a href="/page/legal">{{ _("Mentions légales") }}</a></li></ul></div>
+  <div><strong>{{ _("Légal") }}</strong><ul><li><a href="/page/terms">{{ _("Conditions générales") }}</a></li><li><a href="/page/privacy">{{ _("Politique de confidentialité") }}</a></li><li><a href="/page/cookies">{{ _("Politique de cookies") }}</a></li><li><a href="/page/refund">{{ _("Politique de remboursement") }}</a></li><li><a href="/page/credits">{{ _("Politique des crédits et cadeaux") }}</a></li><li><a href="/page/withdrawals">{{ _("Politique des retraits") }}</a></li>{% if ads_pixel() %}<li><a href="#" data-ads-open>{{ _("Cookies publicitaires") }}</a></li>{% endif %}<li><a href="/page/data">{{ _("Données et consentement") }}</a></li><li><a href="/page/biometrics">{{ _("Données biométriques") }}</a></li><li><a href="/page/legal">{{ _("Mentions légales") }}</a></li></ul></div>
  </div>
  <p class="small center" style="margin-top:22px">© AfroDate — {{ _("Tous droits réservés") }}<br>Developed by <a href="https://nexaserve.io" rel="noopener">NexaServe Ltd</a> — nexaserve.io</p>
 </div></footer>
 {% endif %}
-<script src="/static/js/app.js?v={{ asset_v }}" defer></script>
+{% if ads_pixel() and not me %}<div class="adsbar" id="adsbar" hidden role="region" aria-label="{{ _('Cookies publicitaires') }}"><p>{{ _("Acceptez-vous un cookie Facebook pour mesurer nos publicités ? Le site fonctionne pareil si vous refusez.") }}</p><div><button type="button" class="btn sm" data-ads="1">{{ _("Accepter") }}</button><button type="button" class="btn alt sm" data-ads="0">{{ _("Refuser") }}</button></div></div>{% endif %}
+<script src="/static/js/app.js?v={{ asset_v }}" defer></script>{% if ads_pixel() %}<script src="/static/js/ads.js?v={{ asset_v }}" defer></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

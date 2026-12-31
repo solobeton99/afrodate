@@ -795,6 +795,17 @@ def health():
     return render_template("admin/health.html", s=s, advice=h.advice(s))
 
 
+@bp.route("/funnel")
+@needs("users:read")
+def funnel_page():
+    from ..services import funnel, metaads
+    a = request.args
+    r = funnel.report(a.get("days", 7), a.get("start", ""), a.get("end", ""), **{k: a.get(k, "") for k, _c in funnel.FILTERS})
+    if a.get("format") == "csv":
+        return _csv("entonnoir", [{"etape": s["label"], "visiteurs": s["visitors"], "pct_accueil": s["of_home"], "pct_etape_precedente": s["of_prev"], "perdus": s["lost"]} for s in r["steps"]])
+    return render_template("admin/funnel.html", r=r, meta=metaads.status(), args=a)
+
+
 @bp.route("/stats")
 @needs("users:read")
 def stats():
@@ -830,7 +841,7 @@ KNOWN = [
     ("cash.coin_value_xaf", "Valeur d'un AfroCoin (FCFA)"), ("cash.creator_share", "Part reversée au destinataire (0-1)"), ("cash.hold_days", "Délai de disponibilité AfroCash (jours) — anti-fraude, 30 recommandé"), ("fraud.new_days", "Anti-fraude : un compte est « récent » pendant (jours)"), ("fraud.new_gift_cap_coins", "Anti-fraude : cadeaux max / destinataire / 24 h, compte récent (AfroCoins)"), ("fraud.suspend_on_chargeback", "Anti-fraude : suspendre l'acheteur si un paiement contesté est déjà dépensé (1/0)"), ("cash.pair_cap_xaf", "Plafond AfroCash / paire / 30 j (FCFA)"),
     ("withdraw.commission_pct", "Commission retrait (%)"), ("withdraw.min_xaf", "Retrait minimum (FCFA)"), ("payments.fee_pct", "Frais prestataire estimés (%)"),
     ("welcome.bonus_coins", "Bonus de bienvenue (AfroCoins promo)"), ("referral.bonus_coins", "Bonus de parrainage"), ("referral.commission_pct", "Parrainage : commission sur recharges des filleuls (%)"), ("referral.months", "Parrainage : durée de la commission (mois)"), ("referral.hold_days", "Parrainage : délai avant disponibilité (jours)"), ("referral.monthly_cap_xaf", "Parrainage : plafond de commission / parrain / 30 j (FCFA, 0 = aucun)"), ("album.enabled", "Albums privés payants actifs (1/0)"), ("album.creator_share", "Album : part du propriétaire (0-1)"), ("album.min_price", "Album : prix minimum (AfroCoins)"), ("album.max_price", "Album : prix maximum (AfroCoins)"), ("album.min_photos", "Album : photos approuvées minimum pour vendre"), ("referral.cap", "Plafond de parrainages récompensés"),
-    ("msg.unanswered_cap", "Messages sans réponse autorisés (hors match)"), ("reg.max_per_device_day", "Inscriptions max / appareil / jour"), ("verif.retention_days", "Conservation des documents (jours, 0 = suppression immédiate)"),
+    ("msg.unanswered_cap", "Messages sans réponse autorisés (hors match)"), ("reg.max_per_device_day", "Inscriptions max / appareil / jour"), ("reg.max_per_ip_hour", "Essais d'inscription max / adresse IP / heure (partagée par un opérateur mobile)"), ("verif.retention_days", "Conservation des documents (jours, 0 = suppression immédiate)"),
     ("ai.monthly_budget_usd", "Budget IA mensuel (USD, 0 = illimité)"), ("ai.openrouter_key", "Clé OpenRouter (secret)"),
     ("codexastral.url", "URL CodexAstral (promo compatibilité)"),
     ("publiax.api_url", "Publiax : URL de l'API"), ("publiax.api_key", "Publiax : clé API (secret)"), ("publiax.publish_path", "Publiax : chemin de publication"),
@@ -935,9 +946,11 @@ INTEG_KEYS = [
     ("publiax.payload_template", "Gabarit JSON de publication", '{"text":"{text}\\n{link}","media":["{image}"],"destinations":{destinations}}'), ("publiax.destinations", "Destinations (ex. Facebook AfroDate)", '["…"]'),
     ("ai.openrouter_key", "Clé OpenRouter (IA)", ""), ("ai.default_model", "Modèle IA par défaut", "openai/gpt-4o-mini"), ("ai.monthly_budget_usd", "Budget IA mensuel (USD, 0 = illimité)", "0"),
     ("shortio.api_key", "Clé API Short.io (Secret API key)", ""), ("shortio.domain", "Domaine Short.io (ex. go.afrodate.org ou xxx.short.gy)", "go.afrodate.org"),
+    ("meta.pixel_id", "Identifiant du Pixel Facebook (chiffres)", "123456789012345"), ("meta.capi_token", "Jeton d'accès de l'API Conversions", ""),
+    ("meta.test_event_code", "Code de test Meta (vide en temps normal)", "TEST12345"), ("meta.api_version", "Version de l'API Meta", "v25.0"),
     ("shortlink.enabled", "Liens courts actifs (1/0)", "1"), ("shortlink.base", "Domaine des liens courts (vide = domaine du site)", "https://afrodate.org"),
 ]
-INTEG_SECRET = {"publiax.api_key", "ai.openrouter_key", "shortio.api_key"}
+INTEG_SECRET = {"meta.capi_token", "publiax.api_key", "ai.openrouter_key", "shortio.api_key"}
 
 
 @bp.route("/integrations", methods=["GET", "POST"])
@@ -1295,6 +1308,14 @@ def run_jobs():
     for a in q("SELECT * FROM announcements WHERE status='scheduled' AND scheduled_at<=?", (now(),)):
         ex("UPDATE announcements SET status='published', published_at=? WHERE id=?", (now(), a["id"]))
         publish_announcement(a["id"])
+    try:
+        from ..services import metaads
+        k = metaads.flush()
+        if k:
+            out.append(f"{k} inscription(s) transmise(s) à Meta")
+    except Exception as e:  # noqa
+        out.append(f"Meta : {str(e)[:80]}")
+    ex("DELETE FROM funnel_events WHERE created_at<?", (now(delta_days=-400),))
     try:
         from ..services import blog_share
         r = blog_share.run_daily()
