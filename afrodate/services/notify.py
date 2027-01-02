@@ -78,7 +78,21 @@ def smtp_cfg():
                 sender=setting("smtp.from", "") or c.get("SMTP_FROM", ""))
 
 
+# Domaines qui n'existent pas : réservés aux essais (RFC 2606) ou à nos comptes de démonstration.
+FAKE_DOMAINS = ("example.com", "example.org", "example.net", "demo.afrodate.org", "test", "invalid", "example", "localhost")
+FAKE_ADDRESSES = ("demo@afrodate.org", "demo-admin@afrodate.org")
+
+
+def undeliverable(to):
+    """Vrai pour une adresse de test ou de démonstration : lui écrire revient toujours en erreur et abîme la réputation d'envoi."""
+    to = str(to or "").strip().lower()
+    domain = to.rpartition("@")[2]
+    return to in FAKE_ADDRESSES or any(domain == d or domain.endswith("." + d) for d in FAKE_DOMAINS)
+
+
 def send_email(to, subject, body, shorten=True, headers=None):
+    if undeliverable(to):
+        return ex("INSERT INTO outbox(channel,target,subject,body,status,created_at) VALUES('email',?,?,?,'skipped',?)", (to, subject, body, now()))
     if shorten:
         body = _short(body)  # jamais pour les liens contenant un jeton privé (tickets)
     oid = ex("INSERT INTO outbox(channel,target,subject,body,created_at) VALUES('email',?,?,?,?)", (to, subject, body, now()))
